@@ -77,7 +77,7 @@
           :hint="$t('dashboard.settings.hints.allowedModes')"
           :issues="issues.allowedModes"
         >
-          <label class="h-9 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
+          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
             <input
               v-model="form.restrictModes"
               class="h-4 w-4"
@@ -91,7 +91,7 @@
             <label
               v-for="mode in modes"
               :key="mode"
-              class="h-9 inline-flex cursor-pointer items-center gap-2 text-xs text-ink"
+              class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink"
             >
               <input
                 v-model="form.allowedModes"

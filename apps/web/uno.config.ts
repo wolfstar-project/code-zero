@@ -1,8 +1,10 @@
 import { defineCodeZeroUno } from '@code-zero/ui';
 
-// The Dashboard is dense: 36 px controls and `text-xs` panels. Colours, focus, the shared control
-// shortcuts and the dev-time checkers come from `@code-zero/ui` (see its DESIGN.md).
+// The Dashboard is dense: 34 px controls and 13 px body text (`text-xs`). Colours, focus, the
+// shared control shortcuts and the dev-time checkers come from `@code-zero/ui` (see its DESIGN.md).
 export default defineCodeZeroUno({
+  // `text-xs` is the Dashboard body size, 13 px, one step above the default 12 px.
+  text: { xs: { fontSize: '0.8125rem', lineHeight: '1.125rem' } },
   shortcuts: [
     [
       'section-title',
@@ -11,7 +13,7 @@ export default defineCodeZeroUno({
     ['label-upper', 'text-4xs text-muted font-700'],
     [
       'btn',
-      'h-9 flex items-center justify-center border text-xs text-ink font-650 transition disabled:cursor-wait disabled:opacity-60',
+      'h-8.5 flex items-center justify-center border text-xs text-ink font-650 transition disabled:cursor-wait disabled:opacity-60',
     ],
     // The one solid control on a screen: queue a Task, approve a Task. Same treatment as the
     // marketing site's primary action, at the Dashboard's density.

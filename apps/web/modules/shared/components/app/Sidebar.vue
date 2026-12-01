@@ -59,7 +59,7 @@
           v-for="item in navItems"
           :key="item.key"
           :to="item.to"
-          class="mb-1 h-11 w-full flex items-center border-is-2 text-start text-sm font-600 transition md:h-9 md:text-xs"
+          class="mb-1 h-11 w-full flex items-center border-is-2 text-start text-sm font-600 transition md:h-8.5 md:text-xs"
           :class="[
             compact ? 'justify-center px-0' : 'px-3',
             isActive(item)
@@ -99,7 +99,7 @@
           <ColorModeToggle class="shrink-0 max-md:h-11 max-md:w-11" />
           <template #fallback>
             <span
-              class="h-9 w-9 shrink-0 border border-line bg-raised max-md:h-11 max-md:w-11"
+              class="h-8.5 w-8.5 shrink-0 border border-line bg-raised max-md:h-11 max-md:w-11"
               aria-hidden="true"
             />
           </template>
@@ -133,7 +133,7 @@
     <!-- Collapsing only means something while the sidebar is docked. -->
     <div class="border-t border-line p-2 max-md:hidden">
       <button
-        class="h-9 w-full flex items-center text-xs text-muted font-600 transition hover:bg-raised hover:text-ink"
+        class="h-8.5 w-full flex items-center text-xs text-muted font-600 transition hover:bg-raised hover:text-ink"
         :class="compact ? 'justify-center px-0' : 'px-3'"
         type="button"
         :aria-expanded="!collapsed"

@@ -7,7 +7,7 @@
     -->
     <ClientOnly>
       <div
-        class="h-9 flex items-center gap-2 sm:border sm:border-line sm:bg-raised sm:px-3"
+        class="h-8.5 flex items-center gap-2 sm:border sm:border-line sm:bg-raised sm:px-3"
         :aria-label="live ? $t('dashboard.header.liveAria') : $t('dashboard.header.staleAria')"
         role="status"
       >
@@ -22,7 +22,7 @@
       </div>
     </ClientOnly>
     <ClientOnly>
-      <div class="hidden h-9 items-center gap-2 border border-line bg-raised px-3 xl:flex">
+      <div class="hidden h-8.5 items-center gap-2 border border-line bg-raised px-3 xl:flex">
         <Icon aria-hidden="true" class="h-3.5 w-3.5 text-muted" name="lucide:clock-3" />
         <span class="mono text-ink">{{ now.toISOString().slice(0, 19) }}Z</span>
       </div>

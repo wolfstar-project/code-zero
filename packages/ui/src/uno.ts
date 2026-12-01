@@ -29,9 +29,9 @@ export const baseShortcuts = [
   ['btn-subtle', 'btn rounded-md border-line-strong bg-raised hover:border-muted'],
   [
     'btn-icon',
-    'h-9 w-9 grid place-items-center rounded-md border border-line-strong bg-raised text-ink transition hover:border-muted',
+    'h-8.5 w-8.5 grid place-items-center rounded-md border border-line-strong bg-raised text-ink transition hover:border-muted',
   ],
-  ['input-field', 'h-9 rounded-md border border-line-strong bg-raised px-2.5 text-xs text-ink'],
+  ['input-field', 'h-8.5 rounded-md border border-line-strong bg-raised px-2.5 text-xs text-ink'],
 ] satisfies ShortcutList;
 
 /** The array form of UnoCSS shortcuts, the only form that can be appended to the shared ones. */
