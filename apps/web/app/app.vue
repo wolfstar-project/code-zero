@@ -9,12 +9,16 @@
 <script setup lang="ts">
 import { locales } from '@code-zero/i18n';
 import type { LocaleCode } from '@code-zero/i18n';
+import sansLatin from '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url';
 
 const { locale } = useI18n();
 
 // `nuxt.config.ts` cannot know the active locale, so the document language is bound here instead.
+// The sans font is preloaded: otherwise it starts only after the stylesheet, and its late swap
+// costs a second layout. Vite emits the same hashed file that `tokens.css` references.
 useHead(() => ({
   htmlAttrs: { lang: locales[locale.value as LocaleCode]?.language ?? locale.value },
+  link: [{ rel: 'preload', as: 'font', type: 'font/woff2', href: sansLatin, crossorigin: '' }],
 }));
 
 // Spelled out here rather than resolved from config: the dashboard has one shell, one title, and
