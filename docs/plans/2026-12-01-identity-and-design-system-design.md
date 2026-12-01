@@ -31,6 +31,10 @@ They each get their own spec.
 - No copy rewrite. Copy changes belong to specs 2 to 4.
 - No billing code. Billing screens exist only as prototypes until the backend exists.
 - No change to `packages/api`, `packages/auth` or `packages/database`.
+- No change to the mail templates in `packages/mail`. They hardcode the old green values. They get
+  the new identity in a follow-up task after the logo is final.
+- No adoption of the new components by existing pages. Existing pages keep the current shortcuts
+  (`btn`, `input-field`, `chip`) until their own redesign spec replaces them.
 
 ## Anti-goals
 
@@ -82,7 +86,16 @@ An even blend of the two was not offered. A blend removes the sharp traits of bo
 
 ### Colour roles
 
-Token names stay, so templates keep working. Values change. The values below are the prototype
+Token names stay, but `accent` changes meaning: today it is the green brand colour, and it becomes
+"your turn". A value swap alone would turn about 130 usages amber. Pull request 1 therefore sweeps
+every `accent` usage and maps it by this rule:
+
+- Action, focus, selection, active navigation, logo: `ink`.
+- Success, verified, completed: `ok`.
+- Running, eyebrow, decoration: `muted` or `ink`.
+- Waiting on the signed-in user: stays `accent`.
+
+The same sweep removes `uppercase` from templates. Values change too. The values below are the prototype
 values. The builder converts them to `oklch` and adjusts them until every pair passes the contrast
 rule under [Accessibility](#accessibility).
 
@@ -91,7 +104,8 @@ rule under [Accessibility](#accessibility).
 | `canvas`    | Page background                                   | `#fbfbfa` | `#101113` |
 | `panel`     | Sidebar, code block, quiet surface                | `#f2f2ef` | `#191a1d` |
 | `raised`    | Hover and selected row, menu surface              | builder   | builder   |
-| `line`      | Hairline border                                   | 12% ink   | 10% ink   |
+| `line`      | Hairline divider between regions and rows         | 12% ink   | 10% ink   |
+| `line-strong` | Border of an input or a bordered button (new)   | builder   | builder   |
 | `ink`       | Text, primary action fill                         | `#16171a` | `#ededee` |
 | `muted`     | Secondary text                                    | `#666970` | `#9397a0` |
 | `accent`    | Your turn: something waits for the signed-in user | amber     | `#ffb400` |
@@ -112,8 +126,11 @@ Rules:
 - `warning` is removed. Its usages move to `accent` when the user must act, and to `muted`
   otherwise. The implementation plan lists each usage.
 - The focus ring is `ink`, 2 px, with a 2 px offset. Selection uses `ink` on `canvas`.
-- With no stored preference the scheme follows `prefers-color-scheme`. Today `tokens.css` falls
-  back to dark; that fallback goes.
+- `line` is a divider and is exempt from the 3 to 1 rule. `line-strong` marks the edge of a
+  control and must reach 3 to 1 against its surface.
+- With no stored preference the scheme follows `prefers-color-scheme`. Today the fallback is dark
+  in four places: the `:root:not([data-theme='light'])` selector in `tokens.css` and
+  `colorMode.fallback` in the three `nuxt.config.ts` files. All four change.
 
 ### Type
 
@@ -123,8 +140,10 @@ Rules:
 - Uppercase is not used. State labels are lowercase text in a bordered tag.
 - Fonts are self-hosted. No request goes to a third-party font host at runtime. Use
   `font-display: swap` and a metric-matched fallback so the swap does not shift layout.
-- The builder first checks how Geist is loaded today. The theme names Geist, but no font module
-  was found in the app configuration, so the apps may render the fallback.
+- Geist is not loaded today: no font module and no `@font-face` exist, so the apps render the
+  fallback. The new fonts are the first real web fonts.
+- Builds must succeed offline, so font files come from an npm package or are committed. A build
+  never fetches a font.
 
 ### Shape, depth and motion
 
@@ -170,7 +189,13 @@ adds a Vue build to a package that has none. A layer ships source, and the app's
 picks up its classes.
 
 Interactive primitives use Reka UI, unstyled, wrapped once in the layer. An app never imports
-Reka directly.
+Reka directly. Reka is a new direct dependency of `packages/ui`; today it is in the lockfile only
+through Docus.
+
+Docs get the minimum in pull request 1, so the three sites change together: `apps/docs/app/app.css`
+takes the new values, drops the grid texture and sets the radius to 6 px. Docus `primary` maps to
+the neutral `ink` scale, never to amber. Docus switches schemes with a `.dark` class and
+`tokens.css` uses `data-theme`, so the docs stylesheet maps the tokens under both selectors.
 
 ### Components
 
@@ -215,8 +240,10 @@ production.
 
 - Two font families, at most four font files preloaded.
 - No new client JavaScript except the Reka primitives a page uses.
-- Measure Core Web Vitals on the marketing home and the dashboard home on `main` first. The
-  redesign must not be worse on LCP, CLS or INP.
+- Measure a baseline on `main` first, with Lighthouse against a local production build: the
+  marketing home and the dashboard sign-in page, which need no session. The redesign must not be
+  worse on LCP, CLS or total blocking time. The repository has no tooling for this; the numbers go
+  into the pull request description.
 
 ## Verification
 
@@ -229,8 +256,9 @@ production.
 
 Three pull requests, in order.
 
-1. Tokens, fonts, UnoCSS theme and shortcuts, `DESIGN.md`.
-2. The component layer and the design page.
+1. Tokens, fonts, UnoCSS theme and shortcuts, `DESIGN.md`, the `accent` and `warning` sweep
+   (about 60 files), and the docs stylesheet.
+2. The component layer and the design page. No existing page changes.
 3. Logo assets, after the logo round.
 
 After pull request 1 the old layouts carry the new colours and fonts. See the first open question.
