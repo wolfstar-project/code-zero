@@ -54,7 +54,7 @@ export default defineNuxtConfig({
   // Dark-first, like the dashboard and marketing apps.
   colorMode: {
     preference: 'system',
-    fallback: 'dark',
+    fallback: 'light',
   },
 
   content: {
