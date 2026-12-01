@@ -19,7 +19,7 @@
           v-for="option in intervals"
           ref="optionRefs"
           :key="option"
-          class="focus-ring h-9 px-4 text-xs font-650 transition"
+          class="h-9 px-4 text-xs font-650 transition"
           :class="interval === option ? 'bg-accent/12 text-ink' : 'text-muted hover:text-ink'"
           type="button"
           role="radio"

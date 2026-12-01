@@ -39,7 +39,7 @@
           <!-- A transcript rather than a screenshot: it stays legible in both themes, needs no
                image request on the critical path, and is readable by a screen reader. -->
           <div
-            class="focus-ring overflow-x-auto p-5 sm:p-6"
+            class="overflow-x-auto p-5 sm:p-6"
             role="region"
             :aria-label="$t('marketing.hero.terminalTitle')"
             tabindex="0"

@@ -89,7 +89,7 @@
               :aria-sort="ariaSort(header.column.getIsSorted())"
             >
               <button
-                class="focus-ring flex items-center gap-1.5 text-inherit"
+                class="flex items-center gap-1.5 text-inherit"
                 type="button"
                 :aria-label="
                   $t('common.table.sortBy', { column: $t(columnLabelKey(header.column.id)) })

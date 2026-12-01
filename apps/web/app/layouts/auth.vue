@@ -12,10 +12,7 @@
       </header>
       <main class="auth-main">
         <div class="auth-form">
-          <NuxtLink
-            class="auth-brand focus-ring mb-10 inline-flex items-center gap-3 text-ink"
-            to="/"
-          >
+          <NuxtLink class="auth-brand mb-10 inline-flex items-center gap-3 text-ink" to="/">
             <span class="auth-mark bg-ink" aria-hidden="true" />
             <span class="text-base font-650 tracking-tight">Code Zero</span>
           </NuxtLink>

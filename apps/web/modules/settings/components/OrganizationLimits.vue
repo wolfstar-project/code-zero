@@ -80,7 +80,7 @@
           <label class="h-9 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
             <input
               v-model="form.restrictModes"
-              class="focus-ring h-4 w-4"
+              class="h-4 w-4"
               type="checkbox"
               name="restrictModes"
               :disabled="saving"
@@ -95,7 +95,7 @@
             >
               <input
                 v-model="form.allowedModes"
-                class="focus-ring h-4 w-4"
+                class="h-4 w-4"
                 type="checkbox"
                 name="allowedModes"
                 :value="mode"

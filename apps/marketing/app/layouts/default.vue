@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen flex flex-col text-ink">
-    <a class="skip-link focus-ring" :href="`#${mainContentId}`">
+    <a class="skip-link" :href="`#${mainContentId}`">
       {{ $t('common.skipToContent') }}
     </a>
     <SiteHeader />

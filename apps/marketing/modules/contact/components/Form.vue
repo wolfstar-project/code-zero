@@ -31,7 +31,7 @@
       {{ $t('marketing.pages.contact.form.messageLabel') }}
       <textarea
         v-model.trim="message"
-        class="focus-ring min-h-32 resize-y border border-line bg-raised px-2.5 py-2 text-xs text-ink"
+        class="min-h-32 resize-y border border-line bg-raised px-2.5 py-2 text-xs text-ink"
         name="message"
         rows="5"
         required

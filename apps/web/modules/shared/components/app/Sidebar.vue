@@ -42,7 +42,7 @@
       <button
         v-if="open"
         ref="closeButton"
-        class="focus-ring -me-2 h-11 w-11 grid shrink-0 place-items-center text-muted transition hover:bg-raised hover:text-ink md:hidden"
+        class="-me-2 h-11 w-11 grid shrink-0 place-items-center text-muted transition hover:bg-raised hover:text-ink md:hidden"
         type="button"
         :aria-label="$t('dashboard.nav.close')"
         @click="open = false"
@@ -59,7 +59,7 @@
           v-for="item in navItems"
           :key="item.key"
           :to="item.to"
-          class="focus-ring mb-1 h-11 w-full flex items-center border-is-2 text-start text-sm font-600 transition md:h-9 md:text-xs"
+          class="mb-1 h-11 w-full flex items-center border-is-2 text-start text-sm font-600 transition md:h-9 md:text-xs"
           :class="[
             compact ? 'justify-center px-0' : 'px-3',
             isActive(item)
@@ -133,7 +133,7 @@
     <!-- Collapsing only means something while the sidebar is docked. -->
     <div class="border-t border-line p-2 max-md:hidden">
       <button
-        class="focus-ring h-9 w-full flex items-center text-xs text-muted font-600 transition hover:bg-raised hover:text-ink"
+        class="h-9 w-full flex items-center text-xs text-muted font-600 transition hover:bg-raised hover:text-ink"
         :class="compact ? 'justify-center px-0' : 'px-3'"
         type="button"
         :aria-expanded="!collapsed"

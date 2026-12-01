@@ -11,7 +11,7 @@
       </span>
       <h2 class="m-0 mt-4 text-base font-700">
         <NuxtLink
-          class="focus-ring transition hover:text-accent"
+          class="transition hover:text-accent"
           :to="channel.href"
           external
           :target="channel.href.startsWith('mailto:') ? undefined : '_blank'"

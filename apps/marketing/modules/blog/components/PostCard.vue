@@ -10,7 +10,7 @@
     </p>
 
     <h2 class="m-0 mt-3 text-base font-700">
-      <NuxtLink class="focus-ring transition hover:text-accent" :to="postPath">
+      <NuxtLink class="transition hover:text-accent" :to="postPath">
         {{ post.title }}
       </NuxtLink>
     </h2>
@@ -25,7 +25,7 @@
         {{ post.authorInitials }}
       </span>
       <span class="min-w-0 truncate text-sm font-650">{{ post.author }}</span>
-      <NuxtLink class="focus-ring ms-auto shrink-0 text-xs text-link font-650" :to="postPath">
+      <NuxtLink class="ms-auto shrink-0 text-xs text-link font-650" :to="postPath">
         {{ $t('marketing.pages.blog.readMore') }} →
       </NuxtLink>
     </div>

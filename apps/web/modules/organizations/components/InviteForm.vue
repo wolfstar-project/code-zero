@@ -12,7 +12,7 @@
         <input
           :id="emailId"
           v-model="email"
-          class="focus-ring mt-1 h-8 w-full border border-line bg-raised px-2 text-xs text-ink"
+          class="mt-1 h-8 w-full border border-line bg-raised px-2 text-xs text-ink"
           type="email"
           required
           :disabled="pending"
@@ -26,7 +26,7 @@
         <select
           :id="roleId"
           v-model="role"
-          class="focus-ring mt-1 h-8 border border-line bg-raised px-2 text-xs text-ink"
+          class="mt-1 h-8 border border-line bg-raised px-2 text-xs text-ink"
           :disabled="pending"
         >
           <option v-for="option in roleOptions" :key="option.value" :value="option.value">
@@ -36,7 +36,7 @@
       </div>
 
       <button
-        class="focus-ring h-8 border border-line bg-raised px-3 text-xs text-ink font-650 transition hover:border-muted"
+        class="h-8 border border-line bg-raised px-3 text-xs text-ink font-650 transition hover:border-muted"
         type="submit"
         :disabled="pending"
       >

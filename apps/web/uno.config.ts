@@ -11,12 +11,12 @@ export default defineCodeZeroUno({
     ['label-upper', 'text-4xs text-muted font-700'],
     [
       'btn',
-      'focus-ring h-9 flex items-center justify-center border text-xs text-ink font-650 transition disabled:cursor-wait disabled:opacity-60',
+      'h-9 flex items-center justify-center border text-xs text-ink font-650 transition disabled:cursor-wait disabled:opacity-60',
     ],
     // The one solid control on a screen: queue a task, approve a run. Same treatment as the
     // marketing site's primary action, at the console's density.
     ['btn-primary', 'btn rounded-md border-ink bg-ink text-canvas hover:bg-ink/88'],
-    ['btn-link', 'focus-ring text-xs text-link'],
+    ['btn-link', 'text-xs text-link'],
     // A small, square tag for a value that is one of a few: a mode, a source, an edition.
     [
       'chip',

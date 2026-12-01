@@ -12,7 +12,7 @@
         <button
           v-for="option in ['all', ...tags]"
           :key="option"
-          class="focus-ring h-8 border px-3 text-xs font-650 transition"
+          class="h-8 border px-3 text-xs font-650 transition"
           :class="
             activeTag === option
               ? 'border-accent/45 bg-accent/12 text-ink'
