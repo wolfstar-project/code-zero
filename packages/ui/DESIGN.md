@@ -66,7 +66,7 @@ borders and solid ink actions.
 - The sans is Schibsted Grotesk (`font-sans`), the default for all text.
 - The mono is JetBrains Mono (`font-mono`, or the `mono` shortcut).
 - Mono is for ids, paths, commands, counts in tables, timestamps and code. Mono is never body text.
-- Sans text uses weights from 400 to 750. Headings and controls use 600 or more.
+- Sans weights are 400 to 700. Never use a weight above 700.
 - Display text uses negative tracking (`tracking-tight`).
 - Use the type scale in templates: `text-4xs` to `text-lg`, plus `display` and `headline` on the
   marketing site.
@@ -98,7 +98,10 @@ borders and solid ink actions.
 
 ## Density
 
-- The Dashboard is dense: 36 px controls (`h-9`) and `text-xs` body in panels.
+- The Dashboard is dense: 34 px controls (`h-8.5`) and a 13 px body.
+- The Dashboard theme sets `text-xs` to 13 px. Use `text-xs` for Dashboard body text.
+- The sign-in screens (the `auth` layout) use 44 px controls.
+- On narrow screens, Dashboard controls grow to 44 px touch targets (`max-md:h-11`).
 - The marketing site and the docs are comfortable: 44 px controls (`h-11`) and `text-sm` or larger.
 - Each app defines its own `btn`, `btn-primary` and `btn-link` shortcuts at its density.
 - An app may refine a shared shortcut for its density. It keeps the shared colours and radius.
