@@ -2,14 +2,14 @@
   <section class="py-16 sm:py-24 lg:py-28">
     <div class="shell grid items-center gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
       <div class="min-w-0">
-        <p class="m-0 text-sm text-accent font-650">{{ $t('marketing.hero.eyebrow') }}</p>
+        <p class="m-0 text-sm text-muted font-650">{{ $t('marketing.hero.eyebrow') }}</p>
         <h1 class="m-0 mt-6 max-w-2xl text-display font-750 tracking-tight">
           {{ $t('marketing.hero.title') }}
         </h1>
         <p class="m-0 mt-6 max-w-xl lede">{{ $t('marketing.hero.subtitle') }}</p>
 
         <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <NuxtLink class="btn btn-accent h-11 text-base" :to="localePath({ path: '/pricing' })">
+          <NuxtLink class="btn btn-primary h-11 text-base" :to="localePath({ path: '/pricing' })">
             {{ $t('marketing.hero.primaryCta') }}
             <Icon aria-hidden="true" class="h-4 w-4 rtl:scale-x-[-1]" name="lucide:arrow-right" />
           </NuxtLink>
@@ -44,7 +44,7 @@
             :aria-label="$t('marketing.hero.terminalTitle')"
             tabindex="0"
           >
-            <p class="m-0 whitespace-nowrap font-mono text-sm text-accent">
+            <p class="m-0 whitespace-nowrap font-mono text-sm text-muted">
               $ zero review --proactive
             </p>
             <pre

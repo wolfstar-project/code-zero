@@ -1,19 +1,28 @@
 import { expect, test } from '@playwright/test';
 
+const OKLCH = /^oklch\(\s*([\d.]+)(%?)/;
+const RGB = /^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/;
+
+/** One sRGB channel (0..255) as linear light (0..1). */
+function linearChannel(channel: string | undefined): number {
+  const c = Number(channel) / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
 /** Lightness 0..1 from a computed colour: oklch() directly, rgb()/color(srgb) via relative luminance. */
 function lightnessOf(color: string): number {
-  const oklch = /^oklch\(\s*([\d.]+)(%?)/.exec(color);
+  const oklch = OKLCH.exec(color);
   if (oklch) {
     const value = Number(oklch[1]);
     return oklch[2] ? value / 100 : value;
   }
-  const rgb = /^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/.exec(color);
+  const rgb = RGB.exec(color);
   if (rgb) {
-    const [r, g, b] = [rgb[1], rgb[2], rgb[3]].map((channel) => {
-      const c = Number(channel) / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    }) as [number, number, number];
-    return Math.cbrt(0.2126 * r + 0.7152 * g + 0.0722 * b);
+    const luminance =
+      0.2126 * linearChannel(rgb[1]) +
+      0.7152 * linearChannel(rgb[2]) +
+      0.0722 * linearChannel(rgb[3]);
+    return Math.cbrt(luminance);
   }
   return Number.NaN;
 }

@@ -32,7 +32,7 @@
           </template>
         </ClientOnly>
         <LocaleSwitcher class="hidden sm:block" />
-        <a class="btn btn-accent px-3 sm:px-5" :href="dashboardUrl">
+        <a class="btn btn-primary px-3 sm:px-5" :href="dashboardUrl">
           {{ $t('marketing.nav.signIn') }}
         </a>
         <button

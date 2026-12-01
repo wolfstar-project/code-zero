@@ -21,10 +21,7 @@
                 : undefined
           "
         >
-          <h3
-            class="m-0 text-lg font-700"
-            :class="feature.layout === 'lead' ? 'text-accent' : undefined"
-          >
+          <h3 class="m-0 text-lg font-700">
             {{ $t(`marketing.features.items.${feature.id}.title`) }}
           </h3>
           <p

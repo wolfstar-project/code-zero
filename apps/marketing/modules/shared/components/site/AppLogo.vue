@@ -68,24 +68,11 @@ defineProps<{
 </template>
 
 <style>
-.cz .ink {
-  fill: var(--cz-ink, #eff3ee);
-}
+/* The whole mark is `ink`, so it follows the scheme through the shared tokens. */
 .cz .ink-s {
-  stroke: var(--cz-ink, #eff3ee);
+  stroke: var(--cz-ink);
 }
 .cz .acc {
-  fill: var(--cz-accent, #84e04f);
-}
-@media (prefers-color-scheme: light) {
-  .cz .ink {
-    fill: var(--cz-ink, #0b140e);
-  }
-  .cz .ink-s {
-    stroke: var(--cz-ink, #0b140e);
-  }
-  .cz .acc {
-    fill: var(--cz-accent, #026c00);
-  }
+  fill: var(--cz-ink);
 }
 </style>

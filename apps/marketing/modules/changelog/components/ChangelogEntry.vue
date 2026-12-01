@@ -1,9 +1,7 @@
 <template>
   <li class="card">
     <div class="flex flex-wrap items-center gap-3">
-      <span
-        class="border border-accent/45 bg-accent/8 px-2 py-0.5 text-3xs text-accent font-650 tracking-wider uppercase"
-      >
+      <span class="rounded-md border border-line px-2 py-0.5 font-mono text-xs text-ink">
         {{ entry.version }}
       </span>
       <time :datetime="entry.date" class="text-xs text-muted">{{ formattedDate }}</time>
