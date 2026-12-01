@@ -88,7 +88,7 @@
    needs no `.dark` copy. `primary` is `ink`: the primary action is solid ink with canvas text. */
 :root,
 .dark {
-  --ui-radius: 0.375rem;
+  --ui-radius: 0.25rem;
 
   --ui-bg: var(--cz-canvas);
   --ui-bg-muted: var(--cz-panel);
