@@ -25,7 +25,7 @@ export const baseShortcuts = [
   ['mono', 'font-mono text-xs'],
   [
     'focus-ring',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
   ],
   ['btn-subtle', 'btn rounded-md border-line-strong bg-raised hover:border-muted'],
   [
