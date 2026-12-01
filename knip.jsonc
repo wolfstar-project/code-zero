@@ -56,6 +56,13 @@
         "@maizzle/tailwindcss",
       ],
     },
+    "packages/ui": {
+      // Imported only by `@import` in tokens.css, which knip does not read.
+      "ignoreDependencies": [
+        "@fontsource-variable/jetbrains-mono",
+        "@fontsource-variable/schibsted-grotesk",
+      ],
+    },
     "apps/docs": {
       // A Docus app: Nuxt discovers the config and app.config from the
       // filesystem; nothing imports them. The docus layer is referenced only
