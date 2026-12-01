@@ -31,7 +31,7 @@ export const theme = {
 } satisfies Theme;
 
 /**
- * Fluid display steps for pages that render a headline. An operations console never does, so the
+ * Fluid display steps for pages that render a headline. The Dashboard never does, so the
  * marketing site opts in and the dashboard does not.
  */
 export const displayText = {

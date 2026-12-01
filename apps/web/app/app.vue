@@ -29,7 +29,7 @@ useSeoMeta({
   ogTitle: title,
   ogDescription: description,
   ogType: 'website',
-  // An internal operations console has nothing to gain from being indexed.
+  // The Dashboard is internal and has nothing to gain from being indexed.
   robots: 'noindex, nofollow',
 });
 </script>
