@@ -36,7 +36,7 @@ const metrics = computed(() => [
   {
     label: t('dashboard.metrics.activeRunners'),
     value: props.overview.active.toString(),
-    tone: 'text-accent',
+    tone: 'text-ink',
   },
   {
     label: t('dashboard.metrics.queuedTasks'),
@@ -46,7 +46,7 @@ const metrics = computed(() => [
   {
     label: t('dashboard.metrics.awaitingApproval'),
     value: props.overview.awaitingApproval.toString(),
-    tone: props.overview.awaitingApproval > 0 ? 'text-warning' : 'text-ink',
+    tone: props.overview.awaitingApproval > 0 ? 'text-accent-ink' : 'text-ink',
   },
   {
     label: t('dashboard.metrics.tokens'),

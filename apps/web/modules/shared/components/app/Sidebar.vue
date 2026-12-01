@@ -30,12 +30,12 @@
       class="h-16 flex shrink-0 items-center gap-3 border-b border-line"
       :class="compact ? 'justify-center' : 'px-4'"
     >
-      <div class="h-8 w-8 shrink-0 grid place-items-center border border-accent/45 bg-accent/8">
-        <span class="font-mono text-xs text-accent font-750">AZ</span>
+      <div class="h-8 w-8 shrink-0 grid place-items-center rounded-md bg-ink">
+        <span class="font-mono text-xs text-canvas font-750">AZ</span>
       </div>
       <div v-if="!compact" class="min-w-0 flex-1">
         <p class="m-0 truncate text-sm font-750 tracking-tight">Code Zero</p>
-        <p class="m-0 text-4xs text-muted font-650 tracking-[0.18em] uppercase">
+        <p class="m-0 text-3xs text-muted font-650">
           {{ $t('common.brand.subtitle') }}
         </p>
       </div>
@@ -63,7 +63,7 @@
           :class="[
             compact ? 'justify-center px-0' : 'px-3',
             isActive(item)
-              ? 'border-accent bg-accent/8 text-ink'
+              ? 'border-ink bg-raised text-ink'
               : 'border-transparent text-muted hover:bg-raised hover:text-ink',
           ]"
           :aria-current="isActive(item) ? 'page' : undefined"
@@ -75,7 +75,7 @@
             :name="item.icon"
             aria-hidden="true"
             class="h-4 w-4 shrink-0"
-            :class="[compact ? '' : 'me-2.5', isActive(item) ? 'text-accent' : '']"
+            :class="[compact ? '' : 'me-2.5', isActive(item) ? 'text-ink' : '']"
           />
           <span v-if="!compact" class="truncate">{{ $t(item.labelKey) }}</span>
         </NuxtLink>
@@ -109,10 +109,8 @@
       <div class="border-t border-line" :class="compact ? 'px-2 py-3' : 'p-4'">
         <template v-if="!compact">
           <p class="m-0 label-upper">{{ $t('common.system.label') }}</p>
-          <p class="m-0 mt-1.5 flex items-center gap-1.5 text-xs text-accent font-650">
-            <span
-              class="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_8px_var(--cz-accent-glow)]"
-            />
+          <p class="m-0 mt-1.5 flex items-center gap-1.5 text-xs text-ok font-650">
+            <span class="h-1.5 w-1.5 rounded-full bg-ok" />
             {{ $t('common.system.healthy') }}
           </p>
           <p class="m-0 mt-3 label-upper">{{ $t('common.build.label') }}</p>
@@ -127,7 +125,7 @@
           role="img"
           :aria-label="`${$t('common.system.label')}: ${$t('common.system.healthy')}`"
         >
-          <span class="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_8px_var(--cz-accent-glow)]" />
+          <span class="h-1.5 w-1.5 rounded-full bg-ok" />
         </div>
       </div>
     </div>

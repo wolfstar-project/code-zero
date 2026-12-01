@@ -14,7 +14,7 @@
         <span
           aria-hidden="true"
           class="h-2 w-2 rounded-full sm:h-1.5 sm:w-1.5"
-          :class="live ? 'bg-accent' : 'bg-muted'"
+          :class="live ? 'bg-ok' : 'bg-muted'"
         />
         <span class="label-upper max-sm:hidden">
           {{ live ? $t('dashboard.header.live') : $t('dashboard.header.stale') }}

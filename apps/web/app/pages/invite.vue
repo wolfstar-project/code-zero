@@ -60,7 +60,7 @@
         {{ errorMessage }}
       </p>
 
-      <button class="btn-accent" :disabled="isPending" type="submit">
+      <button class="btn-primary" :disabled="isPending" type="submit">
         {{ isPending ? $t('auth.invite.submitPending') : $t('auth.invite.submit') }}
       </button>
     </form>
@@ -76,7 +76,7 @@
         {{ errorMessage }}
       </p>
 
-      <button class="btn-accent mt-4 w-full" :disabled="isPending" type="button" @click="onSubmit">
+      <button class="btn-primary mt-4 w-full" :disabled="isPending" type="button" @click="onSubmit">
         {{ isPending ? $t('auth.invite.confirmPending') : $t('auth.invite.confirm') }}
       </button>
     </template>

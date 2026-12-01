@@ -1,10 +1,10 @@
 <template>
   <aside class="panel overflow-hidden xl:sticky xl:top-22 xl:h-fit xl:min-h-120">
     <div class="section-title">
-      <h2 class="m-0 text-xs font-750 tracking-[0.12em] uppercase">
+      <h2 class="m-0 text-xs font-650">
         {{ $t('dashboard.inspector.title') }}
       </h2>
-      <span class="h-1.5 w-1.5 rounded-full" :class="task ? 'bg-accent' : 'bg-muted'" />
+      <span class="h-1.5 w-1.5 rounded-full" :class="task ? 'bg-ink' : 'bg-muted'" />
     </div>
 
     <div v-if="task" class="p-4">
@@ -47,7 +47,7 @@
           </dt>
           <dd
             class="mb-0 ms-0 mt-1.5 font-mono text-3xs"
-            :class="task.result?.verified ? 'text-accent' : 'text-muted'"
+            :class="task.result?.verified ? 'text-ok' : 'text-muted'"
           >
             {{
               task.result
@@ -74,7 +74,7 @@
       -->
       <form
         v-if="awaitingDecision"
-        class="mt-4 border border-warning/45 bg-warning/5 p-3"
+        class="mt-4 border border-line border-s-3 border-s-accent p-3"
         @submit.prevent="emit('decide', { decision: 'approved', comment: comment.trim() })"
       >
         <p class="m-0 label-upper">{{ $t('dashboard.inspector.approval.title') }}</p>

@@ -1,7 +1,7 @@
 <template>
   <section class="panel">
     <div class="section-title">
-      <h2 class="m-0 text-xs font-750 tracking-[0.12em] uppercase">
+      <h2 class="m-0 text-xs font-650">
         {{ $t('dashboard.timeline.title') }}
       </h2>
       <span class="mono text-muted">
@@ -22,12 +22,12 @@
           />
           <Icon
             aria-hidden="true"
-            class="relative mt-0.5 h-4 w-4 shrink-0 text-accent"
+            class="relative mt-0.5 h-4 w-4 shrink-0 text-muted"
             name="lucide:circle-check"
           />
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <p class="m-0 font-mono text-3xs text-accent font-700 uppercase">
+              <p class="m-0 font-mono text-3xs text-ink font-700">
                 {{ event.state }}
               </p>
               <time class="font-mono text-4xs text-muted">{{ event.timestamp }}</time>

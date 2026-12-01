@@ -42,7 +42,7 @@
       "queued": "in coda",
       "running": "in esecuzione",
       "completed": "completato",
-      "needs-human": "richiede intervento",
+      "needs-human": "tocca a te",
       "failed": "fallito"
     },
     "timeline": {

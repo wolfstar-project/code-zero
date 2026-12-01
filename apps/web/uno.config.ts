@@ -15,7 +15,7 @@ export default defineCodeZeroUno({
     ],
     // The one solid control on a screen: queue a task, approve a run. Same treatment as the
     // marketing site's primary action, at the console's density.
-    ['btn-primary', 'btn border-ink bg-ink text-canvas hover:bg-ink/88'],
+    ['btn-primary', 'btn rounded-md border-ink bg-ink text-canvas hover:bg-ink/88'],
     ['btn-link', 'focus-ring text-xs text-link'],
     // A small, square tag for a value that is one of a few: a mode, a source, an edition.
     [

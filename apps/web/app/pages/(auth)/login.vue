@@ -32,7 +32,7 @@
         {{ errorMessage }}
       </p>
 
-      <button class="btn-accent" :disabled="isPending" type="submit">
+      <button class="btn-primary" :disabled="isPending" type="submit">
         {{ isPending ? $t('auth.login.submitPending') : $t('auth.login.submit') }}
       </button>
     </form>

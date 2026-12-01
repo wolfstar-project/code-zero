@@ -4,7 +4,7 @@
   <section
     v-if="issues.length > 0"
     class="border bg-panel"
-    :class="tone === 'danger' ? 'border-danger/50' : 'border-warning/50'"
+    :class="tone === 'danger' ? 'border-danger/50' : 'border-line'"
     :role="tone === 'danger' ? 'alert' : undefined"
     :aria-labelledby="titleId"
   >
@@ -12,7 +12,7 @@
       <Icon
         aria-hidden="true"
         class="mt-0.5 h-4 w-4 shrink-0"
-        :class="tone === 'danger' ? 'text-danger' : 'text-warning'"
+        :class="tone === 'danger' ? 'text-danger' : 'text-muted'"
         :name="tone === 'danger' ? 'lucide:octagon-alert' : 'lucide:triangle-alert'"
       />
       <div class="min-w-0">
@@ -38,7 +38,7 @@
 <script setup lang="ts">
 defineProps<{
   issues: readonly { path: string; message: string }[];
-  tone: 'danger' | 'warning';
+  tone: 'danger' | 'notice';
   title: string;
   body?: string;
 }>();

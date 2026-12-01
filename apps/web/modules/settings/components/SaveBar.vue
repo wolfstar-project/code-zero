@@ -5,7 +5,7 @@
     <!-- One live region for the outcome, so a screen reader hears "saved" or "refused" once,
          wherever focus is. -->
     <div class="min-w-0" aria-live="polite">
-      <p v-if="saved" class="m-0 flex items-center gap-1.5 text-xs text-accent">
+      <p v-if="saved" class="m-0 flex items-center gap-1.5 text-xs text-ok">
         <Icon aria-hidden="true" class="h-3.5 w-3.5" name="lucide:check" />
         {{ savedMessage ?? $t('dashboard.settings.form.saved') }}
       </p>
@@ -23,7 +23,7 @@
       >
         {{ $t('dashboard.settings.form.reset') }}
       </button>
-      <button class="btn-accent gap-2 px-3" type="submit" :disabled="saving">
+      <button class="btn-primary gap-2 px-3" type="submit" :disabled="saving">
         <Icon
           aria-hidden="true"
           class="h-3.5 w-3.5"

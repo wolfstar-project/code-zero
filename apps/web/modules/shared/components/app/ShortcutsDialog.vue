@@ -13,7 +13,7 @@
       @keydown.tab="trapFocus"
     >
       <div class="section-title">
-        <h2 class="m-0 text-xs font-750 tracking-[0.12em] uppercase">
+        <h2 class="m-0 text-xs font-650">
           {{ $t('dashboard.shortcuts.title') }}
         </h2>
         <button

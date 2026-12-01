@@ -14,7 +14,7 @@
          other channel is identified by the channel itself, because two previews share a version. -->
     <NuxtLink
       v-if="buildInfo.env === 'release'"
-      class="text-ink transition hover:text-accent"
+      class="text-ink underline-offset-2 transition hover:underline"
       :to="`${repositoryUrl}/releases/tag/v${buildInfo.version}`"
       external
       target="_blank"
@@ -28,7 +28,7 @@
     <template v-if="shortCommit">
       <span aria-hidden="true">&middot;</span>
       <NuxtLink
-        class="text-ink transition hover:text-accent"
+        class="text-ink underline-offset-2 transition hover:underline"
         :to="`${repositoryUrl}/commit/${buildInfo.commit}`"
         external
         target="_blank"

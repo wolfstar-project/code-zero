@@ -42,7 +42,7 @@
       "queued": "queued",
       "running": "running",
       "completed": "completed",
-      "needs-human": "needs human",
+      "needs-human": "needs you",
       "failed": "failed"
     },
     "timeline": {

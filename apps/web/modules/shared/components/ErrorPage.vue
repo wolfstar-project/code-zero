@@ -11,7 +11,7 @@
     </p>
 
     <div class="flex flex-col gap-3">
-      <button v-if="!isNotFound" class="btn-accent" type="button" @click="retry">
+      <button v-if="!isNotFound" class="btn-primary" type="button" @click="retry">
         {{ t('common.retry') }}
       </button>
       <button class="btn-subtle" type="button" @click="goHome">

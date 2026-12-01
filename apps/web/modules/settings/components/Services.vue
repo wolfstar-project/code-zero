@@ -12,12 +12,12 @@
         <span class="text-xs text-ink">{{ $t(SERVICE_LABEL_KEYS[entry.service]) }}</span>
         <span
           class="flex items-center gap-1.5 text-3xs font-650"
-          :class="entry.configured ? 'text-accent' : 'text-warning'"
+          :class="entry.configured ? 'text-ok' : 'text-muted'"
         >
           <span
             aria-hidden="true"
             class="h-1.5 w-1.5 rounded-full"
-            :class="entry.configured ? 'bg-accent' : 'bg-warning'"
+            :class="entry.configured ? 'bg-ok' : 'bg-muted'"
           />
           {{
             entry.configured

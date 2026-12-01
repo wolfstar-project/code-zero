@@ -13,7 +13,7 @@
           v-model="userCode"
           autocapitalize="characters"
           autocomplete="one-time-code"
-          class="input-field mono uppercase"
+          class="input-field mono"
           required
           spellcheck="false"
           type="text"
@@ -28,7 +28,7 @@
         {{ errorMessage }}
       </p>
 
-      <button class="btn-accent" :disabled="isPending" type="submit">
+      <button class="btn-primary" :disabled="isPending" type="submit">
         {{ isPending ? $t('auth.device.submitPending') : $t('auth.device.submit') }}
       </button>
     </form>
@@ -53,7 +53,7 @@
         <button class="btn-subtle flex-1" :disabled="isPending" type="button" @click="onDeny">
           {{ isPending ? $t('auth.device.denyPending') : $t('auth.device.deny') }}
         </button>
-        <button class="btn-accent flex-1" :disabled="isPending" type="button" @click="onApprove">
+        <button class="btn-primary flex-1" :disabled="isPending" type="button" @click="onApprove">
           {{ isPending ? $t('auth.device.approvePending') : $t('auth.device.approve') }}
         </button>
       </div>

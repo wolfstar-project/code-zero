@@ -1,6 +1,6 @@
 <template>
   <NuxtRouteAnnouncer />
-  <NuxtLoadingIndicator color="var(--cz-accent)" />
+  <NuxtLoadingIndicator color="var(--cz-ink)" />
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>

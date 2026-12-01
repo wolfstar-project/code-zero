@@ -16,7 +16,7 @@
             class="auth-brand focus-ring mb-10 inline-flex items-center gap-3 text-ink"
             to="/"
           >
-            <span class="auth-mark bg-accent" aria-hidden="true" />
+            <span class="auth-mark bg-ink" aria-hidden="true" />
             <span class="text-base font-650 tracking-tight">Code Zero</span>
           </NuxtLink>
           <slot />
@@ -120,13 +120,8 @@ useHead({ htmlAttrs: { 'data-layout': 'auth' } });
   display: none;
   min-width: 0;
   padding: 4rem;
-  background-color: color-mix(in oklch, var(--cz-accent) 32%, var(--cz-panel));
-  /* The reference's checkerboard is a static brand texture, with no image or script cost. */
-  background-image: repeating-conic-gradient(
-    color-mix(in oklch, var(--cz-accent) 10%, transparent) 0% 25%,
-    transparent 0% 50%
-  );
-  background-size: 4rem 4rem;
+  background-color: var(--cz-panel);
+  border-inline-start: 1px solid var(--cz-line);
 }
 
 .auth-story-copy {

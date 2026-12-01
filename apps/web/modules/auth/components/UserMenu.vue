@@ -2,7 +2,7 @@
   <div v-if="ready && loggedIn" class="flex items-center gap-2.5 border-t border-line p-3">
     <span
       aria-hidden="true"
-      class="h-8 w-8 shrink-0 grid place-items-center rounded-full border border-line bg-raised font-mono text-3xs text-ink font-700 uppercase"
+      class="h-8 w-8 shrink-0 grid place-items-center rounded-full border border-line bg-raised font-mono text-3xs text-ink font-700"
     >
       {{ initials }}
     </span>
@@ -29,17 +29,21 @@
 const WHITESPACE = /\s+/;
 
 const { user, loggedIn, ready, signOut } = useUserSession();
+const { locale } = useI18n();
 
-/** Up to two letters for the avatar: the name's first two words, or the email's first letter. */
+/**
+ * Up to two capital letters for the avatar: the name's first two words, or the email's first
+ * letter. Capitalised here, in the active locale, rather than with a CSS text transform.
+ */
 const initials = computed(() => {
   const name = user.value?.name?.trim();
-  if (name) {
-    return name
-      .split(WHITESPACE)
-      .slice(0, 2)
-      .map((word) => word.charAt(0))
-      .join('');
-  }
-  return user.value?.email?.charAt(0) ?? '';
+  const letters = name
+    ? name
+        .split(WHITESPACE)
+        .slice(0, 2)
+        .map((word) => word.charAt(0))
+        .join('')
+    : (user.value?.email?.charAt(0) ?? '');
+  return letters.toLocaleUpperCase(locale.value);
 });
 </script>
