@@ -107,7 +107,16 @@ button {
   cursor: pointer;
 }
 
-:focus-visible,
+/*
+ * Two rules, never one selector list: a browser that does not know `:-moz-focusring` (Chromium,
+ * WebKit) drops a whole list. The apps' CSS pipeline happens to rewrite a list into a forgiving
+ * `:is()`, but the file must not depend on that.
+ */
+:focus-visible {
+  outline: 2px solid var(--cz-ink) !important;
+  outline-offset: 2px !important;
+}
+
 :-moz-focusring {
   outline: 2px solid var(--cz-ink) !important;
   outline-offset: 2px !important;
