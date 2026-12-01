@@ -17,7 +17,10 @@ export default defineAppConfig({
   },
   ui: {
     colors: {
-      primary: 'green',
+      // `primary` is the neutral ramp, and `app.css` points `--ui-primary` at `ink`. `warning` is
+      // neutral too: amber means only that something waits for the signed-in Member.
+      primary: 'neutral',
+      warning: 'neutral',
       neutral: 'neutral',
     },
     header: {
@@ -41,12 +44,6 @@ export default defineAppConfig({
     contentNavigation: {
       slots: {
         link: 'min-h-11 lg:min-h-0',
-      },
-    },
-    contentSurround: {
-      slots: {
-        // Square corners: `--ui-radius: 0` does not reach `rounded-full`.
-        linkLeading: 'rounded-none',
       },
     },
     prose: {

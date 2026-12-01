@@ -62,7 +62,12 @@
       // as the `extends: ['docus']` string in nuxt.config.ts, which knip
       // cannot trace to the dependency.
       "entry": ["nuxt.config.ts", "app/app.config.ts"],
-      "ignoreDependencies": ["docus"],
+      "ignoreDependencies": [
+        "docus",
+        // Imported only by `@import` in app/app.css, which knip does not read.
+        "@fontsource-variable/jetbrains-mono",
+        "@fontsource-variable/schibsted-grotesk",
+      ],
     },
     "apps/web": {
       // Nuxt 4 keeps application code in app/, which knip's Nuxt plugin does
