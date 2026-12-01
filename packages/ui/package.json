@@ -30,9 +30,11 @@
   },
   "dependencies": {
     "@unocss/preset-wind4": "^66.7.5",
+    "culori": "^4.0.2",
     "unocss": "^66.7.5"
   },
   "devDependencies": {
+    "@types/culori": "^4.0.1",
     "oxlint": "^1.44.0",
     "oxlint-tsgolint": "^7.0.2001",
     "tsdown": "^0.22.14",
