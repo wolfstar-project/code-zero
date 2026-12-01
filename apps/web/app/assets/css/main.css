@@ -1,4 +1,4 @@
-/* Shared tokens come from `@code-zero/ui/tokens.css`, loaded before this file. The console keeps
+/* Shared tokens come from `@code-zero/ui/tokens.css`, loaded before this file. The Dashboard keeps
    only its page background here. Native checkboxes and radios take the action colour, `ink`. */
 body {
   margin: 0;

@@ -1,6 +1,6 @@
 import { defineCodeZeroUno } from '@code-zero/ui';
 
-// The console is dense: 36 px controls and `text-xs` panels. Colours, focus, the shared control
+// The Dashboard is dense: 36 px controls and `text-xs` panels. Colours, focus, the shared control
 // shortcuts and the dev-time checkers come from `@code-zero/ui` (see its DESIGN.md).
 export default defineCodeZeroUno({
   shortcuts: [
@@ -13,11 +13,11 @@ export default defineCodeZeroUno({
       'btn',
       'h-9 flex items-center justify-center border text-xs text-ink font-650 transition disabled:cursor-wait disabled:opacity-60',
     ],
-    // The one solid control on a screen: queue a task, approve a run. Same treatment as the
-    // marketing site's primary action, at the console's density.
+    // The one solid control on a screen: queue a Task, approve a Task. Same treatment as the
+    // marketing site's primary action, at the Dashboard's density.
     ['btn-primary', 'btn rounded-md border-ink bg-ink text-canvas hover:bg-ink/88'],
     ['btn-link', 'text-xs text-link'],
-    // A small, square tag for a value that is one of a few: a mode, a source, an edition.
+    // A small tag for a value that is one of a few: a mode, a source, an edition.
     [
       'chip',
       'h-6 inline-flex items-center gap-1.5 rounded-md border border-line bg-raised px-2 text-3xs text-ink font-650',

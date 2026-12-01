@@ -65,7 +65,7 @@ export const INVITE_EXPIRES_IN_SECONDS = 60 * 60 * 24 * 7;
 /**
  * How many concurrent accounts one browser may stay signed into.
  *
- * An operations console is routinely used with a personal account and a shared break-glass one;
+ * The Dashboard is routinely used with a personal account and a shared break-glass one;
  * the cap exists so a shared workstation cannot accumulate sessions indefinitely.
  */
 export const MAXIMUM_DEVICE_SESSIONS = 5;
@@ -229,7 +229,7 @@ export interface AuthConfig {
 }
 
 /**
- * Conservative defaults: a self-hosted operations console starts closed to public registration,
+ * Conservative defaults: a self-hosted Dashboard starts closed to public registration,
  * and social login stays off until credentials are actually configured.
  */
 export const defaultAuthConfig: AuthConfig = {
