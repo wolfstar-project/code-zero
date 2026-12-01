@@ -82,6 +82,7 @@ borders and solid ink actions.
 - The `Schibsted Grotesk Fallback` face is metric-matched to Arial, so the swap does not shift layout.
 - If you change the sans font, compute new fallback metrics and update that face.
 - Two font families ship. Preload at most four font files.
+- Each app preloads, in `app.vue`, the latin files of the families it shows above the fold.
 
 ## Shape, depth and motion
 
