@@ -74,7 +74,7 @@
       -->
       <form
         v-if="awaitingDecision"
-        class="mt-4 border border-line border-s-3 border-s-accent p-3"
+        class="mt-4 border border-line border-s-3 border-s-accent-ink p-3"
         @submit.prevent="emit('decide', { decision: 'approved', comment: comment.trim() })"
       >
         <p class="m-0 label-upper">{{ $t('dashboard.inspector.approval.title') }}</p>
