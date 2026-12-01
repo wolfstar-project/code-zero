@@ -21,19 +21,21 @@ const TEMPLATE = /\.(vue|html)($|\?)/;
 
 /** Shortcuts every app shares. Density-dependent controls (`btn`, layout) stay in each app. */
 export const baseShortcuts = [
-  ['panel', 'border border-line bg-panel'],
+  ['panel', 'rounded-md border border-line bg-panel'],
   ['mono', 'font-mono text-xs'],
   [
     'focus-ring',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
   ],
-  ['btn-subtle', 'btn border-line bg-raised hover:border-muted'],
-  ['btn-accent', 'btn border-accent/45 bg-accent/8 hover:border-accent'],
+  ['btn-subtle', 'btn rounded-md border-line-strong bg-raised hover:border-muted'],
   [
     'btn-icon',
-    'focus-ring h-9 w-9 grid place-items-center border border-line bg-raised text-ink transition hover:border-muted',
+    'focus-ring h-9 w-9 grid place-items-center rounded-md border border-line-strong bg-raised text-ink transition hover:border-muted',
   ],
-  ['input-field', 'focus-ring h-9 border border-line bg-raised px-2.5 text-xs text-ink'],
+  [
+    'input-field',
+    'focus-ring h-9 rounded-md border border-line-strong bg-raised px-2.5 text-xs text-ink',
+  ],
 ] satisfies ShortcutList;
 
 /** The array form of UnoCSS shortcuts, the only form that can be appended to the shared ones. */

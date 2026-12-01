@@ -6,8 +6,8 @@ import type { Theme } from '@unocss/preset-wind4/theme';
  */
 export const theme = {
   font: {
-    mono: "'Geist Mono', ui-monospace, SFMono-Regular, Consolas, monospace",
-    sans: "'Geist', Inter, ui-sans-serif, system-ui, sans-serif",
+    mono: "'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Consolas, monospace",
+    sans: "'Schibsted Grotesk Variable', 'Schibsted Grotesk Fallback', ui-sans-serif, system-ui, sans-serif",
   },
   text: {
     '3xs': { fontSize: '0.625rem' },
@@ -18,10 +18,13 @@ export const theme = {
     panel: 'var(--cz-panel)',
     raised: 'var(--cz-raised)',
     line: 'var(--cz-line)',
+    'line-strong': 'var(--cz-line-strong)',
     ink: 'var(--cz-ink)',
     muted: 'var(--cz-muted)',
     accent: 'var(--cz-accent)',
-    warning: 'var(--cz-warning)',
+    'on-accent': 'var(--cz-on-accent)',
+    'accent-ink': 'var(--cz-accent-ink)',
+    ok: 'var(--cz-ok)',
     danger: 'var(--cz-danger)',
     link: 'var(--cz-link)',
   },

@@ -40,3 +40,73 @@ describe('defineCodeZeroUno', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 });
+
+describe('Instrument colours', () => {
+  it('resolves ok, line-strong and on-accent to their custom properties', async () => {
+    const generator = await createGenerator(defineCodeZeroUno({ checkers: false }));
+    const { css } = await generator.generate(
+      'text-ok bg-line-strong text-on-accent text-accent-ink',
+      {
+        preflights: false,
+      },
+    );
+    expect(css).toContain('var(--cz-ok)');
+    expect(css).toContain('var(--cz-line-strong)');
+    expect(css).toContain('var(--cz-on-accent)');
+    expect(css).toContain('var(--cz-accent-ink)');
+  });
+
+  it('no longer defines a warning colour', async () => {
+    const generator = await createGenerator(defineCodeZeroUno({ checkers: false }));
+    const { css } = await generator.generate('text-warning', { preflights: false });
+    expect(css).toBe('');
+  });
+
+  it('no longer ships the accent button', async () => {
+    const generator = await createGenerator(defineCodeZeroUno({ checkers: false }));
+    const { css } = await generator.generate('btn-accent', { preflights: false });
+    expect(css).toBe('');
+  });
+
+  it('rounds shared controls to the 6 px radius', async () => {
+    const generator = await createGenerator(
+      defineCodeZeroUno({ checkers: false, shortcuts: [['btn', 'h-9 border']] }),
+    );
+    const { css } = await generator.generate('btn-subtle btn-icon input-field panel', {
+      preflights: false,
+    });
+    expect(css.match(/border-radius/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(css).toContain('var(--cz-line-strong)');
+  });
+});
+
+const INK_BACKGROUND =
+  /background-color:color-mix\(in srgb, var\(--cz-ink\) var\(--un-bg-opacity\)/;
+const CANVAS_TEXT = /;color:color-mix\(in srgb, var\(--cz-canvas\) var\(--un-text-opacity\)/;
+
+async function generateApp(app: 'web' | 'marketing', input: string): Promise<string> {
+  const url = new URL(`../../../apps/${app}/uno.config.ts`, import.meta.url);
+  const config: { default: Parameters<typeof createGenerator>[0] } = await import(
+    /* @vite-ignore */ url.href
+  );
+  const generator = await createGenerator(config.default);
+  return (await generator.generate(input, { preflights: false })).css;
+}
+
+describe('app shortcuts', () => {
+  it('draws the dashboard primary button in ink on canvas', async () => {
+    const css = await generateApp('web', 'btn-primary');
+    expect(css).toMatch(INK_BACKGROUND);
+    expect(css).toMatch(CANVAS_TEXT);
+  });
+
+  it('sets the dashboard label without uppercase', async () => {
+    const css = await generateApp('web', 'label-upper');
+    expect(css).not.toContain('uppercase');
+    expect(css).not.toContain('letter-spacing');
+  });
+
+  it('rounds the dashboard chip', async () => {
+    expect(await generateApp('web', 'chip')).toContain('border-radius');
+  });
+});
