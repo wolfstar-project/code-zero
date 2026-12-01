@@ -132,6 +132,9 @@ const parseRules = (css: string, media = ''): Rule[] => {
   return rules;
 };
 
+const describeTarget = (target: Target): string =>
+  `${target.selector}${target.media ? ` in @media ${target.media}` : ''}`;
+
 const collect = (
   rules: readonly Rule[],
   scheme: Scheme,
@@ -141,11 +144,27 @@ const collect = (
   const targets = TARGETS.filter(
     (target) => target.scheme === scheme && target.moreContrast === moreContrast,
   );
-  const matching = rules.filter((rule) =>
-    targets.some(
-      (target) => rule.media === target.media && rule.selectors.includes(target.selector),
+  const rulesOf = (target: Target) =>
+    rules.filter((rule) => rule.media === target.media && rule.selectors.includes(target.selector));
+  // Each block of one scheme serves a different visitor, so each must declare the same tokens.
+  const declared = targets.map((target) => ({
+    target,
+    names: new Set(
+      TOKEN_NAMES.filter((name) =>
+        rulesOf(target).some((rule) => rule.declarations.has(`--cz-${name}`)),
+      ),
     ),
-  );
+  }));
+  for (const { target, names } of declared) {
+    const other = declared.find((entry) => [...entry.names].some((name) => !names.has(name)));
+    const name = other && [...other.names].find((candidate) => !names.has(candidate));
+    if (other && name) {
+      throw new Error(
+        `${describeTarget(target)} lacks --cz-${name}, which ${describeTarget(other.target)} declares. Keep the ${scheme} blocks equal.`,
+      );
+    }
+  }
+  const matching = targets.flatMap(rulesOf);
   for (const rule of matching) {
     for (const name of TOKEN_NAMES) {
       const value = rule.declarations.get(`--cz-${name}`);
@@ -168,7 +187,9 @@ const readScheme = (
   moreContrast: boolean,
 ): Record<TokenName, string> => {
   const base = collect(rules, scheme, false);
-  const overrides = moreContrast ? collect(rules, scheme, true) : new Map<TokenName, string>();
+  // Collect the overrides even when unused, so every read checks the more-contrast blocks too.
+  const contrast = collect(rules, scheme, true);
+  const overrides = moreContrast ? contrast : new Map<TokenName, string>();
   const missing = TOKEN_NAMES.find((name) => !base.has(name));
   if (missing !== undefined) {
     throw new Error(`The stylesheet lacks --cz-${missing} in the ${scheme} scheme.`);

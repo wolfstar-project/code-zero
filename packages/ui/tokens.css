@@ -128,7 +128,7 @@ button {
   :root,
   :root[data-theme='light'] {
     --cz-line: oklch(0.56 0.008 270);
-    --cz-muted: oklch(0.42 0.012 267);
+    --cz-muted: oklch(0.4 0.012 267);
   }
 
   :root[data-theme='dark'] {
