@@ -22,7 +22,7 @@
       "aria": "Runner metrics",
       "activeRunners": "Active runners",
       "queuedTasks": "Queued tasks",
-      "awaitingApproval": "Awaiting approval",
+      "awaitingApproval": "Needs you",
       "tokens": "Tokens",
       "recordedCost": "Recorded cost"
     },
