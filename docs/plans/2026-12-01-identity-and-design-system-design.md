@@ -78,7 +78,7 @@ An even blend of the two was not offered. A blend removes the sharp traits of bo
   hairline borders in place of cards, solid ink primary actions.
 - Borrow from Console, and only these:
   1. The dense queue table with a text state label per row.
-  2. The self-typing run log in the marketing hero.
+  2. The self-typing task log in the marketing hero.
   3. Amber as the colour of "your turn".
 - Reject: monospace body text, uppercase navigation, zero radius, the command bar.
 
@@ -121,7 +121,7 @@ Rules:
 - `accent` is a fill with `on-accent` text. Amber text on a light surface fails contrast. If a
   light surface needs amber text or a dot, the builder defines a darker `accent-ink` value.
 - The primary action is solid `ink` with `canvas` text. Secondary actions are bordered.
-- `danger` means failure or destruction only. A failed run in a list uses a neutral marker and
+- `danger` means failure or destruction only. A failed Task in a list uses a neutral marker and
   `danger` text, so it does not compete with `accent`.
 - `warning` is removed. Its usages move to `accent` when the user must act, and to `muted`
   otherwise. The implementation plan lists each usage.
@@ -152,7 +152,7 @@ Rules:
 - No shadows inside the product. Depth comes from `canvas`, `panel`, `raised` and `line`.
 - One shadow is registered: the framed product image on the marketing site.
 - No decorative gradients. The page grid, hero halo and auth checkerboard textures are removed.
-- Motion is functional: state changes, menus, the run log. 120 to 200 ms, no bounce. Animate only
+- Motion is functional: state changes, menus, the task log. 120 to 200 ms, no bounce. Animate only
   `transform` and `opacity`. `prefers-reduced-motion` stays handled in `tokens.css`.
 
 ### Density
@@ -164,7 +164,7 @@ Rules:
 
 ### Logo
 
-The logo is decided in a separate prototype round:
+The logo starts from the `bracket tile` concept of the prototype round:
 <https://drop.vitehub.dev/d/cp1wg2xmfydp/code-zero-logo-concepts>.
 The system needs these assets from it: mark, horizontal lockup, `favicon.svg`, `favicon.ico`,
 apple touch icon, PWA icons and the Open Graph image.
@@ -259,9 +259,11 @@ Three pull requests, in order.
 1. Tokens, fonts, UnoCSS theme and shortcuts, `DESIGN.md`, the `accent` and `warning` sweep
    (about 60 files), and the docs stylesheet.
 2. The component layer and the design page. No existing page changes.
-3. Logo assets, after the logo round.
+3. Logo assets: refine the `bracket tile` mark, then export and replace the files in the three
+   `public/` directories.
 
-After pull request 1 the old layouts carry the new colours and fonts. See the first open question.
+All three target the `redesign` branch. After pull request 1 the old layouts carry the new colours
+and fonts on that branch only.
 
 ## Left to the builder
 
@@ -270,15 +272,14 @@ After pull request 1 the old layouts carry the new colours and fonts. See the fi
 - Component file names, props and internal structure.
 - Whether the contrast check is an automated test or a script run for the pull request.
 
-## Open questions for the owner
+## Decisions by the owner
 
-1. Pull request 1 changes how the live marketing site looks before its redesign, because
-   `deploy-sites.yml` deploys on every push to `main`. Options: accept a transitional look, or
-   collect the redesign on a `redesign` branch and merge it once. The author recommends the
-   `redesign` branch.
-2. New product terms need a home. `GLOSSARY.md` does not exist. Proposed terms: Inbox, Run,
-   Repository, `needs you` (replaces `needs human`). Confirm them or create the glossary first.
-3. The logo choice.
+1. The redesign collects on a `redesign` branch. Every pull request of specs 1 to 4 targets it.
+   One final pull request merges `redesign` into `main`, so the live sites change once.
+2. Product terms live in `GLOSSARY.md`, created with this spec. The unit of work is a Task, not a
+   run. The state label is `needs you`. The web product is the Dashboard.
+3. The logo starts from the `bracket tile` concept: a zero between square brackets on a solid
+   tile. Refinement and export happen in pull request 3.
 
 ## Decisions already made for specs 2 to 4
 
@@ -288,17 +289,17 @@ These came from the same brainstorm. They are recorded here so they are not lost
 
 - The home is a decision queue. What waits for the user comes first.
 - The queue is a dense table with state labels.
-- New areas: onboarding with GitHub App installation, repositories, run detail, organisation and
+- New areas: onboarding with GitHub App installation, repositories, task detail, organization and
   members. Billing is prototype only.
-- The sidebar ends with the user's avatar. It opens a menu upward with the organisation switcher
+- The sidebar ends with the user's avatar. It opens a menu upward with the organization switcher
   and a link to user settings.
 - User settings open as a full-screen overlay with its own URL per section. Esc closes it.
 
 **Marketing**
 
 - The first audience is open-source maintainers: self-hosting, open licence, a short path to the
-  first read-only run.
-- The hero shows a self-typing run log in observe mode, labelled as illustrative.
+  first read-only review.
+- The hero shows a self-typing task log in observe mode, labelled as illustrative.
 - Only capabilities that exist today are claimed.
 
 **Docs**
