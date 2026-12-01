@@ -2,7 +2,7 @@
   <section id="faq" class="section-y scroll-mt-20">
     <div class="shell">
       <div class="max-w-2xl">
-        <h2 class="m-0 text-headline font-750 tracking-tight">{{ $t('marketing.faq.title') }}</h2>
+        <h2 class="m-0 text-headline font-700 tracking-tight">{{ $t('marketing.faq.title') }}</h2>
         <p class="m-0 mt-4 lede">{{ $t('marketing.faq.subtitle') }}</p>
       </div>
 

@@ -2,7 +2,7 @@
   <section id="pricing" class="section-y scroll-mt-20">
     <div class="shell">
       <div class="max-w-2xl">
-        <h2 class="m-0 text-headline font-750 tracking-tight">
+        <h2 class="m-0 text-headline font-700 tracking-tight">
           {{ $t('marketing.pricing.title') }}
         </h2>
         <p class="m-0 mt-4 lede">{{ $t('marketing.pricing.subtitle') }}</p>
@@ -62,7 +62,7 @@
           </p>
 
           <p class="m-0 mt-6 flex items-baseline gap-1.5">
-            <span class="text-3xl font-750 tracking-tight">{{ priceLabel(plan) }}</span>
+            <span class="text-3xl font-700 tracking-tight">{{ priceLabel(plan) }}</span>
             <span v-if="plan.price" class="text-xs text-muted font-600">
               {{ $t(`marketing.pricing.per${interval === 'monthly' ? 'Month' : 'Year'}`) }}
             </span>

@@ -31,10 +31,10 @@
       :class="compact ? 'justify-center' : 'px-4'"
     >
       <div class="h-8 w-8 shrink-0 grid place-items-center rounded-md bg-ink">
-        <span class="font-mono text-xs text-canvas font-750">AZ</span>
+        <span class="font-mono text-xs text-canvas font-700">AZ</span>
       </div>
       <div v-if="!compact" class="min-w-0 flex-1">
-        <p class="m-0 truncate text-sm font-750 tracking-tight">Code Zero</p>
+        <p class="m-0 truncate text-sm font-700 tracking-tight">Code Zero</p>
         <p class="m-0 text-3xs text-muted font-650">
           {{ $t('common.brand.subtitle') }}
         </p>

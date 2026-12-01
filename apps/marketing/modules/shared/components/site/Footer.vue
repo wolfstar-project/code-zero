@@ -4,7 +4,7 @@
       <div class="max-w-sm">
         <div class="flex items-center gap-2.5">
           <SiteAppLogo class="h-8 w-8 shrink-0" />
-          <span class="text-sm font-750 tracking-tight">{{ site.name }}</span>
+          <span class="text-sm font-700 tracking-tight">{{ site.name }}</span>
         </div>
         <p class="m-0 mt-4 text-sm text-muted leading-relaxed">
           {{ $t('marketing.footer.tagline') }}

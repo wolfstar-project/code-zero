@@ -12,7 +12,7 @@
         </span>
       </p>
 
-      <h1 class="m-0 mt-3 text-headline font-750 tracking-tight">{{ post.title }}</h1>
+      <h1 class="m-0 mt-3 text-headline font-700 tracking-tight">{{ post.title }}</h1>
 
       <div class="mt-6 flex items-center gap-3">
         <span

@@ -3,7 +3,7 @@
     <p class="m-0 mono text-muted">
       <span class="sr-only">{{ t('common.error') }}&nbsp;</span>{{ status }}
     </p>
-    <h1 id="error-page-title" class="m-0 mt-2 text-xl font-750 tracking-tight">{{ title }}</h1>
+    <h1 id="error-page-title" class="m-0 mt-2 text-xl font-700 tracking-tight">{{ title }}</h1>
     <p class="mb-8 mt-2 text-sm text-muted leading-relaxed">{{ description }}</p>
 
     <p

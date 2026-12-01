@@ -2,7 +2,7 @@
   <div class="section-y">
     <div class="shell">
       <div class="max-w-2xl">
-        <h1 class="m-0 text-headline font-750 tracking-tight">
+        <h1 class="m-0 text-headline font-700 tracking-tight">
           {{ $t('marketing.pages.changelog.heading') }}
         </h1>
         <p class="m-0 mt-4 lede">{{ $t('marketing.pages.changelog.subtitle') }}</p>
