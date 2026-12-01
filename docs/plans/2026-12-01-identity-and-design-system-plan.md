@@ -117,22 +117,22 @@ Branch: `feat/redesign-tokens`. Title: `feat(dashboard): adopt the Instrument to
 - [ ] **Step 1: Write the failing test** in `packages/ui/src/tokens.test.ts`.
 
 ```ts
-const css = readFileSync(new URL("../tokens.css", import.meta.url), "utf8");
+const css = readFileSync(new URL('../tokens.css', import.meta.url), 'utf8');
 
-describe.each(["light", "dark"] as const)("%s scheme", (scheme) => {
-  it.each(CONTRAST_PAIRS)("$fg on $bg reaches $min", ({ fg, bg, min }) => {
+describe.each(['light', 'dark'] as const)('%s scheme', (scheme) => {
+  it.each(CONTRAST_PAIRS)('$fg on $bg reaches $min', ({ fg, bg, min }) => {
     const tokens = readTokens(css)[scheme];
     expect(contrastRatio(tokens[fg], tokens[bg])).toBeGreaterThanOrEqual(min);
   });
 
-  it("keeps muted readable when the reader asks for more contrast", () => {
+  it('keeps muted readable when the reader asks for more contrast', () => {
     const tokens = readTokens(css, { moreContrast: true })[scheme];
     expect(contrastRatio(tokens.muted, tokens.canvas)).toBeGreaterThanOrEqual(7);
   });
 });
 
-it("rejects a stylesheet that lacks a token", () => {
-  expect(() => readTokens(":root{--cz-ink: oklch(0.2 0 0)}")).toThrow(/canvas/);
+it('rejects a stylesheet that lacks a token', () => {
+  expect(() => readTokens(':root{--cz-ink: oklch(0.2 0 0)}')).toThrow(/canvas/);
 });
 ```
 
@@ -162,7 +162,7 @@ it("rejects a stylesheet that lacks a token", () => {
 
 ```css
 :root,
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   color-scheme: light; /* light values */
 }
 @media (prefers-color-scheme: dark) {
@@ -170,7 +170,7 @@ it("rejects a stylesheet that lacks a token", () => {
     color-scheme: dark; /* dark */
   }
 }
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   color-scheme: dark; /* dark values */
 }
 ```
@@ -192,15 +192,15 @@ it("rejects a stylesheet that lacks a token", () => {
 - [ ] **Step 1: Write the failing test.**
 
 ```ts
-for (const scheme of ["light", "dark"] as const) {
+for (const scheme of ['light', 'dark'] as const) {
   test(`first paint follows a ${scheme} device`, async ({ browser }) => {
     const page = await (await browser.newContext({ colorScheme: scheme })).newPage();
-    await page.goto("/");
+    await page.goto('/');
     const canvas = await page.evaluate(
       () => getComputedStyle(document.documentElement).backgroundColor,
     );
     const lightness = Number(/oklch\(([\d.]+)/.exec(canvas)?.[1]);
-    expect(lightness > 0.5).toBe(scheme === "light");
+    expect(lightness > 0.5).toBe(scheme === 'light');
   });
 }
 ```
@@ -258,8 +258,8 @@ SFMono-Regular, Consolas, monospace`. The shortcut `btn-accent` is gone.
 - [ ] **Step 1: Write the failing test** for `modules/dashboard/components/task/Status.vue`.
 
 ```ts
-it.each(["queued", "running", "completed", "failed"] as const)(
-  "%s is never amber",
+it.each(['queued', 'running', 'completed', 'failed'] as const)(
+  '%s is never amber',
   async (status) => {
     const wrapper = await mountSuspended(TaskStatus, { props: { status } });
     expect(wrapper.html()).not.toMatch(/accent/);
@@ -267,9 +267,9 @@ it.each(["queued", "running", "completed", "failed"] as const)(
 );
 
 it('needs-human is the amber state and says "needs you"', async () => {
-  const wrapper = await mountSuspended(TaskStatus, { props: { status: "needs-human" } });
+  const wrapper = await mountSuspended(TaskStatus, { props: { status: 'needs-human' } });
   expect(wrapper.html()).toMatch(/bg-accent/);
-  expect(wrapper.text()).toBe("needs you");
+  expect(wrapper.text()).toBe('needs you');
 });
 ```
 

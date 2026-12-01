@@ -99,20 +99,20 @@ The same sweep removes `uppercase` from templates. Values change too. The values
 values. The builder converts them to `oklch` and adjusts them until every pair passes the contrast
 rule under [Accessibility](#accessibility).
 
-| Token       | Role                                              | Light     | Dark      |
-| ----------- | ------------------------------------------------- | --------- | --------- |
-| `canvas`    | Page background                                   | `#fbfbfa` | `#101113` |
-| `panel`     | Sidebar, code block, quiet surface                | `#f2f2ef` | `#191a1d` |
-| `raised`    | Hover and selected row, menu surface              | builder   | builder   |
-| `line`      | Hairline divider between regions and rows         | 12% ink   | 10% ink   |
-| `line-strong` | Border of an input or a bordered button (new)   | builder   | builder   |
-| `ink`       | Text, primary action fill                         | `#16171a` | `#ededee` |
-| `muted`     | Secondary text                                    | `#666970` | `#9397a0` |
-| `accent`    | Your turn: something waits for the signed-in user | amber     | `#ffb400` |
-| `on-accent` | Text on an `accent` fill (new)                    | `#0a0a0a` | `#0a0a0a` |
-| `ok`        | Verified, passed (new)                            | `#18794e` | `#4cc38a` |
-| `danger`    | Failed, destructive                               | `#c62a2f` | `#ff8b85` |
-| `link`      | Inline link                                       | builder   | builder   |
+| Token         | Role                                              | Light     | Dark      |
+| ------------- | ------------------------------------------------- | --------- | --------- |
+| `canvas`      | Page background                                   | `#fbfbfa` | `#101113` |
+| `panel`       | Sidebar, code block, quiet surface                | `#f2f2ef` | `#191a1d` |
+| `raised`      | Hover and selected row, menu surface              | builder   | builder   |
+| `line`        | Hairline divider between regions and rows         | 12% ink   | 10% ink   |
+| `line-strong` | Border of an input or a bordered button (new)     | builder   | builder   |
+| `ink`         | Text, primary action fill                         | `#16171a` | `#ededee` |
+| `muted`       | Secondary text                                    | `#666970` | `#9397a0` |
+| `accent`      | Your turn: something waits for the signed-in user | amber     | `#ffb400` |
+| `on-accent`   | Text on an `accent` fill (new)                    | `#0a0a0a` | `#0a0a0a` |
+| `ok`          | Verified, passed (new)                            | `#18794e` | `#4cc38a` |
+| `danger`      | Failed, destructive                               | `#c62a2f` | `#ff8b85` |
+| `link`        | Inline link                                       | builder   | builder   |
 
 Rules:
 
