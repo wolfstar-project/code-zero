@@ -57,10 +57,15 @@
       ],
     },
     "packages/ui": {
+      // The Nuxt layer ships as source: the apps load its config and components by filesystem
+      // convention (`extends`), so nothing imports them.
+      "entry": ["layer/components/**/*.vue"],
       // Imported only by `@import` in tokens.css, which knip does not read.
       "ignoreDependencies": [
         "@fontsource-variable/jetbrains-mono",
         "@fontsource-variable/schibsted-grotesk",
+        // The layer's components wrap it, but none exist yet. Remove this once the first one imports it.
+        "reka-ui",
       ],
     },
     "apps/docs": {

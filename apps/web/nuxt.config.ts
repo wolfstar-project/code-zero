@@ -55,6 +55,7 @@ const dashboardLocales = i18nLocalesFor([
 ]);
 
 export default defineNuxtConfig({
+  extends: ['@code-zero/ui/layer'],
   compatibilityDate: '2026-08-09',
   devtools: { enabled: false },
   // Better Auth is mounted in-process (`server/auth.config.ts`), so the session cookie belongs to

@@ -942,9 +942,15 @@ importers:
       culori:
         specifier: ^4.0.2
         version: 4.0.2
+      reka-ui:
+        specifier: ^2.10.3
+        version: 2.10.3(vue@3.5.41)
       unocss:
         specifier: ^66.7.5
         version: 66.7.5(@unocss/webpack@66.7.5(webpack@5.109.2))
+      vue:
+        specifier: '>= 3.4.0'
+        version: 3.5.41
     devDependencies:
       '@types/culori':
         specifier: ^4.0.1

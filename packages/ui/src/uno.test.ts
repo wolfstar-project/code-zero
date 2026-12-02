@@ -1,3 +1,7 @@
+import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { createGenerator } from 'unocss';
 import { describe, expect, it } from 'vitest';
 
@@ -137,5 +141,14 @@ describe('app shortcuts', () => {
 
   it('sets the dashboard body text to 13 px', async () => {
     expect(await generateAppWithTheme('web', 'text-xs')).toContain('0.8125rem');
+  });
+});
+
+describe('component layer scan', () => {
+  it('scans the layer templates so classes used inside a shared component are generated', () => {
+    const config = defineCodeZeroUno({ checkers: false });
+    const expected = fileURLToPath(new URL('../layer/**/*.vue', import.meta.url));
+    expect(config.content?.filesystem).toEqual([expected]);
+    expect(existsSync(dirname(expected.replace('/**/*.vue', '/nuxt.config.ts')))).toBe(true);
   });
 });
