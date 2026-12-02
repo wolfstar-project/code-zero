@@ -187,6 +187,9 @@ describe('Cz data components', () => {
   });
 
   it('shows the image of an avatar named after its person', async () => {
+    // happy-dom reports every image as complete with no width, which reads as a broken image. A
+    // browser reports an image that is still loading as incomplete.
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
     const avatar = await mountSuspended(CzAvatar, {
       props: { name: 'Ren Ito', src: '/avatars/ren.png' },
     });
@@ -195,6 +198,7 @@ describe('Cz data components', () => {
   });
 
   it('shows the initials when the image fails, and tries again with a new image', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
     const avatar = await mountSuspended(CzAvatar, {
       props: { name: 'Ren Ito', src: '/avatars/missing.png' },
     });
@@ -205,6 +209,21 @@ describe('Cz data components', () => {
 
     await avatar.setProps({ src: '/avatars/ren.png' });
     expect(avatar.get('img').attributes('src')).toBe('/avatars/ren.png');
+  });
+
+  it('shows the initials when the image failed before the page became interactive', async () => {
+    // A server-rendered image can fail before hydration attaches the error listener, so the event
+    // never reaches the component. The image then reports itself complete with no width.
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0);
+
+    const avatar = await mountSuspended(CzAvatar, {
+      props: { name: 'Ren Ito', src: '/avatars/missing.png' },
+    });
+    await nextTick();
+
+    expect(avatar.find('img').exists()).toBe(false);
+    expect(avatar.text()).toBe('RI');
   });
 
   it('upper-cases initials without the host locale unless a locale is given', async () => {

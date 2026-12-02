@@ -1,6 +1,7 @@
 <template>
   <img
     v-if="src && !failed"
+    ref="image"
     :src="src"
     :alt="name"
     class="size-6 shrink-0 rounded-full border border-line object-cover"
@@ -17,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
 
 const { name, src, locale } = defineProps<{
   /** The person's display name. It is the image's alternative text and the source of the initials. */
@@ -34,6 +35,14 @@ const { name, src, locale } = defineProps<{
 
 /** Whether the current `src` failed to load. A new `src` gets a new try. */
 const failed = ref(false);
+
+// A server-rendered image can fail before hydration attaches `@error`, so the event never arrives.
+// Such an image is complete with no width: a broken image, not one still loading.
+const image = useTemplateRef<HTMLImageElement>('image');
+onMounted(() => {
+  const element = image.value;
+  if (element?.complete && element.naturalWidth === 0) failed.value = true;
+});
 watch(
   () => src,
   () => {
