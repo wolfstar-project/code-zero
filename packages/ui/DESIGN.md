@@ -69,6 +69,8 @@ borders and solid ink actions.
 - Sans weights are 400 to 700. Never use a weight above 700.
 - Mono weights are 400 and 500.
 - Display text (`text-display`) uses weight 600 and negative tracking (`tracking-tight`).
+- Section and page headings (`text-headline`) use weight 700 and `tracking-tight`. Only
+  `text-display` uses 600; the larger size carries the emphasis.
 - Use the type scale in templates: `text-4xs` to `text-lg`, plus `display` and `headline` on the
   marketing site.
 - Never use pixel font sizes in templates. The a11y preset warns in development.
