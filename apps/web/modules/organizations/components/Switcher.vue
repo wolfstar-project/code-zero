@@ -5,7 +5,7 @@
     </label>
     <select
       :id="selectId"
-      class="mt-2 h-8 w-full border border-line bg-raised px-2 text-xs text-ink"
+      class="mt-2 w-full input-field"
       :disabled="pending"
       :value="activeOrganization?.id ?? ''"
       @change="onChange"

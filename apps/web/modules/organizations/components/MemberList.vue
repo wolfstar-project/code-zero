@@ -26,7 +26,7 @@
           <td class="py-2 text-muted">{{ member.role }}</td>
           <td class="py-2 text-right">
             <button
-              class="h-7 border border-line bg-raised px-2 text-xs text-ink transition hover:border-muted"
+              class="ml-auto btn-subtle px-3"
               type="button"
               :disabled="pending"
               @click="removeMember(member.id)"
