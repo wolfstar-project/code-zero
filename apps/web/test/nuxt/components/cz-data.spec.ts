@@ -1,0 +1,228 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { h, nextTick } from 'vue';
+
+// Resolved through Nuxt's component registry, which the `@code-zero/ui/layer` extension fills with
+// the `Cz` prefix. Importing the `.vue` files by path would pass even if the layer were not wired.
+import { CzAvatar, CzCountBadge, CzDataTable, CzDiff, CzSkeleton, CzStateLabel } from '#components';
+
+interface TaskRow {
+  id: string;
+  repository: string;
+}
+
+const COLUMNS = [
+  { key: 'id', label: 'Task' },
+  { key: 'repository', label: 'Repository' },
+] as const;
+
+const ROWS: readonly TaskRow[] = [
+  { id: 'task-1', repository: 'acme/api' },
+  { id: 'task-2', repository: 'acme/web' },
+];
+
+// `mountSuspended` cannot infer the table's `Row`, so its callbacks receive `unknown`. The rows are
+// these fixtures, so finding the fixture narrows the type without a cast.
+function asTask(row: unknown): TaskRow {
+  const task = ROWS.find((candidate) => candidate === row);
+  if (!task) throw new Error('The table passed a row that is not a fixture.');
+  return task;
+}
+
+function taskKey(row: unknown): string {
+  return asTask(row).id;
+}
+
+function press(element: Element, key: string): void {
+  element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+}
+
+describe('Cz data components', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it.each([
+    ['queued', 'queued'],
+    ['running', 'running'],
+    ['completed', 'completed'],
+    ['needs-human', 'needs you'],
+    ['failed', 'failed'],
+  ] as const)('shows the label of the %s state as text', async (state, label) => {
+    const wrapper = await mountSuspended(CzStateLabel, { props: { state, label } });
+
+    expect(wrapper.text()).toBe(label);
+  });
+
+  it('fills only the needs-human state with accent', async () => {
+    const waiting = await mountSuspended(CzStateLabel, {
+      props: { state: 'needs-human', label: 'needs you' },
+    });
+    expect(waiting.html()).toMatch(/bg-accent/);
+
+    for (const state of ['queued', 'running', 'completed', 'failed'] as const) {
+      const other = await mountSuspended(CzStateLabel, { props: { state, label: state } });
+      expect(other.html()).not.toMatch(/accent/);
+    }
+  });
+
+  it('moves focus to the next row on ArrowDown and activates it on Enter', async () => {
+    const table = await mountSuspended(CzDataTable, {
+      attachTo: document.body,
+      props: { columns: COLUMNS, rows: ROWS, rowKey: taskKey },
+    });
+
+    const rows = table.findAll('tbody tr');
+    expect(rows).toHaveLength(2);
+    const [first, second] = rows.map((row) => row.element as HTMLElement);
+    if (!first || !second) throw new Error('The table rows did not render.');
+
+    // One row sits in the tab order, so Tab enters the table once.
+    expect(rows.map((row) => row.attributes('tabindex'))).toEqual(['0', '-1']);
+
+    first.focus();
+    press(first, 'ArrowDown');
+    await nextTick();
+
+    expect(document.activeElement).toBe(second);
+    expect(rows.map((row) => row.attributes('tabindex'))).toEqual(['-1', '0']);
+
+    press(second, 'Enter');
+
+    expect(table.emitted('activate')).toEqual([[ROWS[1]]]);
+  });
+
+  it('marks the bound row selected', async () => {
+    const table = await mountSuspended(CzDataTable, {
+      props: {
+        columns: COLUMNS,
+        rows: ROWS,
+        rowKey: taskKey,
+        selected: 'task-2',
+      },
+    });
+
+    const selected = table.findAll('tbody tr').map((row) => row.attributes('aria-selected'));
+    expect(selected).toEqual(['false', 'true']);
+  });
+
+  it('renders one header cell per column and a cell slot per column key', async () => {
+    const table = await mountSuspended(CzDataTable, {
+      props: { columns: COLUMNS, rows: ROWS, rowKey: taskKey },
+      slots: { repository: ({ row }: { row: unknown }) => h('code', asTask(row).repository) },
+    });
+
+    const headers = table.findAll('th');
+    expect(headers.map((header) => header.text())).toEqual(['Task', 'Repository']);
+    expect(headers.map((header) => header.attributes('scope'))).toEqual(['col', 'col']);
+    expect(table.findAll('tbody code').map((cell) => cell.text())).toEqual([
+      'acme/api',
+      'acme/web',
+    ]);
+  });
+
+  it('renders the empty slot when there are no rows', async () => {
+    const table = await mountSuspended(CzDataTable, {
+      props: { columns: COLUMNS, rows: [], rowKey: taskKey },
+      slots: { empty: () => 'No tasks yet.' },
+    });
+
+    expect(table.text()).toContain('No tasks yet.');
+    expect(table.findAll('tbody tr[tabindex]')).toHaveLength(0);
+  });
+
+  it('marks added and removed lines with + and - as text', async () => {
+    const diff = await mountSuspended(CzDiff, {
+      props: {
+        file: 'src/index.ts',
+        lines: [
+          { _tag: 'context', text: 'const a = 1;' },
+          { _tag: 'removed', text: 'const b = 2;' },
+          { _tag: 'added', text: 'const b = 3;' },
+        ],
+      },
+    });
+
+    expect(diff.text()).toContain('src/index.ts');
+    const lines = diff.findAll('[data-line]').map((line) => line.text());
+    expect(lines).toEqual(['const a = 1;', '- const b = 2;', '+ const b = 3;']);
+    // The markers carry the meaning, so no assistive technology may skip them.
+    expect(diff.find('[aria-hidden="true"]').exists()).toBe(false);
+  });
+
+  it('shows the initials of a name without an image', async () => {
+    const two = await mountSuspended(CzAvatar, { props: { name: 'Ren Ito' } });
+    expect(two.text()).toBe('RI');
+
+    const one = await mountSuspended(CzAvatar, { props: { name: 'ren' } });
+    expect(one.text()).toBe('R');
+  });
+
+  it('shows the image of an avatar named after its person', async () => {
+    const avatar = await mountSuspended(CzAvatar, {
+      props: { name: 'Ren Ito', src: '/avatars/ren.png' },
+    });
+
+    expect(avatar.get('img').attributes('alt')).toBe('Ren Ito');
+  });
+
+  it('renders nothing for a count of zero', async () => {
+    const empty = await mountSuspended(CzCountBadge, { props: { count: 0, tone: 'accent' } });
+    expect(empty.find('span').exists()).toBe(false);
+    expect(empty.text()).toBe('');
+
+    const waiting = await mountSuspended(CzCountBadge, { props: { count: 3, tone: 'accent' } });
+    expect(waiting.text()).toBe('3');
+  });
+
+  it('selects a row on Enter through v-model', async () => {
+    const table = await mountSuspended(CzDataTable, {
+      props: {
+        columns: COLUMNS,
+        rows: ROWS,
+        rowKey: taskKey,
+        selected: undefined,
+        'onUpdate:selected': (key: string | undefined) => table.setProps({ selected: key }),
+      },
+    });
+
+    const [first] = table.findAll('tbody tr');
+    if (!first) throw new Error('The table rows did not render.');
+    press(first.element, 'Enter');
+    await nextTick();
+
+    expect(table.emitted('update:selected')).toEqual([['task-1']]);
+    expect(first.attributes('aria-selected')).toBe('true');
+  });
+
+  it('pulses a skeleton only when motion is allowed', async () => {
+    function preferReducedMotion(reduce: boolean) {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query: string) =>
+          ({
+            matches: reduce && query.includes('prefers-reduced-motion: reduce'),
+            media: query,
+            onchange: null,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            addListener: () => {},
+            removeListener: () => {},
+            dispatchEvent: () => false,
+          }) satisfies MediaQueryList,
+      );
+    }
+
+    // The motion-allowed case first, so the reduced case below is a real difference.
+    preferReducedMotion(false);
+    const moving = await mountSuspended(CzSkeleton);
+    await nextTick();
+    expect(moving.classes()).toContain('animate-pulse');
+    vi.restoreAllMocks();
+
+    preferReducedMotion(true);
+    const still = await mountSuspended(CzSkeleton);
+    await nextTick();
+    expect(still.classes()).not.toContain('animate-pulse');
+  });
+});

@@ -3,3 +3,19 @@ export type MenuItem =
   | { _tag: 'action'; label: string; onSelect: () => void; danger?: boolean }
   | { _tag: 'link'; label: string; to: string }
   | { _tag: 'separator' };
+
+/** The stored state of a Task. `needs-human` is labelled `needs you`; see `GLOSSARY.md`. */
+export type TaskState = 'queued' | 'running' | 'completed' | 'needs-human' | 'failed';
+
+/** One column of a `CzDataTable`. `align: 'end'` is for numbers and timestamps. */
+export interface DataTableColumn {
+  key: string;
+  label: string;
+  align?: 'start' | 'end';
+}
+
+/** One line of a `CzDiff`. The tag decides the marker: `+` added, `-` removed, a space otherwise. */
+export interface DiffLine {
+  _tag: 'context' | 'added' | 'removed';
+  text: string;
+}
