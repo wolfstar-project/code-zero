@@ -67,7 +67,8 @@ borders and solid ink actions.
 - The mono is JetBrains Mono (`font-mono`, or the `mono` shortcut).
 - Mono is for ids, paths, commands, counts in tables, timestamps and code. Mono is never body text.
 - Sans weights are 400 to 700. Never use a weight above 700.
-- Display text uses negative tracking (`tracking-tight`).
+- Mono weights are 400 and 500.
+- Display text (`text-display`) uses weight 600 and negative tracking (`tracking-tight`).
 - Use the type scale in templates: `text-4xs` to `text-lg`, plus `display` and `headline` on the
   marketing site.
 - Never use pixel font sizes in templates. The a11y preset warns in development.
@@ -82,7 +83,10 @@ borders and solid ink actions.
 - The `Schibsted Grotesk Fallback` face is metric-matched to Arial, so the swap does not shift layout.
 - If you change the sans font, compute new fallback metrics and update that face.
 - Two font families ship. Preload at most four font files.
-- Each app preloads, in `app.vue`, the latin files of the families it shows above the fold.
+- The Dashboard and the marketing site preload the latin sans file in `app.vue`.
+- The marketing home page also preloads the latin mono file, for the hero task log.
+- A page preloads only the fonts it shows above the fold.
+- The docs do not preload fonts.
 
 ## Shape, depth and motion
 
@@ -101,8 +105,16 @@ borders and solid ink actions.
 - The Dashboard is dense: 34 px controls (`h-8.5`) and a 13 px body.
 - The Dashboard theme sets `text-xs` to 13 px. Use `text-xs` for Dashboard body text.
 - The sign-in screens (the `auth` layout) use 44 px controls.
-- On narrow screens, Dashboard controls grow to 44 px touch targets (`max-md:h-11`).
-- The marketing site and the docs are comfortable: 44 px controls (`h-11`) and `text-sm` or larger.
+- The shared shortcuts have no narrow screen height.
+- A Dashboard control that needs a phone touch target adds `max-md:h-11` or `max-sm:h-11` itself.
+- A Dashboard table row is 36 px high and shows one line.
+- A 900 px high viewport shows 12 or more queue rows.
+- Exception: the task table row ships at about 42 px (`py-3`), so fewer rows fit. The Dashboard
+  spec (spec 2) owns this change.
+- The marketing site and the docs are comfortable: 44 px controls (`h-11`).
+- Marketing and docs body text is 16 px or larger.
+- Exception: marketing card, FAQ, pricing, contact and footer copy ships at 14 px (`text-sm`). The
+  marketing spec (spec 3) owns this change.
 - Each app defines its own `btn`, `btn-primary` and `btn-link` shortcuts at its density.
 - An app may refine a shared shortcut for its density. It keeps the shared colours and radius.
 - Shared shortcuts: `panel`, `mono`, `btn-subtle`, `btn-icon`, `input-field`.
@@ -123,6 +135,7 @@ borders and solid ink actions.
 - Every focusable element shows the global `:focus-visible` outline: 2 px `ink`, 2 px offset.
 - No focus shortcut exists. Never override the outline in a component.
 - Selected text is `canvas` on an `ink` background.
+- This inversion is intentional. It reads the same way in both schemes.
 - Every interactive element works with the keyboard and names itself to a screen reader.
 - `prefers-contrast: more` raises `line` and `muted`. `muted` then reaches 7 to 1.
 - `prefers-reduced-motion: reduce` stops animation and transitions.
