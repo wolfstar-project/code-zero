@@ -1,10 +1,13 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { createGenerator } from 'unocss';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 
 // Resolved through Nuxt's component registry, which the `@code-zero/ui/layer` extension fills with
 // the `Cz` prefix. Importing the `.vue` files by path would pass even if the layer were not wired.
 import { CzAvatar, CzCountBadge, CzDataTable, CzDiff, CzSkeleton, CzStateLabel } from '#components';
+
+import unoConfig from '../../../uno.config';
 
 interface TaskRow {
   id: string;
@@ -274,33 +277,21 @@ describe('Cz data components', () => {
     expect(first.attributes('aria-current')).toBe('true');
   });
 
-  it('pulses a skeleton only when motion is allowed', async () => {
-    function preferReducedMotion(reduce: boolean) {
-      vi.spyOn(window, 'matchMedia').mockImplementation(
-        (query: string) =>
-          ({
-            matches: reduce && query.includes('prefers-reduced-motion: reduce'),
-            media: query,
-            onchange: null,
-            addEventListener: () => {},
-            removeEventListener: () => {},
-            addListener: () => {},
-            removeListener: () => {},
-            dispatchEvent: () => false,
-          }) satisfies MediaQueryList,
-      );
-    }
+  it('pulses a skeleton only where the device allows motion', async () => {
+    const skeleton = await mountSuspended(CzSkeleton);
+    const classes = skeleton.classes().join(' ');
 
-    // The motion-allowed case first, so the reduced case below is a real difference.
-    preferReducedMotion(false);
-    const moving = await mountSuspended(CzSkeleton);
-    await nextTick();
-    expect(moving.classes()).toContain('animate-pulse');
-    vi.restoreAllMocks();
-
-    preferReducedMotion(true);
-    const still = await mountSuspended(CzSkeleton);
-    await nextTick();
-    expect(still.classes()).not.toContain('animate-pulse');
+    // The skeleton renders the same markup everywhere; the app's stylesheet decides. happy-dom
+    // does not evaluate media queries, so the test generates that stylesheet from the classes.
+    const { css } = await (
+      await createGenerator(unoConfig)
+    ).generate(classes, {
+      preflights: false,
+    });
+    const media = '@media (prefers-reduced-motion: no-preference)';
+    expect(css).toContain(media);
+    const outside = css.slice(0, css.indexOf(media));
+    expect(outside).not.toMatch(/animation/);
+    expect(css.slice(css.indexOf(media))).toMatch(/animation:\s*pulse/);
   });
 });
