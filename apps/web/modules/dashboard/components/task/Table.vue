@@ -68,7 +68,7 @@
             v-for="row in rows"
             :key="row.original.id"
             tabindex="0"
-            class="cursor-pointer border-b border-line/70 transition last:border-b-0 hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ink"
+            class="cursor-pointer border-b border-line/70 transition last:border-b-0 hover:bg-raised/70"
             :class="selectedId === row.original.id ? 'bg-raised' : ''"
             @click="$emit('select', row.original.id)"
             @keydown.enter="$emit('select', row.original.id)"
