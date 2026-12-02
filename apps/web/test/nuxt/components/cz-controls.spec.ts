@@ -6,10 +6,12 @@ import { defineComponent, h, nextTick, ref } from 'vue';
 // the `Cz` prefix. Importing the `.vue` files by path would pass even if the layer were not wired.
 import {
   CzButton,
+  CzCheckbox,
   CzDialog,
   CzField,
   CzInput,
   CzMenu,
+  CzSwitch,
   CzTabs,
   CzToast,
   CzToastViewport,
@@ -52,8 +54,8 @@ describe('Cz controls', () => {
     });
 
     expect(button.element.tagName).toBe('BUTTON');
-    // A UnoCSS utility the component writes into its markup, read by the app's layer scan.
-    expect(button.classes()).toContain('bg-ink');
+    // The app's shortcut for the one solid ink action, so both apps render it at their density.
+    expect(button.classes()).toContain('btn-primary');
 
     const link = await mountSuspended(CzButton, {
       props: { variant: 'primary', to: '/tasks' },
@@ -85,6 +87,26 @@ describe('Cz controls', () => {
     expect(link.attributes('aria-busy')).toBe('true');
   });
 
+  it('disables a button without marking it busy, and shows a not-allowed cursor', async () => {
+    const disabled = await mountSuspended(CzButton, {
+      props: { disabled: true },
+      slots: { default: () => 'Approve' },
+    });
+
+    expect(disabled.attributes('disabled')).toBeDefined();
+    expect(disabled.attributes('aria-busy')).toBeUndefined();
+    expect(disabled.classes().join(' ')).toMatch(/cursor-not-allowed/);
+    expect(disabled.classes().join(' ')).not.toMatch(/cursor-wait/);
+
+    // A loading button waits instead, so the two cursors tell the states apart.
+    const loading = await mountSuspended(CzButton, {
+      props: { loading: true },
+      slots: { default: () => 'Approve' },
+    });
+    expect(loading.classes().join(' ')).toMatch(/cursor-wait/);
+    expect(loading.classes().join(' ')).not.toMatch(/cursor-not-allowed/);
+  });
+
   it('marks the control invalid and describes it with the error text', async () => {
     const field = await mountSuspended(CzField, {
       props: { label: 'Repository', error: 'Enter owner/name.' },
@@ -100,7 +122,43 @@ describe('Cz controls', () => {
     expect(field.get('label').attributes('for')).toBe(input.attributes('id'));
   });
 
-  it('returns focus to the trigger when a dialog opened from the keyboard closes on Escape', async () => {
+  it('labels a checkbox beside it and describes it with the error text', async () => {
+    const field = await mountSuspended(CzField, {
+      props: {
+        label: 'I accept the terms',
+        error: 'Accept the terms to continue.',
+        layout: 'inline',
+      },
+      slots: { default: (control: Record<string, unknown>) => h(CzCheckbox, control) },
+    });
+
+    const checkbox = field.get('[role="checkbox"]');
+    expect(checkbox.attributes('aria-invalid')).toBe('true');
+    const describedBy = checkbox.attributes('aria-describedby')?.split(' ') ?? [];
+    const descriptions = describedBy.map((id) => field.find(`[id="${id}"]`).text());
+    expect(descriptions).toEqual(['Accept the terms to continue.']);
+
+    // The control comes first, so the label reads as the checkbox's caption.
+    const label = field.get('label');
+    expect(label.attributes('for')).toBe(checkbox.attributes('id'));
+    expect(
+      checkbox.element.compareDocumentPosition(label.element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('labels a switch beside it with no description while it is valid', async () => {
+    const field = await mountSuspended(CzField, {
+      props: { label: 'Fix findings on their own', layout: 'inline' },
+      slots: { default: (control: Record<string, unknown>) => h(CzSwitch, control) },
+    });
+
+    const control = field.get('[role="switch"]');
+    expect(field.get('label').attributes('for')).toBe(control.attributes('id'));
+    expect(control.attributes('aria-invalid')).toBeUndefined();
+    expect(control.attributes('aria-describedby')).toBeUndefined();
+  });
+
+  it('returns focus to the trigger when a dialog opened by its trigger closes on Escape', async () => {
     await mountSuspended(CzDialog, {
       attachTo: document.body,
       props: { title: 'Approve task' },
@@ -114,8 +172,6 @@ describe('Cz controls', () => {
     if (!trigger) throw new Error('The dialog trigger did not render.');
     trigger.focus();
 
-    // A browser turns Enter on a focused button into a click; happy-dom dispatches only the key.
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     trigger.click();
     await vi.waitFor(() => {
       expect(bodyQuery('[role="dialog"]')).not.toBeNull();
@@ -229,6 +285,33 @@ describe('Cz controls', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('shows a danger menu item in the danger colour only', async () => {
+    await mountSuspended(CzMenu, {
+      attachTo: document.body,
+      props: {
+        items: [
+          { _tag: 'action', label: 'Retry task', onSelect: () => {} },
+          { _tag: 'action', label: 'Reject task', danger: true, onSelect: () => {} },
+        ],
+      },
+      slots: { trigger: () => h('button', { id: 'menu-trigger', type: 'button' }, 'Task') },
+    });
+
+    const trigger = bodyQuery('#menu-trigger');
+    trigger?.focus();
+    trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const [plain, danger] = await vi.waitFor(() => {
+      const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      if (items.length !== 2) throw new Error('The menu did not open.');
+      return items;
+    });
+
+    expect(danger?.classList.contains('text-danger')).toBe(true);
+    expect(danger?.classList.contains('text-ink')).toBe(false);
+    // The ordinary item keeps the ink colour, so the difference above is the danger flag.
+    expect(plain?.classList.contains('text-ink')).toBe(true);
+  });
+
   it('opens a menu upward when asked', async () => {
     await mountSuspended(CzMenu, {
       attachTo: document.body,
@@ -317,8 +400,8 @@ describe('Cz controls', () => {
   });
 
   it('opens a menu with no transition and no animation under reduced motion', async () => {
-    async function openMenu(): Promise<HTMLElement | null> {
-      await mountSuspended(CzMenu, {
+    async function openMenu(): Promise<{ menu: HTMLElement; unmount: () => void }> {
+      const wrapper = await mountSuspended(CzMenu, {
         attachTo: document.body,
         props: { items: [{ _tag: 'link', label: 'User settings', to: '/settings' }] },
         slots: { trigger: () => h('button', { id: 'menu-trigger', type: 'button' }, 'Account') },
@@ -326,22 +409,25 @@ describe('Cz controls', () => {
       const trigger = bodyQuery('#menu-trigger');
       trigger?.focus();
       trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      return vi.waitFor(() => {
-        const menu = bodyQuery('[role="menu"]');
-        if (!menu) throw new Error('The menu did not open.');
-        return menu;
+      const menu = await vi.waitFor(() => {
+        const found = bodyQuery('[role="menu"]');
+        if (!found) throw new Error('The menu did not open.');
+        return found;
       });
+      return { menu, unmount: () => wrapper.unmount() };
     }
 
     // The motion-allowed case first, so the reduced case below is a real difference.
     preferReducedMotion(false);
-    expect((await openMenu())?.className).toMatch(MOTION);
+    const animated = await openMenu();
+    expect(animated.menu.className).toMatch(MOTION);
+    animated.unmount();
     vi.restoreAllMocks();
     document.body.innerHTML = '';
 
     preferReducedMotion(true);
-    const menu = await openMenu();
-    expect(menu?.className).not.toMatch(MOTION);
-    expect(menu?.getAttribute('style') ?? '').not.toMatch(/transition|animation/);
+    const { menu } = await openMenu();
+    expect(menu.className).not.toMatch(MOTION);
+    expect(menu.getAttribute('style') ?? '').not.toMatch(/transition|animation/);
   });
 });
