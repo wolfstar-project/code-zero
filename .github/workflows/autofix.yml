@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - redesign
   merge_group:
     branches:
       - main
