@@ -17,7 +17,7 @@
       <ToastTitle class="text-xs font-650" :class="tone === 'danger' && 'text-danger'">{{
         title
       }}</ToastTitle>
-      <ToastDescription v-if="$slots.default" class="text-3xs text-muted">
+      <ToastDescription v-if="$slots.default" class="text-xs text-muted">
         <slot />
       </ToastDescription>
     </div>

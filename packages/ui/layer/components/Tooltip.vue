@@ -7,7 +7,7 @@
       <TooltipContent
         :side="side"
         :side-offset="4"
-        class="z-50 max-w-64 rounded-md bg-ink px-2 py-1 text-3xs text-canvas"
+        class="z-50 max-w-64 rounded-md bg-ink px-2 py-1 text-xs text-canvas"
         :class="animate && 'transition-opacity duration-120 ease-out starting:opacity-0'"
       >
         {{ text }}
