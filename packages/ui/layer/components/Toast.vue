@@ -2,7 +2,7 @@
   <ToastRoot
     v-model:open="open"
     :duration="duration"
-    class="flex items-start gap-3 rounded-md border border-line-strong bg-canvas p-3 text-ink"
+    class="flex items-start gap-3 rounded-md border border-line bg-raised p-3 text-ink"
     :class="
       animate &&
       'transition-[opacity,transform] duration-200 ease-out starting:translate-y-2 starting:opacity-0'

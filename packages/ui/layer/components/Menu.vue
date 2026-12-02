@@ -1,6 +1,6 @@
 <template>
   <DropdownMenuRoot>
-    <DropdownMenuTrigger as-child>
+    <DropdownMenuTrigger ref="trigger" as-child>
       <slot name="trigger" />
     </DropdownMenuTrigger>
     <DropdownMenuPortal>
@@ -8,7 +8,8 @@
         :side="side"
         :side-offset="4"
         align="start"
-        class="z-50 min-w-44 rounded-md border border-line-strong bg-raised p-1"
+        @close-auto-focus="runAfterClose"
+        class="z-50 min-w-44 rounded-md border border-line bg-raised p-1"
         :class="
           animate &&
           'transition-[opacity,transform] duration-150 ease-out starting:scale-98 starting:opacity-0'
@@ -22,7 +23,7 @@
           <DropdownMenuItem
             v-else
             :class="[itemClass, item.danger ? 'text-danger' : 'text-ink']"
-            @select="item.onSelect"
+            @select="pending = item.onSelect"
           >
             {{ item.label }}
           </DropdownMenuItem>
@@ -41,6 +42,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from 'reka-ui';
+import { useTemplateRef, type ComponentPublicInstance } from 'vue';
 
 import { useOverlayMotion } from '../motion';
 import type { MenuItem } from '../types';
@@ -57,6 +59,25 @@ defineSlots<{
 }>();
 
 const animate = useOverlayMotion();
+
+const trigger = useTemplateRef<ComponentPublicInstance>('trigger');
+/** The chosen action. It runs once the menu has closed. */
+let pending: (() => void) | undefined;
+
+/**
+ * Runs the chosen action after focus is back on the trigger. An action that opens a dialog then
+ * sees the trigger as the focused element, and the dialog returns focus there when it closes.
+ * Run earlier, the action would see the menu item, which the closing menu removes.
+ */
+function runAfterClose(event: Event): void {
+  const action = pending;
+  pending = undefined;
+  if (!action) return;
+  event.preventDefault();
+  const element: unknown = trigger.value?.$el;
+  if (element instanceof HTMLElement) element.focus();
+  action();
+}
 
 const itemClass =
   'h-8 flex cursor-default items-center rounded-md px-2 text-xs text-ink no-underline outline-none data-[highlighted]:bg-canvas';

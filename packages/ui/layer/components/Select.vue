@@ -25,7 +25,7 @@
       <SelectContent
         position="popper"
         :side-offset="4"
-        class="z-50 min-w-[var(--reka-select-trigger-width)] rounded-md border border-line-strong bg-raised p-1"
+        class="z-50 min-w-[var(--reka-select-trigger-width)] rounded-md border border-line bg-raised p-1"
         :class="
           animate &&
           'transition-[opacity,transform] duration-150 ease-out starting:scale-98 starting:opacity-0'

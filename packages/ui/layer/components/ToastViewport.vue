@@ -1,5 +1,5 @@
 <template>
-  <ToastProvider :label="label">
+  <ToastProvider :label="label" :swipe-direction="direction === 'rtl' ? 'left' : 'right'">
     <slot />
     <ToastViewport
       :label="label"
@@ -9,6 +9,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTextDirection } from '@vueuse/core';
 import { ToastProvider, ToastViewport } from 'reka-ui';
 
 // The app mounts this once around its layout. Every `CzToast` inside it renders into the one
@@ -22,4 +23,7 @@ defineSlots<{
   /** The app. Any `CzToast` in it shows in this viewport. */
   default?: () => unknown;
 }>();
+
+// A toast swipes away toward the inline end, the edge it sits on: right in LTR, left in RTL.
+const direction = useTextDirection({ observe: true });
 </script>

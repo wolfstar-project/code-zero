@@ -1,13 +1,10 @@
 <template>
-  <NuxtLink
-    v-if="to"
-    :to="to"
-    :class="classes"
-    :aria-busy="loading || undefined"
-    :aria-disabled="loading || undefined"
-  >
+  <NuxtLink v-if="to && !loading" :to="to" :class="classes">
     <slot />
   </NuxtLink>
+  <a v-else-if="to" :class="classes" role="link" aria-disabled="true" aria-busy="true">
+    <slot />
+  </a>
   <button
     v-else
     type="button"
@@ -38,6 +35,8 @@ const {
   to?: string;
 }>();
 
+// A link has no disabled state, so a loading link renders as `<a>` without an href: it cannot
+// navigate, and `aria-disabled` says so.
 const classes = computed(() => [
   'inline-flex items-center justify-center gap-2 rounded-md border font-650 no-underline disabled:cursor-wait disabled:opacity-60 aria-busy:cursor-wait aria-busy:opacity-60',
   size === 'md' ? 'h-11 px-5 text-sm' : 'h-8.5 px-3 text-xs',

@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 
 // Resolved through Nuxt's component registry, which the `@code-zero/ui/layer` extension fills with
 // the `Cz` prefix. Importing the `.vue` files by path would pass even if the layer were not wired.
@@ -10,6 +10,7 @@ import {
   CzField,
   CzInput,
   CzMenu,
+  CzTabs,
   CzToast,
   CzToastViewport,
 } from '#components';
@@ -71,6 +72,17 @@ describe('Cz controls', () => {
 
     expect(button.attributes('disabled')).toBeDefined();
     expect(button.attributes('aria-busy')).toBe('true');
+
+    const link = await mountSuspended(CzButton, {
+      props: { loading: true, to: '/tasks' },
+      slots: { default: () => 'Open tasks' },
+    });
+
+    // A link cannot be disabled, so a loading link has no target to navigate to.
+    expect(link.element.tagName).toBe('A');
+    expect(link.attributes('href')).toBeUndefined();
+    expect(link.attributes('aria-disabled')).toBe('true');
+    expect(link.attributes('aria-busy')).toBe('true');
   });
 
   it('marks the control invalid and describes it with the error text', async () => {
@@ -123,6 +135,100 @@ describe('Cz controls', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('returns focus to the opener when a dialog opened through v-model closes on Escape', async () => {
+    const Host = defineComponent({
+      setup() {
+        const open = ref(false);
+        return () => [
+          h(
+            'button',
+            { id: 'opener', type: 'button', onClick: () => (open.value = true) },
+            'Approve',
+          ),
+          h(CzDialog, {
+            open: open.value,
+            'onUpdate:open': (value: boolean) => (open.value = value),
+            title: 'Approve task',
+          }),
+        ];
+      },
+    });
+    await mountSuspended(Host, { attachTo: document.body });
+
+    const opener = bodyQuery('#opener');
+    if (!opener) throw new Error('The opener did not render.');
+    opener.focus();
+    opener.click();
+    await vi.waitFor(() => {
+      expect(bodyQuery('[role="dialog"]')).not.toBeNull();
+    });
+    await vi.waitFor(() => {
+      expect(document.activeElement).not.toBe(opener);
+    });
+
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+
+    await vi.waitFor(() => {
+      expect(bodyQuery('[role="dialog"]')).toBeNull();
+    });
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('returns focus to the menu trigger when a dialog opened from a menu action closes', async () => {
+    const Host = defineComponent({
+      setup() {
+        const open = ref(false);
+        return () => [
+          h(
+            CzMenu,
+            {
+              items: [
+                { _tag: 'action', label: 'Cancel task', onSelect: () => (open.value = true) },
+              ],
+            },
+            { trigger: () => h('button', { id: 'menu-trigger', type: 'button' }, 'Task') },
+          ),
+          h(CzDialog, {
+            open: open.value,
+            'onUpdate:open': (value: boolean) => (open.value = value),
+            title: 'Cancel task',
+          }),
+        ];
+      },
+    });
+    await mountSuspended(Host, { attachTo: document.body });
+
+    const trigger = bodyQuery('#menu-trigger');
+    if (!trigger) throw new Error('The menu trigger did not render.');
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const item = await vi.waitFor(() => {
+      const found = bodyQuery('[role="menuitem"]');
+      if (!found) throw new Error('The menu did not open.');
+      return found;
+    });
+    item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(bodyQuery('[role="dialog"]')).not.toBeNull();
+      expect(bodyQuery('[role="menu"]')).toBeNull();
+    });
+    await vi.waitFor(() => {
+      expect(bodyQuery('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
+    });
+
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+
+    await vi.waitFor(() => {
+      expect(bodyQuery('[role="dialog"]')).toBeNull();
+    });
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('opens a menu upward when asked', async () => {
     await mountSuspended(CzMenu, {
       attachTo: document.body,
@@ -141,6 +247,20 @@ describe('Cz controls', () => {
     await vi.waitFor(() => {
       expect(bodyQuery('[role="menu"]')?.getAttribute('data-side')).toBe('top');
     });
+  });
+
+  it('activates the first tab when no tab is bound', async () => {
+    const tabs = await mountSuspended(CzTabs, {
+      props: {
+        tabs: [
+          { value: 'general', label: 'General' },
+          { value: 'members', label: 'Members' },
+        ],
+      },
+    });
+
+    const active = tabs.findAll('[role="tab"]').map((tab) => tab.attributes('data-state'));
+    expect(active).toEqual(['active', 'inactive']);
   });
 
   it('shows two toasts in the one shared viewport', async () => {
@@ -194,5 +314,34 @@ describe('Cz controls', () => {
       expect(content?.className).not.toMatch(MOTION);
       expect(content?.getAttribute('style') ?? '').not.toMatch(/transition|animation/);
     });
+  });
+
+  it('opens a menu with no transition and no animation under reduced motion', async () => {
+    async function openMenu(): Promise<HTMLElement | null> {
+      await mountSuspended(CzMenu, {
+        attachTo: document.body,
+        props: { items: [{ _tag: 'link', label: 'User settings', to: '/settings' }] },
+        slots: { trigger: () => h('button', { id: 'menu-trigger', type: 'button' }, 'Account') },
+      });
+      const trigger = bodyQuery('#menu-trigger');
+      trigger?.focus();
+      trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      return vi.waitFor(() => {
+        const menu = bodyQuery('[role="menu"]');
+        if (!menu) throw new Error('The menu did not open.');
+        return menu;
+      });
+    }
+
+    // The motion-allowed case first, so the reduced case below is a real difference.
+    preferReducedMotion(false);
+    expect((await openMenu())?.className).toMatch(MOTION);
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+
+    preferReducedMotion(true);
+    const menu = await openMenu();
+    expect(menu?.className).not.toMatch(MOTION);
+    expect(menu?.getAttribute('style') ?? '').not.toMatch(/transition|animation/);
   });
 });

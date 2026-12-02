@@ -2,8 +2,8 @@
   <CheckboxRoot
     :id="id"
     v-model="model"
-    class="size-4.5 grid shrink-0 place-items-center rounded-md border border-line-strong bg-raised text-canvas data-[state=checked]:border-ink data-[state=checked]:bg-ink"
-    :class="invalid && 'border-danger'"
+    class="size-4.5 grid shrink-0 place-items-center rounded-md border bg-raised text-canvas data-[state=checked]:border-ink data-[state=checked]:bg-ink"
+    :class="invalid ? 'border-danger' : 'border-line-strong'"
     :aria-describedby="describedBy"
     :aria-invalid="invalid || undefined"
   >

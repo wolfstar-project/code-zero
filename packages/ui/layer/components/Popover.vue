@@ -6,8 +6,9 @@
     <PopoverPortal>
       <PopoverContent
         :side="side"
+        :aria-label="label"
         :side-offset="4"
-        class="z-50 max-w-80 rounded-md border border-line-strong bg-raised p-3 text-xs text-ink"
+        class="z-50 max-w-80 rounded-md border border-line bg-raised p-3 text-xs text-ink"
         :class="
           animate &&
           'transition-[opacity,transform] duration-150 ease-out starting:scale-98 starting:opacity-0'
@@ -24,7 +25,9 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka
 
 import { useOverlayMotion } from '../motion';
 
-const { side = 'bottom' } = defineProps<{
+const { label, side = 'bottom' } = defineProps<{
+  /** Names the popover for screen readers, from the app's i18n. */
+  label: string;
   side?: 'top' | 'bottom';
 }>();
 

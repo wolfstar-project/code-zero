@@ -65,7 +65,10 @@ const { title, closeLabel } = defineProps<{
 }>();
 
 defineSlots<{
-  /** The control that opens the overlay. Focus returns to it on close. */
+  /**
+   * The control that opens the overlay. Optional: on close, Reka returns focus to whatever had focus
+   * when the overlay opened, so a overlay opened through `v-model:open` works too.
+   */
   trigger?: () => unknown;
   /** The overlay's own navigation, beside the content on wide screens and above it on phones. */
   navigation?: () => unknown;

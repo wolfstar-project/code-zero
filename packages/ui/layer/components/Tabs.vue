@@ -1,5 +1,5 @@
 <template>
-  <TabsRoot v-model="model" class="flex flex-col gap-4">
+  <TabsRoot v-model="model" :default-value="tabs[0]?.value" class="flex flex-col gap-4">
     <TabsList class="flex gap-1 border-b border-line">
       <TabsTrigger
         v-for="tab in tabs"
@@ -19,7 +19,8 @@
 <script setup lang="ts">
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 
-// Each panel is the slot named after its tab's value: `<template #general>`.
+// Each panel is the slot named after its tab's value: `<template #general>`. Without a bound
+// `v-model`, the first tab is active.
 const { tabs } = defineProps<{
   tabs: readonly { value: string; label: string }[];
 }>();

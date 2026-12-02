@@ -65,7 +65,10 @@ const { title, description, closeLabel } = defineProps<{
 }>();
 
 defineSlots<{
-  /** The control that opens the dialog. Focus returns to it on close. */
+  /**
+   * The control that opens the dialog. Optional: on close, Reka returns focus to whatever had focus
+   * when the dialog opened, so a dialog opened through `v-model:open` works too.
+   */
   trigger?: () => unknown;
   /** The body. `close` shuts the dialog, for a cancel or done action. */
   default?: (scope: { close: () => void }) => unknown;
