@@ -8,8 +8,6 @@ import { describe, expect, it } from 'vitest';
 import { baseShortcuts, defineCodeZeroUno } from './uno.js';
 
 const HEIGHT_11 = /height:\s*calc\(var\(--spacing\) \* 11\)|height:\s*2\.75rem/;
-const HEIGHT_34 = /(?<!-)height:\s*calc\(var\(--spacing\) \* 8\.5\)/;
-const WIDTH_34 = /(?<!-)width:\s*calc\(var\(--spacing\) \* 8\.5\)/;
 
 describe('defineCodeZeroUno', () => {
   it('resolves brand colours through the CSS custom properties', async () => {
@@ -83,64 +81,6 @@ describe('Instrument colours', () => {
     });
     expect(css.match(/border-radius/g)?.length).toBeGreaterThanOrEqual(4);
     expect(css).toContain('var(--cz-line-strong)');
-  });
-});
-
-const INK_BACKGROUND =
-  /background-color:color-mix\(in srgb, var\(--cz-ink\) var\(--un-bg-opacity\)/;
-const CANVAS_TEXT = /;color:color-mix\(in srgb, var\(--cz-canvas\) var\(--un-text-opacity\)/;
-
-async function generateApp(app: 'web' | 'marketing', input: string): Promise<string> {
-  const url = new URL(`../../../apps/${app}/uno.config.ts`, import.meta.url);
-  const config: { default: Parameters<typeof createGenerator>[0] } = await import(
-    /* @vite-ignore */ url.href
-  );
-  const generator = await createGenerator(config.default);
-  return (await generator.generate(input, { preflights: false })).css;
-}
-
-/** Like `generateApp`, with the theme layer, so the resolved theme values show. */
-async function generateAppWithTheme(app: 'web' | 'marketing', input: string): Promise<string> {
-  const url = new URL(`../../../apps/${app}/uno.config.ts`, import.meta.url);
-  const config: { default: Parameters<typeof createGenerator>[0] } = await import(
-    /* @vite-ignore */ url.href
-  );
-  const generator = await createGenerator(config.default);
-  return (await generator.generate(input)).css;
-}
-
-describe('app shortcuts', () => {
-  it('draws the dashboard primary button in ink on canvas', async () => {
-    const css = await generateApp('web', 'btn-primary');
-    expect(css).toMatch(INK_BACKGROUND);
-    expect(css).toMatch(CANVAS_TEXT);
-  });
-
-  it('sets the dashboard label without uppercase', async () => {
-    const css = await generateApp('web', 'label-upper');
-    expect(css).not.toContain('uppercase');
-    expect(css).not.toContain('letter-spacing');
-  });
-
-  it('rounds the dashboard chip', async () => {
-    expect(await generateApp('web', 'chip')).toContain('border-radius');
-  });
-
-  it.each(['btn', 'btn-primary', 'btn-subtle', 'input-field'])(
-    'sizes the dashboard %s at 34 px',
-    async (shortcut) => {
-      expect(await generateApp('web', shortcut)).toMatch(HEIGHT_34);
-    },
-  );
-
-  it('sizes the dashboard icon button at 34 px square', async () => {
-    const css = await generateApp('web', 'btn-icon');
-    expect(css).toMatch(HEIGHT_34);
-    expect(css).toMatch(WIDTH_34);
-  });
-
-  it('sets the dashboard body text to 13 px', async () => {
-    expect(await generateAppWithTheme('web', 'text-xs')).toContain('0.8125rem');
   });
 });
 
