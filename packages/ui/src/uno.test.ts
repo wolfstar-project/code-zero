@@ -1,7 +1,3 @@
-import { existsSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { createGenerator } from 'unocss';
 import { describe, expect, it } from 'vitest';
 
@@ -81,14 +77,5 @@ describe('Instrument colours', () => {
     });
     expect(css.match(/border-radius/g)?.length).toBeGreaterThanOrEqual(4);
     expect(css).toContain('var(--cz-line-strong)');
-  });
-});
-
-describe('component layer scan', () => {
-  it('scans the layer templates so classes used inside a shared component are generated', () => {
-    const config = defineCodeZeroUno({ checkers: false });
-    const expected = fileURLToPath(new URL('../layer/**/*.vue', import.meta.url));
-    expect(config.content?.filesystem).toEqual([expected]);
-    expect(existsSync(dirname(expected.replace('/**/*.vue', '/nuxt.config.ts')))).toBe(true);
   });
 });

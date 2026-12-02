@@ -1,5 +1,4 @@
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
 
 import type { Theme } from '@unocss/preset-wind4/theme';
 import {
@@ -19,13 +18,6 @@ import { theme as baseTheme } from './theme.js';
 const STYLESHEET = /\.(css|postcss|sass|scss|less|stylus|styl)($|\?)/;
 const MACRO_QUERY = /\?macro=true/;
 const TEMPLATE = /\.(vue|html)($|\?)/;
-
-/**
- * Glob of the shared component layer's templates. Both `src/` and the built `dist/` sit one level
- * below the package root, so the same relative path finds `layer/` from either. Apps compile the
- * layer from source, so their scan has to read it as well as their own files.
- */
-const layerScanGlob = fileURLToPath(new URL('../layer/**/*.vue', import.meta.url));
 
 /**
  * Shortcuts every app shares. Density-dependent controls (`btn`, layout) stay in each app. Focus
@@ -62,7 +54,6 @@ export function defineCodeZeroUno(options: CodeZeroUnoOptions = {}): UserConfig<
   const checkers = options.checkers ?? !process.env.CI;
   return defineConfig<Theme>({
     content: {
-      filesystem: [layerScanGlob],
       pipeline: {
         exclude: [STYLESHEET, MACRO_QUERY],
         include: [TEMPLATE],
