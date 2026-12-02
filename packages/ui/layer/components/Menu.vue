@@ -18,7 +18,7 @@
         <template v-for="(item, index) in items" :key="index">
           <DropdownMenuSeparator v-if="item._tag === 'separator'" class="my-1 h-px bg-line" />
           <DropdownMenuItem v-else-if="item._tag === 'link'" as-child>
-            <NuxtLink :to="item.to" :class="itemClass">{{ item.label }}</NuxtLink>
+            <NuxtLink :to="item.to" :class="[itemClass, 'text-ink']">{{ item.label }}</NuxtLink>
           </DropdownMenuItem>
           <DropdownMenuItem
             v-else
@@ -79,6 +79,8 @@ function runAfterClose(event: Event): void {
   action();
 }
 
+// No text colour here: each item adds its own. With `text-ink` in the shared classes, a danger item
+// would carry both colours and the stylesheet order, not the item, would pick one.
 const itemClass =
-  'h-8 flex cursor-default items-center rounded-md px-2 text-xs text-ink no-underline outline-none data-[highlighted]:bg-canvas';
+  'h-8 flex cursor-default items-center rounded-md px-2 text-xs no-underline outline-none data-[highlighted]:bg-canvas';
 </script>
