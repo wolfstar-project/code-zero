@@ -145,7 +145,7 @@ function alignClass(column: DataTableColumn): string {
 /** The default cell: the row's value under the column key, when it is text or a number. */
 function cellText(row: Row, key: string): string {
   if (typeof row !== 'object' || row === null) return '';
-  const value: unknown = Reflect.get(row, key);
+  const value: unknown = Object.entries(row).find(([name]) => name === key)?.[1];
   return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 }
 </script>

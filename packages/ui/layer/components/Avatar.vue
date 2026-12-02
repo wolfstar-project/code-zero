@@ -50,12 +50,14 @@ watch(
   },
 );
 
+const WHITESPACE = /\s+/u;
+
 /** The first letter of the first and last words: `Ren Ito` is `RI`, `ren` is `R`. */
 const initials = computed(() => {
-  const words = name.trim().split(/\s+/u).filter(Boolean);
+  const words = name.trim().split(WHITESPACE).filter(Boolean);
   const first = words[0];
   const last = words.length > 1 ? words.at(-1) : undefined;
-  const letters = [first, last].map((word) => (word ? (Array.from(word)[0] ?? '') : '')).join('');
+  const letters = [first, last].map((word) => (word ? ([...word][0] ?? '') : '')).join('');
   return locale ? letters.toLocaleUpperCase(locale) : letters.toUpperCase();
 });
 </script>
