@@ -7,7 +7,6 @@
 </template>
 
 <script setup lang="ts">
-import monoLatin from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import sansLatin from '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url';
 
 const { t } = useI18n();
@@ -23,12 +22,11 @@ useHead(() => ({
   // title (there should be none) fall back to the bare app name rather than a dangling separator.
   titleTemplate: (title) => (title ? `${title} · ${site.name}` : site.name),
   htmlAttrs: localeHead.value.htmlAttrs,
-  // The home hero sets both families above the fold. Preloading them starts the download with the
-  // stylesheet, not after it, so the swap happens before first paint and shifts nothing. Vite
-  // emits the same hashed files that `tokens.css` references.
+  // Every page sets the sans above the fold. Preloading it starts the download with the stylesheet,
+  // not after it, so the swap happens before first paint and shifts nothing. Vite emits the same
+  // hashed file that `tokens.css` references. The home page adds the mono preload.
   link: [
     { rel: 'preload', as: 'font', type: 'font/woff2', href: sansLatin, crossorigin: '' },
-    { rel: 'preload', as: 'font', type: 'font/woff2', href: monoLatin, crossorigin: '' },
     ...localeHead.value.link,
   ],
   meta: localeHead.value.meta,
