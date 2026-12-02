@@ -3,11 +3,11 @@
     <thead>
       <tr>
         <th
-          v-for="column in columns"
+          v-for="(column, columnIndex) in columns"
           :key="column.key"
           scope="col"
           class="sticky top-0 h-8 whitespace-nowrap border-b border-line bg-canvas px-3 text-3xs text-muted font-650"
-          :class="alignClass(column)"
+          :class="[alignClass(column), columnIndex === 0 && 'border-s-2 border-s-transparent']"
         >
           {{ column.label }}
         </th>
@@ -24,18 +24,24 @@
         v-else
         :key="rowKey(row)"
         :tabindex="index === focusIndex ? 0 : -1"
-        :aria-selected="rowKey(row) === selected"
+        :aria-current="rowKey(row) === selected || undefined"
         class="h-9 cursor-default border-b border-line hover:bg-raised"
         :class="rowKey(row) === selected && 'bg-raised'"
         @focus="focusIndex = index"
-        @click="activate(row)"
+        @click="onClick($event, row)"
         @keydown="onKeydown($event, index)"
       >
         <td
-          v-for="column in columns"
+          v-for="(column, columnIndex) in columns"
           :key="column.key"
           class="whitespace-nowrap px-3"
-          :class="alignClass(column)"
+          :class="[
+            alignClass(column),
+            columnIndex === 0 &&
+              (rowKey(row) === selected
+                ? 'border-s-2 border-s-ink'
+                : 'border-s-2 border-s-transparent'),
+          ]"
         >
           <slot :name="column.key" :row="row">{{ cellText(row, column.key) }}</slot>
         </td>
@@ -56,8 +62,8 @@ const { columns, rows, rowKey, label } = defineProps<{
   rows: readonly Row[];
   /** A stable, unique key per row. `v-model:selected` holds it. */
   rowKey: (row: Row) => string;
-  /** The table's accessible name, when no heading names it. */
-  label?: string;
+  /** The table's accessible name, in the page's language. */
+  label: string;
 }>();
 
 const emit = defineEmits<{
@@ -96,6 +102,16 @@ const focusIndex = computed({
 function activate(row: Row): void {
   selected.value = rowKey(row);
   emit('activate', row);
+}
+
+/** Controls a cell may hold. A click on one belongs to that control, not to the row. */
+const INTERACTIVE = 'a, button, input, select, textarea, summary, [role="button"]';
+
+function onClick(event: MouseEvent, row: Row): void {
+  const { target, currentTarget } = event;
+  const control = target instanceof Element ? target.closest(INTERACTIVE) : null;
+  if (control && currentTarget instanceof Element && currentTarget.contains(control)) return;
+  activate(row);
 }
 
 function onKeydown(event: KeyboardEvent, index: number): void {

@@ -70,7 +70,7 @@ describe('Cz data components', () => {
   it('moves focus to the next row on ArrowDown and activates it on Enter', async () => {
     const table = await mountSuspended(CzDataTable, {
       attachTo: document.body,
-      props: { columns: COLUMNS, rows: ROWS, rowKey: taskKey },
+      props: { columns: COLUMNS, rows: ROWS, rowKey: taskKey, label: 'Tasks' },
     });
 
     const rows = table.findAll('tbody tr');
@@ -93,23 +93,24 @@ describe('Cz data components', () => {
     expect(table.emitted('activate')).toEqual([[ROWS[1]]]);
   });
 
-  it('marks the bound row selected', async () => {
+  it('marks the bound row as the current one', async () => {
     const table = await mountSuspended(CzDataTable, {
       props: {
         columns: COLUMNS,
         rows: ROWS,
         rowKey: taskKey,
+        label: 'Tasks',
         selected: 'task-2',
       },
     });
 
-    const selected = table.findAll('tbody tr').map((row) => row.attributes('aria-selected'));
-    expect(selected).toEqual(['false', 'true']);
+    const current = table.findAll('tbody tr').map((row) => row.attributes('aria-current'));
+    expect(current).toEqual([undefined, 'true']);
   });
 
   it('renders one header cell per column and a cell slot per column key', async () => {
     const table = await mountSuspended(CzDataTable, {
-      props: { columns: COLUMNS, rows: ROWS, rowKey: taskKey },
+      props: { columns: COLUMNS, rows: ROWS, rowKey: taskKey, label: 'Tasks' },
       slots: { repository: ({ row }: { row: unknown }) => h('code', asTask(row).repository) },
     });
 
@@ -122,9 +123,35 @@ describe('Cz data components', () => {
     ]);
   });
 
+  it('names the table with its label', async () => {
+    const table = await mountSuspended(CzDataTable, {
+      props: { columns: COLUMNS, rows: ROWS, rowKey: taskKey, label: 'Tasks' },
+    });
+
+    expect(table.attributes('aria-label')).toBe('Tasks');
+  });
+
+  it('activates a row on a click in a cell but not on a click on a control in it', async () => {
+    const table = await mountSuspended(CzDataTable, {
+      attachTo: document.body,
+      props: { columns: COLUMNS, rows: ROWS, rowKey: taskKey, label: 'Tasks' },
+      slots: {
+        repository: ({ row }: { row: unknown }) =>
+          h('button', { type: 'button' }, [h('span', asTask(row).repository)]),
+      },
+    });
+
+    // The click lands on the button's inner text, so the guard must look past the target itself.
+    await table.get('tbody button span').trigger('click');
+    expect(table.emitted('activate')).toBeUndefined();
+
+    await table.get('tbody td').trigger('click');
+    expect(table.emitted('activate')).toEqual([[ROWS[0]]]);
+  });
+
   it('renders the empty slot when there are no rows', async () => {
     const table = await mountSuspended(CzDataTable, {
-      props: { columns: COLUMNS, rows: [], rowKey: taskKey },
+      props: { columns: COLUMNS, rows: [], rowKey: taskKey, label: 'Tasks' },
       slots: { empty: () => 'No tasks yet.' },
     });
 
@@ -167,6 +194,37 @@ describe('Cz data components', () => {
     expect(avatar.get('img').attributes('alt')).toBe('Ren Ito');
   });
 
+  it('shows the initials when the image fails, and tries again with a new image', async () => {
+    const avatar = await mountSuspended(CzAvatar, {
+      props: { name: 'Ren Ito', src: '/avatars/missing.png' },
+    });
+
+    await avatar.get('img').trigger('error');
+    expect(avatar.find('img').exists()).toBe(false);
+    expect(avatar.text()).toBe('RI');
+
+    await avatar.setProps({ src: '/avatars/ren.png' });
+    expect(avatar.get('img').attributes('src')).toBe('/avatars/ren.png');
+  });
+
+  it('upper-cases initials without the host locale unless a locale is given', async () => {
+    // Turkish upper-cases a dotted `i` to `İ`; without a locale the result must not depend on it.
+    // The spy stands in for a host whose default locale is Turkish.
+    const upperCase = String.prototype.toLocaleUpperCase;
+    vi.spyOn(String.prototype, 'toLocaleUpperCase').mockImplementation(function (
+      this: string,
+      locales?: Intl.LocalesArgument,
+    ) {
+      return upperCase.call(this, locales ?? 'tr');
+    });
+
+    const plain = await mountSuspended(CzAvatar, { props: { name: 'ilker' } });
+    expect(plain.text()).toBe('I');
+
+    const turkish = await mountSuspended(CzAvatar, { props: { name: 'ilker', locale: 'tr' } });
+    expect(turkish.text()).toBe('İ');
+  });
+
   it('renders nothing for a count of zero', async () => {
     const empty = await mountSuspended(CzCountBadge, { props: { count: 0, tone: 'accent' } });
     expect(empty.find('span').exists()).toBe(false);
@@ -182,6 +240,7 @@ describe('Cz data components', () => {
         columns: COLUMNS,
         rows: ROWS,
         rowKey: taskKey,
+        label: 'Tasks',
         selected: undefined,
         'onUpdate:selected': (key: string | undefined) => table.setProps({ selected: key }),
       },
@@ -193,7 +252,7 @@ describe('Cz data components', () => {
     await nextTick();
 
     expect(table.emitted('update:selected')).toEqual([['task-1']]);
-    expect(first.attributes('aria-selected')).toBe('true');
+    expect(first.attributes('aria-current')).toBe('true');
   });
 
   it('pulses a skeleton only when motion is allowed', async () => {
