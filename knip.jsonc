@@ -95,6 +95,8 @@
         "app/auth.config.ts",
         "app/error.vue",
         "app/pages/**/*.vue",
+        // The development-only design page, added by `config/design-route.ts` under `nuxt dev`.
+        "dev/pages/**/*.vue",
         "app/layouts/**/*.vue",
         "app/middleware/**/*.ts",
         "app/plugins/**/*.ts",

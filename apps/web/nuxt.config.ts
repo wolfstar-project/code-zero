@@ -10,6 +10,7 @@ import { infraFromEnvironment } from '@code-zero/auth/config';
 import { defaultLocale, i18nLocalesFor, localeCookieName } from '@code-zero/i18n';
 import { defineNuxtConfig } from 'nuxt/config';
 
+import { designRoutes } from './config/design-route.js';
 import {
   viteHubPresetFromEnvironment,
   viteHubVercelEntryAlias,
@@ -95,6 +96,13 @@ export default defineNuxtConfig({
     '@onmax/nuxt-better-auth',
     '@nuxt/test-utils',
     '@nuxtjs/color-mode',
+    // The design page (`/_design`) exists only under `nuxt dev`. A production build never sees the
+    // route, so the page is neither bundled nor served. See `config/design-route.ts`.
+    (_options, nuxt) => {
+      nuxt.hook('pages:extend', (pages) => {
+        pages.push(...designRoutes(nuxt.options.dev));
+      });
+    },
   ],
   css: ['@code-zero/ui/tokens.css', '~/assets/css/main.css'],
 
@@ -316,7 +324,8 @@ export default defineNuxtConfig({
         allowImportingTsExtensions: true,
       },
       // `test/nuxt/**` runs in a Nuxt/DOM context and imports `.vue` components directly.
-      include: ['../test/nuxt/**/*.ts'],
+      // `dev/**` holds the development-only design page, which sits outside `app/` on purpose.
+      include: ['../test/nuxt/**/*.ts', '../dev/**/*'],
     },
     nodeTsConfig: {
       compilerOptions: {
