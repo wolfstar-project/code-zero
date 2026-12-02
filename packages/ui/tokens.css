@@ -88,6 +88,9 @@
   --cz-font-sans:
     'Schibsted Grotesk Variable', 'Schibsted Grotesk Fallback', ui-sans-serif, system-ui, sans-serif;
   --cz-font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Consolas, monospace;
+  /* Dims the page behind a modal dialog. One value for both schemes: it must darken a light page
+     and a dark page alike, so it cannot follow ink or canvas. */
+  --cz-scrim: oklch(0.145 0 0 / 0.45);
   font-family: var(--cz-font-sans);
   background: var(--cz-canvas);
   -webkit-font-smoothing: antialiased;

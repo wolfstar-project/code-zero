@@ -5,7 +5,7 @@
     </DialogTrigger>
     <DialogPortal>
       <DialogOverlay
-        class="fixed inset-0 z-50 bg-ink/30"
+        class="fixed inset-0 z-50 bg-scrim"
         :class="animate && 'transition-opacity duration-150 ease-out starting:opacity-0'"
       />
       <DialogContent
