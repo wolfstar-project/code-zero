@@ -111,8 +111,8 @@ borders and solid ink actions.
 - A Dashboard control that needs a phone touch target adds `max-md:h-11` or `max-sm:h-11` itself.
 - A Dashboard table row is 36 px high and shows one line.
 - A 900 px high viewport shows 12 or more queue rows.
-- Exception: the task table row ships at about 42 px (`py-3`), so fewer rows fit. The Dashboard
-  spec (spec 2) owns this change.
+- Exception: the task table row ships at about 62 px (`py-3` and a two-line repository cell), so
+  fewer rows fit. The Dashboard spec (spec 2) owns this change.
 - The marketing site and the docs are comfortable: 44 px controls (`h-11`).
 - Marketing and docs body text is 16 px or larger.
 - Exception: marketing card, FAQ, pricing, contact and footer copy ships at 14 px (`text-sm`). The
