@@ -16,7 +16,7 @@
     >
       <dt class="label-upper leading-snug">{{ metric.label }}</dt>
       <dd
-        class="m-0 mt-2 truncate font-mono text-xl font-600 tracking-tight sm:text-2xl"
+        class="m-0 mt-2 truncate font-mono text-xl font-500 tracking-tight sm:text-2xl"
         :class="metric.tone"
       >
         {{ metric.value }}

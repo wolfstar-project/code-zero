@@ -1,5 +1,5 @@
 <template>
-  <span class="inline-flex items-center gap-1.5 font-mono text-3xs font-700" :class="outcomeClass">
+  <span class="inline-flex items-center gap-1.5 font-mono text-3xs font-500" :class="outcomeClass">
     <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current" />
     {{ $t(outcomeLabelKey) }}
   </span>

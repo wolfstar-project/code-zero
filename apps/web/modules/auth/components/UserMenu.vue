@@ -2,7 +2,7 @@
   <div v-if="ready && loggedIn" class="flex items-center gap-2.5 border-t border-line p-3">
     <span
       aria-hidden="true"
-      class="h-8 w-8 shrink-0 grid place-items-center rounded-full border border-line bg-raised font-mono text-3xs text-ink font-700"
+      class="h-8 w-8 shrink-0 grid place-items-center rounded-full border border-line bg-raised font-mono text-3xs text-ink font-500"
     >
       {{ initials }}
     </span>

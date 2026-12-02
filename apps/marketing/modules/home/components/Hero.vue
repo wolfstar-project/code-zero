@@ -3,7 +3,7 @@
     <div class="shell grid items-center gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
       <div class="min-w-0">
         <p class="m-0 text-sm text-muted font-650">{{ $t('marketing.hero.eyebrow') }}</p>
-        <h1 class="m-0 mt-6 max-w-2xl text-display font-700 tracking-tight">
+        <h1 class="m-0 mt-6 max-w-2xl text-display font-600 tracking-tight">
           {{ $t('marketing.hero.title') }}
         </h1>
         <p class="m-0 mt-6 max-w-xl lede">{{ $t('marketing.hero.subtitle') }}</p>

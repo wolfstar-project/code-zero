@@ -27,7 +27,7 @@
           />
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <p class="m-0 font-mono text-3xs text-ink font-700">
+              <p class="m-0 font-mono text-3xs text-ink font-500">
                 {{ event.state }}
               </p>
               <time class="font-mono text-4xs text-muted">{{ event.timestamp }}</time>

@@ -1,5 +1,5 @@
 <template>
-  <span class="inline-flex items-center gap-1.5 font-mono text-3xs font-700" :class="tone.label">
+  <span class="inline-flex items-center gap-1.5 font-mono text-3xs font-500" :class="tone.label">
     <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full" :class="tone.dot" />
     {{ $t(statusLabelKey) }}
   </span>
