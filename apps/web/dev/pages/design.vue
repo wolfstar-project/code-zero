@@ -38,6 +38,12 @@
                 <CzButton loading>Saving</CzButton>
                 <CzButton variant="primary" size="md" loading>Signing in</CzButton>
               </div>
+              <span class="font-mono text-3xs text-muted">disabled</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <CzButton variant="primary" disabled>Approve</CzButton>
+                <CzButton disabled>Retry task</CzButton>
+                <CzButton variant="danger" disabled>Reject</CzButton>
+              </div>
               <span class="font-mono text-3xs text-muted">link</span>
               <div class="flex flex-wrap items-center gap-2">
                 <CzButton to="/settings">Open settings</CzButton>
@@ -60,14 +66,14 @@
               </CzField>
               <CzField
                 label="Organization name"
-                hint="Shown to every Member."
+                hint="Shown to every member."
                 error="Enter a name with at least two characters."
               >
                 <template #default="field">
                   <CzInput v-model="organizationName" v-bind="field" />
                 </template>
               </CzField>
-              <CzField label="Mode" hint="How much a Task may do in this repository.">
+              <CzField label="Mode" hint="How much a task may do in this repository.">
                 <template #default="field">
                   <CzSelect
                     v-model="mode"
@@ -84,32 +90,41 @@
               </CzField>
               <CzField
                 label="Feedback for the agent"
-                hint="The agent reads this before it starts the next Task."
+                hint="The agent reads this before it starts the next task."
               >
                 <template #default="field">
                   <CzTextarea v-model="feedback" v-bind="field" />
                 </template>
               </CzField>
               <div class="flex flex-col gap-4">
-                <div class="flex items-center gap-2">
-                  <CzCheckbox id="design-notify" v-model="notify" />
-                  <label for="design-notify" class="text-xs"> Email me when a Task needs me </label>
-                </div>
-                <div class="flex items-center gap-2">
-                  <CzCheckbox id="design-terms" invalid describedBy="design-terms-error" />
-                  <label for="design-terms" class="text-xs">I accept the terms</label>
-                </div>
-                <p id="design-terms-error" class="m-0 -mt-3 text-3xs text-danger">
-                  Accept the terms to continue.
-                </p>
-                <div class="flex items-center gap-2">
-                  <CzSwitch id="design-autofix" v-model="autofix" />
-                  <label for="design-autofix" class="text-xs">Fix Findings on their own</label>
-                </div>
-                <div class="flex items-center gap-2">
-                  <CzSwitch id="design-switch-off" />
-                  <label for="design-switch-off" class="text-xs">Suggest only</label>
-                </div>
+                <CzField label="Email me when a task needs me" layout="inline">
+                  <template #default="field">
+                    <CzCheckbox v-model="notify" v-bind="field" />
+                  </template>
+                </CzField>
+                <CzField
+                  label="I accept the terms"
+                  error="Accept the terms to continue."
+                  layout="inline"
+                >
+                  <template #default="field">
+                    <CzCheckbox v-bind="field" />
+                  </template>
+                </CzField>
+                <CzField
+                  label="Fix findings on their own"
+                  hint="The agent pushes each fix to the pull request."
+                  layout="inline"
+                >
+                  <template #default="field">
+                    <CzSwitch v-model="autofix" v-bind="field" />
+                  </template>
+                </CzField>
+                <CzField label="Suggest only" layout="inline">
+                  <template #default="field">
+                    <CzSwitch v-bind="field" />
+                  </template>
+                </CzField>
               </div>
             </div>
           </section>
@@ -171,7 +186,7 @@
                 <template #empty>
                   <CzEmptyState
                     title="No Tasks yet"
-                    body="Open a pull request in a connected repository, or queue a Task by hand."
+                    body="Open a pull request in a connected repository, or queue a task by hand."
                   />
                 </template>
               </CzDataTable>
@@ -264,7 +279,7 @@
                     :label="STATE_LABELS['needs-human']"
                   />
                   <p class="m-0 text-xs">
-                    The agent found 3 Findings in pull request #128 and waits for your decision.
+                    The agent found 3 findings in pull request #128 and waits for your decision.
                   </p>
                   <CzDiff file="packages/core/runner/src/paths.ts" :lines="DIFF" />
                 </div>
@@ -286,12 +301,12 @@
                   <CzButton>Open popover</CzButton>
                 </template>
                 <p class="m-0">
-                  <span class="font-650">observe</span> reads the pull request and reports Findings.
+                  <span class="font-650">observe</span> reads the pull request and reports findings.
                   It never writes to the repository.
                 </p>
               </CzPopover>
 
-              <CzTooltip text="Copy the Task id">
+              <CzTooltip text="Copy the task id">
                 <button type="button" class="btn-icon" aria-label="Copy">
                   <svg
                     aria-hidden="true"
@@ -316,13 +331,13 @@
             <h2 class="m-0 border-b border-line pb-2 text-sm font-700">Tabs</h2>
             <CzTabs :tabs="TABS">
               <template #findings>
-                <p class="m-0 text-xs">3 Findings: 1 high, 2 low.</p>
+                <p class="m-0 text-xs">3 findings: 1 high, 2 low.</p>
               </template>
               <template #checks>
-                <p class="m-0 text-xs">4 Checks passed, 1 failed.</p>
+                <p class="m-0 text-xs">4 checks passed, 1 failed.</p>
               </template>
               <template #evidence>
-                <p class="m-0 text-xs">The diff, the Checks and the logs of this Task.</p>
+                <p class="m-0 text-xs">The diff, the checks and the logs of this task.</p>
               </template>
             </CzTabs>
           </section>
@@ -336,17 +351,17 @@
 
           <section id="loading" class="scroll-mt-20 flex flex-col gap-3">
             <h2 class="m-0 border-b border-line pb-2 text-sm font-700">Skeleton and empty state</h2>
-            <div aria-busy="true" aria-label="Loading Tasks" class="flex flex-col gap-2">
+            <div aria-busy="true" aria-label="Loading tasks" class="flex flex-col gap-2">
               <CzSkeleton class="h-9 w-full" />
               <CzSkeleton class="h-9 w-full" />
               <CzSkeleton class="h-9 w-2/3" />
             </div>
             <CzEmptyState
               title="Nothing needs you"
-              body="When the agent stops on a Task and waits for your decision, the Task shows here."
+              body="When the agent stops on a task and waits for your decision, the task shows here."
             >
               <template #action>
-                <CzButton variant="primary">Queue a Task</CzButton>
+                <CzButton variant="primary">Queue a task</CzButton>
               </template>
             </CzEmptyState>
           </section>
@@ -354,7 +369,7 @@
           <section id="code" class="scroll-mt-20 flex flex-col gap-3">
             <h2 class="m-0 border-b border-line pb-2 text-sm font-700">Keys and code</h2>
             <p class="m-0 flex flex-wrap items-center gap-1 text-xs">
-              Open the command menu with <CzKbd>⌘</CzKbd><CzKbd>K</CzKbd>, go to the Audit log with
+              Open the command menu with <CzKbd>⌘</CzKbd><CzKbd>K</CzKbd>, go to the audit log with
               <CzKbd>g</CzKbd> then <CzKbd>a</CzKbd>.
             </p>
             <CzCodeBlock>{{ COMMANDS }}</CzCodeBlock>
@@ -402,7 +417,7 @@ const SIZES = ['sm', 'md'] as const;
 const VARIANTS = ['primary', 'secondary', 'ghost', 'danger'] as const;
 const BUTTON_LABELS: Record<(typeof VARIANTS)[number], string> = {
   primary: 'Approve',
-  secondary: 'Retry Task',
+  secondary: 'Retry task',
   ghost: 'Cancel',
   danger: 'Reject',
 };
@@ -519,11 +534,11 @@ const DIFF: readonly DiffLine[] = [
 ];
 
 const MENU_ITEMS: readonly MenuItem[] = [
-  { _tag: 'action', label: 'Retry Task', onSelect: () => notifyAction('Task queued again') },
-  { _tag: 'action', label: 'Copy Task id', onSelect: () => notifyAction('Task id copied') },
+  { _tag: 'action', label: 'Retry task', onSelect: () => notifyAction('Task queued again') },
+  { _tag: 'action', label: 'Copy task id', onSelect: () => notifyAction('Task id copied') },
   { _tag: 'link', label: 'Repository settings', to: '/settings' },
   { _tag: 'separator' },
-  { _tag: 'action', label: 'Reject Task', danger: true, onSelect: () => (dialogOpen.value = true) },
+  { _tag: 'action', label: 'Reject task', danger: true, onSelect: () => (dialogOpen.value = true) },
 ];
 
 const dialogOpen = ref(false);
@@ -557,7 +572,7 @@ function showToasts(): void {
   pushToast({
     tone: 'neutral',
     title: 'Task queued',
-    body: 'cz_6b1n4c starts when a Runner is free.',
+    body: 'cz_6b1n4c starts as soon as it can.',
     duration,
   });
   pushToast({
@@ -568,7 +583,7 @@ function showToasts(): void {
   });
   pushToast({
     tone: 'danger',
-    title: 'Could not reject the Task',
+    title: 'Could not reject the task',
     body: 'The server did not answer. Try again.',
     duration,
   });
