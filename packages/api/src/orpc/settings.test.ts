@@ -35,8 +35,16 @@ const SESSION_ONLY_ERROR = /token or an API key/;
 
 const FORBIDDEN = /FORBIDDEN|not allowed|requires|not a member|Select the organization|session/i;
 const INVALID = /invalid/i;
-const OWNER: OrganizationMembership = { role: 'owner', managesPolicy: true };
-const MEMBER: OrganizationMembership = { role: 'member', managesPolicy: false };
+const OWNER: OrganizationMembership = {
+  role: 'owner',
+  managesPolicy: true,
+  approvesTasks: true,
+};
+const MEMBER: OrganizationMembership = {
+  role: 'member',
+  managesPolicy: false,
+  approvesTasks: false,
+};
 
 const SERVICE_SETTINGS: DeploymentSettings = {
   execution: {

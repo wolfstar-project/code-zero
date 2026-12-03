@@ -112,4 +112,12 @@ export type {
   SettingsState,
 } from './settings.js';
 export type { OrganizationSettingsView, SettingsView } from './orpc/settings.js';
+export {
+  mayReadTask,
+  resolveTaskScope,
+  TASK_READ_REFUSAL,
+  type MembershipStore,
+  type TaskScope,
+  type TaskScopeResult,
+} from './task-access.js';
 export { FileKeyValueStorage } from './storage.js';

@@ -12,6 +12,7 @@ import {
   readDeploymentFile,
   type LoadedDeploymentFile,
 } from '../../server/utils/deployment.js';
+import { roleGrants } from '../../server/utils/memberships.js';
 import {
   createSettingsAuthority,
   managesOrganizationPolicy,
@@ -189,5 +190,16 @@ describe('managesOrganizationPolicy', () => {
     ['billing', false],
   ])('answers %j with %j from the organization role definitions', (role, expected) => {
     expect(managesOrganizationPolicy(role)).toBe(expected);
+  });
+});
+
+describe('roleGrants', () => {
+  it.each([
+    ['member', 'task', 'approve', false],
+    ['admin', 'task', 'approve', true],
+    ['member,owner', 'task', 'approve', true],
+    ['unknown', 'policy', 'write', false],
+  ])('answers %j may %s %s with %j', (role, resource, action, expected) => {
+    expect(roleGrants(role, resource, action)).toBe(expected);
   });
 });
