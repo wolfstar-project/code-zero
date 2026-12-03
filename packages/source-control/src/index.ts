@@ -5,6 +5,7 @@ export {
   runOutcome,
   toPullRequestRef,
   type ChangeRequestRef,
+  type DeliveryScope,
   type ParseOptions,
   type ProviderCapabilities,
   type ProviderKind,
@@ -33,6 +34,7 @@ export { giteaProvider, parseGiteaReviewEvent } from './providers/gitea.js';
 export {
   checkConclusion,
   GitHubChecks,
+  githubDeliveryScope,
   githubProvider,
   parseReviewEvent,
   supportedEvents,

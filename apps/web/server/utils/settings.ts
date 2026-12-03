@@ -6,7 +6,6 @@ import {
   type RunPolicy,
   type SettingsState,
 } from '@code-zero/api';
-import { organizationRoles } from '@code-zero/auth/access';
 import {
   defaultDeploymentSettings,
   deploymentSettingsDocument,
@@ -17,7 +16,6 @@ import {
 } from '@code-zero/config';
 import {
   optionalDatabaseUrlFromEnvironment,
-  organizationMemberRole,
   readDeploymentSettings,
   readOrganizationSettings,
   saveDeploymentSettings,
@@ -33,6 +31,7 @@ import {
   type DeploymentIdentity,
   type LoadedDeploymentFile,
 } from './deployment.js';
+import { organizationMemberships } from './memberships.js';
 
 /** The stored deployment settings, behind the two calls the dashboard source needs. */
 export interface StoredSettingsSource {
@@ -120,33 +119,10 @@ function ignoredNote(file: LoadedDeploymentFile): DeploymentConfigIssue {
   };
 }
 
-/**
- * Whether an organization role may change the organization's policy.
- *
- * Asked of `@code-zero/auth`'s own role definitions rather than a list of role names, so the
- * organization plugin and this check cannot disagree about who manages policy. A membership can
- * hold several comma-separated roles, the way Better Auth stores them; any one that grants
- * `policy: write` is enough.
- */
-export function managesOrganizationPolicy(role: string): boolean {
-  return role
-    .split(',')
-    .map((name) => name.trim())
-    .some((name) => {
-      const definition = Object.entries(organizationRoles).find(([key]) => key === name)?.[1];
-      const statements: Readonly<Record<string, readonly string[] | undefined>> =
-        definition?.statements ?? {};
-      return statements.policy?.includes('write') ?? false;
-    });
-}
-
 /** Organization limits and memberships, read from Postgres on every call. */
 function postgresOrganizationSettings(): OrganizationSettingsStore {
   return {
-    async membership(organizationId, userId) {
-      const role = await organizationMemberRole(database(), organizationId, userId);
-      return role === null ? null : { role, managesPolicy: managesOrganizationPolicy(role) };
-    },
+    ...organizationMemberships(),
     read: async (organizationId) =>
       (await readOrganizationSettings(database(), organizationId))?.document ?? null,
     save: async (organizationId, document, actor) => {

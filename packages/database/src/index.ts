@@ -21,6 +21,7 @@ export {
 } from './repositories.js';
 export {
   attachInstallation,
+  findDeliveryRepository,
   InstallationAlreadyAttachedError,
   InstallationNotFoundError,
   listInstallations,
@@ -28,12 +29,24 @@ export {
   removeOrganizationRepository,
   selectRepositories,
   setInstallationSuspended,
+  type DeliveryRepositoryLookup,
   type InstallationInput,
   type InstallationRecord,
   type OrganizationRepositoryMode,
   type OrganizationRepositoryRecord,
   type RepositorySelection,
 } from './installations.js';
+export {
+  databaseApprovalClaims,
+  type ApprovalClaimAnswer,
+  type DatabaseApprovalClaims,
+  type RecordedApproval,
+} from './approvals.js';
+export {
+  databaseWebhookRefusalClaims,
+  type DatabaseWebhookRefusalClaims,
+  type WebhookRefusalClaimAnswer,
+} from './webhook-refusals.js';
 export {
   organizationMemberRole,
   readDeploymentSettings,
@@ -45,6 +58,7 @@ export {
 export {
   account,
   apiKey,
+  approvalClaim,
   deploymentSetting,
   deviceCode,
   forgeInstallation,

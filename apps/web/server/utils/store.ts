@@ -1,18 +1,27 @@
 import { EventEmitter } from 'node:events';
 
 import {
+  APPROVAL_CLAIM_TIMEOUT_MS,
   auditLogPlugins,
+  memoryApprovalClaims,
+  memoryWebhookRefusalClaims,
   PersistentAuditLogStore,
   PersistentDeliveryClaimStore,
   PersistentTaskStore,
+  type ApprovalClaims,
   type AuditLogStore,
   type DeliveryClaimStore,
   type KeyValueStorage,
   type StoredTask,
   type TaskStore,
+  type WebhookRefusalClaims,
+  WEBHOOK_REFUSAL_WINDOW_MS,
 } from '@code-zero/api';
+import { databaseApprovalClaims, databaseWebhookRefusalClaims } from '@code-zero/database';
 import type { EvlogPlugin } from 'evlog';
 import { kv } from 'vite-hub/kv';
+
+import { database } from './database.js';
 
 /** Adapts the ViteHub KV Runtime Helper to the transport-neutral {@link KeyValueStorage} contract. */
 class KvKeyValueStorage implements KeyValueStorage {
@@ -83,17 +92,35 @@ export function observeWrites(store: TaskStore, notify: () => void): TaskStore {
       await store.save(task);
       notify();
     },
+    // A claim changes no Task record, so it announces nothing; the write that follows does.
+    claimApproval: (taskId, approval, at) => store.claimApproval(taskId, approval, at),
+    settleApproval: (taskId, token, at) => store.settleApproval(taskId, token, at),
   };
 }
+
+/**
+ * Where each Task's one Approval is claimed.
+ *
+ * Postgres, because the KV that holds the Task records is eventually consistent and cannot make an
+ * Approval final. The Playwright preview server (`AUTH_E2E_MEMORY`, see `repositories.ts`) has no
+ * database and one process, so it claims in memory.
+ */
+const approvalClaims: ApprovalClaims =
+  process.env.AUTH_E2E_MEMORY === 'true'
+    ? memoryApprovalClaims()
+    : databaseApprovalClaims(database(), APPROVAL_CLAIM_TIMEOUT_MS);
 
 /**
  * Every writer — the router's `tasks.create`, the webhook route, the poller, and the run itself as
  * it records lifecycle events — goes through this one instance, so subscribing to it observes the
  * whole lifecycle and not only the transitions one transport happens to see.
  */
-export const taskStore: TaskStore = observeWrites(new PersistentTaskStore(storage), () => {
-  taskChanges.emit(TASK_CHANGED);
-});
+export const taskStore: TaskStore = observeWrites(
+  new PersistentTaskStore(storage, undefined, approvalClaims),
+  () => {
+    taskChanges.emit(TASK_CHANGED);
+  },
+);
 
 /**
  * The one durable delivery-claim store for this deployment, injected as
@@ -113,6 +140,18 @@ export const deliveryClaimStore: DeliveryClaimStore = new PersistentDeliveryClai
  * opening a store of its own, so an audit record survives a restart exactly as a task does.
  */
 export const auditLogStore: AuditLogStore = new PersistentAuditLogStore(storage);
+
+/**
+ * Where the webhook route claims the one audit record a refused delivery source gets per hour.
+ *
+ * Postgres, because the KV that holds the audit trail has no atomic conditional write. The
+ * Playwright preview server (`AUTH_E2E_MEMORY`) has no database and one process, so it claims in
+ * memory, as it does for Approvals.
+ */
+export const webhookRefusalClaims: WebhookRefusalClaims =
+  process.env.AUTH_E2E_MEMORY === 'true'
+    ? memoryWebhookRefusalClaims()
+    : databaseWebhookRefusalClaims(database(), WEBHOOK_REFUSAL_WINDOW_MS);
 
 /**
  * The evlog plugins that carry `log.audit()` from a procedure to {@link auditLogStore}, handed to

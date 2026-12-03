@@ -52,13 +52,13 @@ export const githubWebhookPathItem = {
     responses: {
       '200': {
         description:
-          'The delivery was accepted and a task was created, or ignored as not actionable.',
+          'The delivery was accepted and a task was created, ignored as not actionable, or refused because no Organization chose its repository through an active Installation. A refused delivery creates no task and is recorded in the audit log.',
         content: {
           'application/json': {
             schema: {
               type: 'object',
               properties: {
-                status: { type: 'string', enum: ['accepted', 'ignored'] },
+                status: { type: 'string', enum: ['accepted', 'ignored', 'refused'] },
                 taskId: { type: 'string' },
                 reason: { type: 'string' },
               },

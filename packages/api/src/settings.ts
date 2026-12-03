@@ -44,6 +44,8 @@ export interface OrganizationMembership {
   readonly role: string;
   /** Whether that role may change the organization's policy. */
   readonly managesPolicy: boolean;
+  /** The role grants `task: approve` in @code-zero/auth's statements. */
+  readonly approvesTasks: boolean;
 }
 
 /**

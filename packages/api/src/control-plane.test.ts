@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  APPROVAL_CLAIM_TIMEOUT_MS,
   MemoryTaskStore,
   PersistentDeliveryClaimStore,
   PersistentTaskStore,
   TaskQueueQuotaError,
   TaskScheduler,
+  type ApprovalClaims,
   type KeyValueStorage,
   type StoredTask,
+  type TaskApproval,
+  type TaskStore,
 } from './control-plane.js';
 
 function record(id: string, summary = 'safe'): StoredTask {
@@ -135,6 +139,95 @@ describe('task persistence', () => {
     await store.save(task);
     task.status = 'failed';
     await expect(store.get('cz_1')).resolves.toMatchObject({ status: 'queued' });
+  });
+});
+
+const T0 = new Date('2026-12-03T10:00:00.000Z');
+const later = (ms: number) => new Date(T0.getTime() + ms);
+
+function approvalBy(actor: string, at = T0): TaskApproval {
+  return {
+    decision: actor === 'ada' ? 'approved' : 'rejected',
+    actor,
+    comment: null,
+    decidedAt: at.toISOString(),
+  };
+}
+
+const ADA = approvalBy('ada');
+
+/** Claim with `approval` and answer the token, failing the test when it was not granted. */
+async function claimed(
+  tasks: TaskStore,
+  taskId: string,
+  at: Date,
+  approval = ADA,
+): Promise<string> {
+  const claim = await tasks.claimApproval(taskId, approval, at);
+  if (claim._tag !== 'Claimed') throw new Error(`expected a claim, got ${claim._tag}`);
+  return claim.token;
+}
+
+describe('approval claims', () => {
+  for (const [name, store] of [
+    ['an in-memory store', () => new MemoryTaskStore()],
+    ['a conditional-write driver', () => new PersistentTaskStore(new AtomicRecordingStorage(), [])],
+  ] as const) {
+    it(`grants one claim per Task and answers its decision via ${name}`, async () => {
+      const tasks = store();
+      await claimed(tasks, 'cz_1', T0);
+      await expect(tasks.claimApproval('cz_1', approvalBy('bob'), later(1_000))).resolves.toEqual({
+        _tag: 'Decided',
+        approval: ADA,
+      });
+      await claimed(tasks, 'cz_2', T0);
+    });
+
+    it(`hands an abandoned decision to the next caller via ${name}`, async () => {
+      const tasks = store();
+      const abandoned = await claimed(tasks, 'cz_1', T0);
+      const timeout = APPROVAL_CLAIM_TIMEOUT_MS;
+      await expect(
+        tasks.claimApproval('cz_1', approvalBy('bob'), later(timeout - 1)),
+      ).resolves.toEqual({ _tag: 'Decided', approval: ADA });
+      const current = await tasks.claimApproval('cz_1', approvalBy('bob'), later(timeout + 1));
+      expect(current).toMatchObject({ _tag: 'Abandoned', approval: ADA });
+      // Whatever the first holder's late settle does, the decision stays the first one.
+      await tasks.settleApproval('cz_1', abandoned, later(timeout + 2));
+      await expect(
+        tasks.claimApproval('cz_1', approvalBy('cy'), later(3 * timeout)),
+      ).resolves.toMatchObject({ approval: ADA });
+    });
+
+    it(`never gives up a settled claim via ${name}`, async () => {
+      const tasks = store();
+      await tasks.settleApproval('cz_1', await claimed(tasks, 'cz_1', T0), later(1));
+      await expect(
+        tasks.claimApproval('cz_1', approvalBy('bob'), later(100 * APPROVAL_CLAIM_TIMEOUT_MS)),
+      ).resolves.toEqual({ _tag: 'Decided', approval: ADA });
+    });
+  }
+
+  it('answers Unavailable where the storage has no atomic conditional write', async () => {
+    const tasks = new PersistentTaskStore(new RecordingStorage(), []);
+    await expect(tasks.claimApproval('cz_1', ADA, T0)).resolves.toEqual({ _tag: 'Unavailable' });
+  });
+
+  it('claims through the Approval claims it was given', async () => {
+    const calls: unknown[] = [];
+    const claims: ApprovalClaims = {
+      claim: async (taskId, approval) => {
+        calls.push(['claim', taskId, approval.actor]);
+        return { _tag: 'Claimed', token: 't' };
+      },
+      settle: async (taskId, token) => void calls.push(['settle', taskId, token]),
+    };
+    const tasks = new PersistentTaskStore(new RecordingStorage(), [], claims);
+    await tasks.settleApproval('cz_1', await claimed(tasks, 'cz_1', T0), T0);
+    expect(calls).toEqual([
+      ['claim', 'cz_1', 'ada'],
+      ['settle', 'cz_1', 't'],
+    ]);
   });
 });
 

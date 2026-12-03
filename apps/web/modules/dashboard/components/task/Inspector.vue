@@ -158,7 +158,7 @@ const emit = defineEmits<{
 const { locale } = useI18n();
 const comment = ref('');
 
-/** The same condition `dashboardOverview` counts: stopped for a person, and nobody has answered. */
+/** The same condition `scopedOverview` counts: stopped for a person, and nobody has answered. */
 const awaitingDecision = computed(
   () => props.task?.status === 'needs-human' && props.task.approval === undefined,
 );

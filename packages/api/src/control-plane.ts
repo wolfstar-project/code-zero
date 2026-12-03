@@ -7,7 +7,7 @@ import {
   type EvidenceBundle,
 } from '@code-zero/shared';
 
-import type { DashboardTask } from './types.js';
+import type { DashboardTask, TaskApproval } from './types.js';
 
 export type { ApprovalDecision, ControlPlaneTaskStatus, TaskApproval } from './types.js';
 
@@ -32,14 +32,6 @@ export interface StoredTask extends DashboardTask {
    * mutation after verification cannot ride along under the run's evidence.
    */
   changedFileSnapshot?: ChangedFileSnapshot[];
-  /**
-   * The organization the run was started for on the managed cloud, fixed when it was created.
-   *
-   * Anything later done about this task — deciding it, retrying it — answers to this organization,
-   * not to whichever one the session that comes back has selected by then. Absent on a self-hosted
-   * deployment and for work the deployment started itself.
-   */
-  organizationId?: string;
 }
 
 export interface TaskStore {
@@ -47,7 +39,53 @@ export interface TaskStore {
   list(): Promise<StoredTask[]>;
   save(task: StoredTask): Promise<void>;
   clear?(): Promise<void>;
+  /**
+   * Claims the one Approval a Task may have and records `approval` with the claim, before the Task
+   * record is written. Exactly one caller holds the claim at a time, across instances, and the
+   * first decision recorded is final.
+   */
+  claimApproval(taskId: string, approval: TaskApproval, at: Date): Promise<ApprovalClaim>;
+  /** Marks a claim as written: its Approval is on the Task record, so the claim never expires. */
+  settleApproval(taskId: string, token: string, at: Date): Promise<void>;
 }
+
+/** The answer to one claim on a Task's Approval. */
+export type ApprovalClaim =
+  /** This caller holds the claim, and it records this caller's decision. */
+  | { readonly _tag: 'Claimed'; readonly token: string }
+  /**
+   * Another caller recorded `approval` and never settled it within the timeout. This caller now
+   * holds the claim and must write `approval` to the Task, not its own decision.
+   */
+  | { readonly _tag: 'Abandoned'; readonly token: string; readonly approval: TaskApproval }
+  /** Another caller recorded `approval`. It is final. */
+  | { readonly _tag: 'Decided'; readonly approval: TaskApproval }
+  /** Another caller holds a live claim that records no decision. */
+  | { readonly _tag: 'Held' }
+  /** This store cannot claim atomically, so it refuses rather than race. */
+  | { readonly _tag: 'Unavailable' };
+
+/**
+ * Where each Task's one Approval is claimed. Every implementation is atomic.
+ *
+ * A claim records its decision in the same atomic step, and a recorded decision is final. A claim
+ * that was never settled and is older than {@link APPROVAL_CLAIM_TIMEOUT_MS} is abandoned: its
+ * holder died or failed after the claim. The next claim takes it over and must write the recorded
+ * decision, so a Task never stays undecided and never takes a second decision. Only a claim that
+ * records no decision, made before decisions were recorded with it, takes a new decision.
+ */
+export interface ApprovalClaims {
+  claim(
+    taskId: string,
+    approval: TaskApproval,
+    at: Date,
+  ): Promise<Exclude<ApprovalClaim, { _tag: 'Unavailable' }>>;
+  /** Only the holder named by `token` settles; a stale holder's call changes nothing. */
+  settle(taskId: string, token: string, at: Date): Promise<void>;
+}
+
+/** How long an unsettled claim stands before the next caller may take it over. */
+export const APPROVAL_CLAIM_TIMEOUT_MS = 60_000;
 
 /** Minimal surface shared by Nitro storage, Redis/KV drivers, and deterministic test stores. */
 export interface KeyValueStorage {
@@ -65,12 +103,23 @@ export interface KeyValueStorage {
 
 const TASK_PREFIX = 'tasks:';
 
-/** Persists redacted records through Nitro's provider-neutral storage layer. */
+/**
+ * Persists redacted records through Nitro's provider-neutral storage layer.
+ *
+ * Approvals are claimed through `approvalClaims` when the composition root gives one, such as the
+ * database. Without one, a storage with an atomic conditional create claims them itself. A storage
+ * with neither, such as an eventually consistent KV, refuses every decision rather than race.
+ */
 export class PersistentTaskStore implements TaskStore {
+  private readonly approvalClaims: ApprovalClaims | undefined;
+
   constructor(
     private readonly storage: KeyValueStorage,
     private readonly secrets: readonly string[] = secretValuesFromEnvironment(),
-  ) {}
+    approvalClaims?: ApprovalClaims,
+  ) {
+    this.approvalClaims = approvalClaims ?? conditionalClaims(storage);
+  }
 
   async get(id: string): Promise<StoredTask | undefined> {
     const value = await this.storage.getItem(`${TASK_PREFIX}${id}`);
@@ -88,6 +137,137 @@ export class PersistentTaskStore implements TaskStore {
   async save(task: StoredTask): Promise<void> {
     await this.storage.setItem(`${TASK_PREFIX}${task.id}`, sanitizeTask(task, this.secrets));
   }
+
+  async claimApproval(taskId: string, approval: TaskApproval, at: Date): Promise<ApprovalClaim> {
+    return this.approvalClaims
+      ? this.approvalClaims.claim(taskId, approval, at)
+      : { _tag: 'Unavailable' };
+  }
+
+  async settleApproval(taskId: string, token: string, at: Date): Promise<void> {
+    await this.approvalClaims?.settle(taskId, token, at);
+  }
+}
+
+/** The storage's own Approval claims, when it can create a key atomically. */
+function conditionalClaims(storage: KeyValueStorage): ApprovalClaims | undefined {
+  return hasConditionalCreate(storage) ? keyValueApprovalClaims(storage) : undefined;
+}
+
+function hasConditionalCreate(storage: KeyValueStorage): storage is ConditionalStorage {
+  return typeof storage.setItemIfAbsent === 'function';
+}
+
+const APPROVAL_PREFIX = 'approvals:';
+
+interface ApprovalClaimMarker {
+  token: string;
+  claimedAt: string;
+  /** Set once the Approval is written. A settled claim never expires. */
+  settled: boolean;
+  /** The decision this claim records. Absent only on a marker written before decisions were. */
+  approval?: TaskApproval;
+}
+
+function isApprovalClaimMarker(value: unknown): value is ApprovalClaimMarker {
+  return (
+    isRecord(value) &&
+    typeof value.token === 'string' &&
+    typeof value.claimedAt === 'string' &&
+    typeof value.settled === 'boolean' &&
+    (value.approval === undefined || isTaskApproval(value.approval))
+  );
+}
+
+function isTaskApproval(value: unknown): value is TaskApproval {
+  return (
+    isRecord(value) &&
+    (value.decision === 'approved' || value.decision === 'rejected') &&
+    typeof value.actor === 'string' &&
+    (value.comment === null || typeof value.comment === 'string') &&
+    typeof value.decidedAt === 'string'
+  );
+}
+
+/** One generation of a Task's claim. A takeover opens the next generation; none is overwritten. */
+function approvalClaimKey(taskId: string, generation: number): string {
+  return `${APPROVAL_PREFIX}${taskId}:${String(generation)}`;
+}
+
+type ConditionalStorage = KeyValueStorage & Required<Pick<KeyValueStorage, 'setItemIfAbsent'>>;
+
+/**
+ * Approval claims on a storage driver with an atomic conditional create.
+ *
+ * Each generation of a Task's claim is one key, created at most once by `setItemIfAbsent`, so one
+ * caller wins each generation, and the marker it creates records its decision. Only that holder
+ * writes to it again, to settle it. When a generation is unsettled and older than the timeout, the
+ * next claim moves to the next generation and races for that one, carrying the decision the
+ * abandoned generation recorded. A token is `<generation>:<uuid>`, so a stale holder settles only
+ * its own generation.
+ */
+function keyValueApprovalClaims(storage: ConditionalStorage): ApprovalClaims {
+  async function ownMarker(taskId: string, token: string) {
+    const generation = Number(token.slice(0, token.indexOf(':')));
+    const key = approvalClaimKey(taskId, generation);
+    const marker = await storage.getItem(key);
+    return isApprovalClaimMarker(marker) && marker.token === token ? { key, marker } : null;
+  }
+  return {
+    async claim(taskId, approval, at) {
+      // The decision an abandoned generation recorded. The next generation records it again.
+      let inherited: TaskApproval | undefined;
+      for (let generation = 0; ; generation += 1) {
+        const marker: ApprovalClaimMarker = {
+          token: `${String(generation)}:${randomUUID()}`,
+          claimedAt: at.toISOString(),
+          settled: false,
+          approval: inherited ?? approval,
+        };
+        const key = approvalClaimKey(taskId, generation);
+        if (await storage.setItemIfAbsent(key, marker))
+          return inherited
+            ? { _tag: 'Abandoned', token: marker.token, approval: inherited }
+            : { _tag: 'Claimed', token: marker.token };
+        const standing = await storage.getItem(key);
+        // A record this code did not write is never taken over: fail closed.
+        if (!isApprovalClaimMarker(standing)) return { _tag: 'Held' };
+        const abandoned =
+          !standing.settled &&
+          at.getTime() - Date.parse(standing.claimedAt) > APPROVAL_CLAIM_TIMEOUT_MS;
+        if (!abandoned)
+          return standing.approval
+            ? { _tag: 'Decided', approval: standing.approval }
+            : { _tag: 'Held' };
+        inherited = standing.approval ?? inherited;
+      }
+    },
+    async settle(taskId, token) {
+      const own = await ownMarker(taskId, token);
+      if (own) await storage.setItem(own.key, { ...own.marker, settled: true });
+    },
+  };
+}
+
+/** A storage that lives in this process, with the conditional create a single process can promise. */
+function memoryStorage(): ConditionalStorage {
+  const values = new Map<string, unknown>();
+  return {
+    getItem: async (key) => values.get(key) ?? null,
+    setItem: async (key, value) => void values.set(key, structuredClone(value)),
+    getKeys: async (base = '') => [...values.keys()].filter((key) => key.startsWith(base)),
+    removeItem: async (key) => void values.delete(key),
+    async setItemIfAbsent(key, value) {
+      if (values.has(key)) return false;
+      values.set(key, structuredClone(value));
+      return true;
+    },
+  };
+}
+
+/** Approval claims held in this process: atomic for one process, and lost when it exits. */
+export function memoryApprovalClaims(): ApprovalClaims {
+  return keyValueApprovalClaims(memoryStorage());
 }
 
 /** The answer to one delivery-claim attempt: sole ownership, or what the earlier claim decided. */
@@ -217,8 +397,19 @@ export class MemoryTaskStore implements TaskStore {
     this.records.set(task.id, sanitizeTask(task, secretValuesFromEnvironment()));
   }
 
+  private approvalClaims = memoryApprovalClaims();
+
+  claimApproval(taskId: string, approval: TaskApproval, at: Date): Promise<ApprovalClaim> {
+    return this.approvalClaims.claim(taskId, approval, at);
+  }
+
+  settleApproval(taskId: string, token: string, at: Date): Promise<void> {
+    return this.approvalClaims.settle(taskId, token, at);
+  }
+
   async clear(): Promise<void> {
     this.records.clear();
+    this.approvalClaims = memoryApprovalClaims();
   }
 }
 

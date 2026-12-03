@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { now, redactSecrets, secretValuesFromEnvironment } from '@code-zero/shared';
 import { auditOnly, drainPlugin, enricherPlugin, auditEnricher } from 'evlog';
@@ -217,6 +217,119 @@ export function auditLogDrain(options: AuditLogPipelineOptions): DrainFn {
         // Nothing left to report it to.
       }
     }
+  };
+}
+
+/**
+ * The denied record of a webhook delivery that created no Task.
+ *
+ * The webhook route has no request logger, so no wide event carries this refusal to the drain. The
+ * route appends this record to the audit store itself, and the trail keeps refusals like grants.
+ */
+export function webhookRefusalEvent(
+  outcome: { readonly reason: string; readonly repository: string },
+  at: string,
+  id: string,
+): AuditEvent {
+  return {
+    id,
+    occurredAt: at,
+    actor: { type: 'system', id: 'github-webhook' },
+    action: 'task.create',
+    outcome: 'denied',
+    reason: outcome.reason,
+    target: { type: 'repository', id: outcome.repository },
+  };
+}
+
+/** How long one refusal record stands for every later refusal of the same delivery source. */
+export const WEBHOOK_REFUSAL_WINDOW_MS = 3_600_000;
+
+/** The answer to one claim on a refusal record. */
+type WebhookRefusalClaim =
+  /** This caller is the first in the window. `token` names it for a release. */
+  | { readonly _tag: 'Claimed'; readonly token: string }
+  /** A record for the same key was claimed within the window. */
+  | { readonly _tag: 'Held' };
+
+/**
+ * Where the webhook route claims the one refusal record a key may have per window. Every
+ * implementation is atomic, so two refusals at once write one record.
+ */
+export interface WebhookRefusalClaims {
+  claim(key: string, at: Date): Promise<WebhookRefusalClaim>;
+  /** Frees a claim whose record could not be written. Changes nothing unless `token` holds it. */
+  release(key: string, token: string): Promise<void>;
+}
+
+/** A refused delivery, as the webhook answer carries it. */
+export interface WebhookRefusal {
+  readonly reason: string;
+  readonly repository: string;
+  readonly installationId: string | null;
+}
+
+/** What became of one refused delivery's audit record. */
+export type WebhookRefusalRecord =
+  | { readonly _tag: 'Recorded' }
+  /** The same Installation, repository and reason were recorded within the window. */
+  | { readonly _tag: 'Duplicate' };
+
+/**
+ * The key one refusal record is claimed under: the Installation, the repository and the reason.
+ *
+ * Hashed, because the repository comes from the delivery and a key must stay storage-safe.
+ */
+function webhookRefusalKey(refusal: WebhookRefusal): string {
+  return createHash('sha256')
+    .update(JSON.stringify([refusal.installationId, refusal.repository, refusal.reason]))
+    .digest('hex');
+}
+
+/**
+ * Append the denied record of a refused delivery, at most once per Installation, repository and
+ * reason within {@link WEBHOOK_REFUSAL_WINDOW_MS}.
+ *
+ * A refused delivery answers 200 and leaves no Task, and anyone who may comment on a repository
+ * can make the provider send more. Without the claim, each one would be a permanent record. A
+ * failed append releases the claim and propagates, so the next refusal records it.
+ */
+export async function recordWebhookRefusal(
+  refusal: WebhookRefusal,
+  dependencies: {
+    readonly store: AuditLogStore;
+    readonly claims: WebhookRefusalClaims;
+    readonly at: Date;
+    readonly id: string;
+  },
+): Promise<WebhookRefusalRecord> {
+  const key = webhookRefusalKey(refusal);
+  const claim = await dependencies.claims.claim(key, dependencies.at);
+  if (claim._tag === 'Held') return { _tag: 'Duplicate' };
+  const event = webhookRefusalEvent(refusal, dependencies.at.toISOString(), dependencies.id);
+  await dependencies.store.append(event).catch(async (error: unknown) => {
+    await dependencies.claims.release(key, claim.token);
+    throw error;
+  });
+  return { _tag: 'Recorded' };
+}
+
+/** Refusal claims held in this process: atomic for one process, and lost when it exits. */
+export function memoryWebhookRefusalClaims(
+  windowMs = WEBHOOK_REFUSAL_WINDOW_MS,
+): WebhookRefusalClaims {
+  const claims = new Map<string, { token: string; claimedAt: number }>();
+  return {
+    async claim(key, at) {
+      const standing = claims.get(key);
+      if (standing && at.getTime() - standing.claimedAt < windowMs) return { _tag: 'Held' };
+      const token = randomUUID();
+      claims.set(key, { token, claimedAt: at.getTime() });
+      return { _tag: 'Claimed', token };
+    },
+    async release(key, token) {
+      if (claims.get(key)?.token === token) claims.delete(key);
+    },
   };
 }
 

@@ -12,11 +12,8 @@ import {
   readDeploymentFile,
   type LoadedDeploymentFile,
 } from '../../server/utils/deployment.js';
-import {
-  createSettingsAuthority,
-  managesOrganizationPolicy,
-  type StoredSettingsSource,
-} from '../../server/utils/settings.js';
+import { roleGrants } from '../../server/utils/memberships.js';
+import { createSettingsAuthority, type StoredSettingsSource } from '../../server/utils/settings.js';
 
 const FILE_WITH_SETTINGS = 'execution:\n  max_concurrent_tasks: 2\n';
 
@@ -180,14 +177,13 @@ describe('readDeploymentFile', () => {
   });
 });
 
-describe('managesOrganizationPolicy', () => {
+describe('roleGrants', () => {
   it.each([
-    ['owner', true],
-    ['admin', true],
-    ['member', false],
-    ['member, admin', true],
-    ['billing', false],
-  ])('answers %j with %j from the organization role definitions', (role, expected) => {
-    expect(managesOrganizationPolicy(role)).toBe(expected);
+    ['member', 'task', 'approve', false],
+    ['admin', 'task', 'approve', true],
+    ['member,owner', 'task', 'approve', true],
+    ['unknown', 'policy', 'write', false],
+  ])('answers %j may %s %s with %j', (role, resource, action, expected) => {
+    expect(roleGrants(role, resource, action)).toBe(expected);
   });
 });

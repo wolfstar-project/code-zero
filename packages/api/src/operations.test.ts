@@ -5,29 +5,37 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import { defaultDeploymentSettings, type DeploymentSettings } from '@code-zero/config';
+import {
+  defaultDeploymentSettings,
+  type DeploymentSettings,
+  type Edition,
+} from '@code-zero/config';
 import {
   RunnerPool,
   type Runner,
   type SandboxProvider,
   type SandboxRequest,
 } from '@code-zero/runner';
-import type { EvidenceBundle } from '@code-zero/shared';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { renderEvidenceMarkdown, type EvidenceBundle } from '@code-zero/shared';
+import type { DeliveryScope } from '@code-zero/source-control';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { webhookRefusalEvent } from './audit.js';
 import {
+  APPROVAL_CLAIM_TIMEOUT_MS,
+  MemoryTaskStore,
   PersistentDeliveryClaimStore,
+  PersistentTaskStore,
   type DeliveryClaimStore,
   type KeyValueStorage,
+  type StoredTask,
+  type TaskApproval,
+  type TaskStore,
 } from './control-plane.js';
 import {
   decideApproval,
-  getStoredTask,
-  getTask,
-  getTaskEvidence,
   health,
   ingestWebhook,
-  listTasks,
   openIssuePullRequest,
   publishEvidence,
   publishIssueValidation,
@@ -36,13 +44,21 @@ import {
   statusTokenFromEnvironment,
   taskInput,
   tasks,
+  type WebhookOptions,
   type WebhookOutcome,
 } from './operations.js';
+import type { DeliveryLookup } from './webhook-owner.js';
 
 const secret = 'webhook-secret-value';
 const MODE_ERROR = /mode/i;
 const ISOLATION_ERROR = /isolated sandbox/;
 const MODE_REFUSED_ERROR = /not allowed by the deployment settings/;
+
+/** The rendered evidence report of a stored Task, read from the default store's records. */
+function storedEvidence(id: string): string | undefined {
+  const evidence = tasks.get(id)?.evidence;
+  return evidence ? renderEvidenceMarkdown(evidence) : undefined;
+}
 
 function sign(body: string): string {
   return `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
@@ -105,6 +121,69 @@ function sandboxProvider(): SandboxProvider {
   };
 }
 
+/** A store that forwards every call to `store`, except the ones `overrides` replaces. */
+function delegate(store: TaskStore, overrides: Partial<TaskStore>): TaskStore {
+  return {
+    get: (id) => store.get(id),
+    list: () => store.list(),
+    save: (task) => store.save(task),
+    claimApproval: (...args: Parameters<TaskStore['claimApproval']>) =>
+      store.claimApproval(...args),
+    settleApproval: (...args: Parameters<TaskStore['settleApproval']>) =>
+      store.settleApproval(...args),
+    ...overrides,
+  };
+}
+
+/** An approving decision by `actor`, as a claim records it. */
+function approvalBy(actor: string, at: Date): TaskApproval {
+  return { decision: 'approved', actor, comment: null, decidedAt: at.toISOString() };
+}
+
+function awaitingReview(id: string): StoredTask {
+  const timestamp = new Date(0).toISOString();
+  return {
+    id,
+    repository: 'acme/app',
+    status: 'needs-human',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    events: [],
+  };
+}
+
+/**
+ * A linearizable in-memory storage whose first `contenders` conditional writes wait for each other,
+ * so they reach the store together. `conditionalWrite: false` leaves `setItemIfAbsent` out.
+ */
+function barrierStorage(
+  contenders: number,
+  options: { conditionalWrite?: boolean } = {},
+): KeyValueStorage {
+  const values = new Map<string, unknown>();
+  const waiting: (() => void)[] = [];
+  const storage: KeyValueStorage = {
+    getItem: async (key) => values.get(key) ?? null,
+    setItem: async (key, value) => void values.set(key, value),
+    getKeys: async (base = '') => [...values.keys()].filter((key) => key.startsWith(base)),
+    removeItem: async (key) => void values.delete(key),
+  };
+  if (options.conditionalWrite === false) return storage;
+  return {
+    ...storage,
+    async setItemIfAbsent(key, value) {
+      if (waiting.length < contenders)
+        await new Promise<void>((resolve) => {
+          waiting.push(resolve);
+          if (waiting.length >= contenders) for (const release of waiting) release();
+        });
+      if (values.has(key)) return false;
+      values.set(key, value);
+      return true;
+    },
+  };
+}
+
 beforeEach(async () => {
   tasks.clear();
   checkout = await mkdtemp(join(tmpdir(), 'code-zero-server-'));
@@ -114,10 +193,6 @@ beforeEach(async () => {
 describe('server task API', () => {
   it('exposes health metadata for Nitro handlers', () => {
     expect(health()).toMatchObject({ status: 'ok', service: 'code-zero' });
-  });
-
-  it('starts with an empty task collection', async () => {
-    await expect(listTasks()).resolves.toEqual({ tasks: [] });
   });
 
   it('keeps task input validation independent from HTTP transport', () => {
@@ -146,16 +221,159 @@ describe('server task API', () => {
     await expect(
       decideApproval('cz_approval', 'approved', 'release-manager', 'Reviewed evidence'),
     ).resolves.toMatchObject({
-      status: 'needs-human',
-      approval: {
-        decision: 'approved',
-        actor: 'release-manager',
-        comment: 'Reviewed evidence',
+      _tag: 'Recorded',
+      task: {
+        status: 'needs-human',
+        approval: {
+          decision: 'approved',
+          actor: 'release-manager',
+          comment: 'Reviewed evidence',
+        },
       },
     });
-    await expect(getStoredTask('cz_approval')).resolves.toMatchObject({
+    expect(tasks.get('cz_approval')).toMatchObject({
       approval: { decision: 'approved' },
     });
+  });
+
+  it('answers each refused decision as a value and keeps the first Approval', async () => {
+    const store = new MemoryTaskStore();
+    await store.save(awaitingReview('cz_1'));
+    await store.save({ ...awaitingReview('cz_2'), status: 'completed' });
+
+    await expect(
+      decideApproval('cz_1', 'approved', 'ada', undefined, store),
+    ).resolves.toMatchObject({ _tag: 'Recorded' });
+    await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+      _tag: 'AlreadyDecided',
+    });
+    await expect(decideApproval('cz_2', 'approved', 'ada', undefined, store)).resolves.toEqual({
+      _tag: 'NotAwaitingReview',
+    });
+    await expect(decideApproval('cz_9', 'approved', 'ada', undefined, store)).resolves.toEqual({
+      _tag: 'UnknownTask',
+    });
+    await expect(store.get('cz_1')).resolves.toMatchObject({
+      approval: { decision: 'approved', actor: 'ada' },
+    });
+  });
+
+  it('keeps a recorded decision whose Task record could not be written', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const T0 = Date.parse('2026-12-03T10:00:00.000Z');
+      vi.setSystemTime(T0);
+      const store = new MemoryTaskStore();
+      await store.save(awaitingReview('cz_1'));
+      const failing = delegate(store, {
+        save: () => Promise.reject(new Error('storage unavailable')),
+      });
+
+      await expect(decideApproval('cz_1', 'approved', 'ada', undefined, failing)).rejects.toThrow(
+        'storage unavailable',
+      );
+      // The claim records the decision, so it is final while its write is retried.
+      await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+        _tag: 'AlreadyDecided',
+      });
+      vi.setSystemTime(T0 + APPROVAL_CLAIM_TIMEOUT_MS + 1);
+      await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+        _tag: 'AlreadyDecided',
+      });
+      await expect(store.get('cz_1')).resolves.toMatchObject({
+        approval: { decision: 'approved', actor: 'ada' },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the first decision when its claim could not be settled', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const T0 = Date.parse('2026-12-03T10:00:00.000Z');
+      vi.setSystemTime(T0);
+      const store = new MemoryTaskStore();
+      await store.save(awaitingReview('cz_1'));
+      const before = await store.get('cz_1');
+      const unsettled = delegate(store, {
+        settleApproval: () => Promise.reject(new Error('database unavailable')),
+      });
+      await expect(decideApproval('cz_1', 'approved', 'ada', undefined, unsettled)).rejects.toThrow(
+        'could not be settled',
+      );
+
+      // An eventually consistent KV still serves the Task from before the Approval.
+      const lagging = delegate(store, { get: async () => structuredClone(before) });
+      vi.setSystemTime(T0 + APPROVAL_CLAIM_TIMEOUT_MS + 1);
+      await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, lagging)).resolves.toEqual({
+        _tag: 'AlreadyDecided',
+      });
+      await expect(store.get('cz_1')).resolves.toMatchObject({
+        approval: { decision: 'approved', actor: 'ada' },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('records exactly one Approval when two decisions reach the claim together', async () => {
+    // Both callers read the Task without an Approval and claim at the same moment: the interleaving
+    // that once left both claims lost and the Task undecidable.
+    const store = new PersistentTaskStore(barrierStorage(2), []);
+    await store.save(awaitingReview('cz_1'));
+
+    const outcomes = await Promise.all([
+      decideApproval('cz_1', 'approved', 'ada', undefined, store),
+      decideApproval('cz_1', 'rejected', 'bob', undefined, store),
+    ]);
+
+    const recorded = outcomes.filter((outcome) => outcome._tag === 'Recorded');
+    expect(recorded).toHaveLength(1);
+    expect(['AlreadyDecided', 'Contended']).toContain(
+      outcomes.find((outcome) => outcome._tag !== 'Recorded')?._tag,
+    );
+    await expect(store.get('cz_1')).resolves.toMatchObject({
+      approval: recorded[0]?._tag === 'Recorded' ? recorded[0].task.approval : {},
+    });
+    await expect(decideApproval('cz_1', 'approved', 'cy', undefined, store)).resolves.toEqual({
+      _tag: 'AlreadyDecided',
+    });
+  });
+
+  it('answers AlreadyDecided while another decision is being written', async () => {
+    const store = new MemoryTaskStore();
+    await store.save(awaitingReview('cz_1'));
+    await store.claimApproval('cz_1', approvalBy('ada', new Date()), new Date());
+
+    await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+      _tag: 'AlreadyDecided',
+    });
+    await expect(store.get('cz_1')).resolves.not.toHaveProperty('approval');
+  });
+
+  it('writes the decision of a holder that died before writing it', async () => {
+    const store = new MemoryTaskStore();
+    await store.save(awaitingReview('cz_1'));
+    // Claimed long ago and never settled: its holder died between the claim and the write.
+    await store.claimApproval('cz_1', approvalBy('ada', new Date(0)), new Date(0));
+
+    await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+      _tag: 'AlreadyDecided',
+    });
+    await expect(store.get('cz_1')).resolves.toMatchObject({
+      approval: { decision: 'approved', actor: 'ada' },
+    });
+  });
+
+  it('refuses a decision where the store cannot claim an Approval atomically', async () => {
+    const store = new PersistentTaskStore(barrierStorage(0, { conditionalWrite: false }), []);
+    await store.save(awaitingReview('cz_1'));
+
+    await expect(decideApproval('cz_1', 'approved', 'ada', undefined, store)).resolves.toEqual({
+      _tag: 'ClaimUnavailable',
+    });
+    await expect(store.get('cz_1')).resolves.not.toHaveProperty('approval');
   });
 });
 
@@ -166,9 +384,9 @@ describe('runTask', () => {
       feedback: 'load() is wrong',
       mode: 'observe',
     });
-    await expect(getTask(result.id)).resolves.toEqual(result);
-    await expect(getTaskEvidence(result.id)).resolves.toContain('## Code Zero');
-    await expect(listTasks()).resolves.toMatchObject({ tasks: [expect.any(Object)] });
+    expect(tasks.get(result.id)?.result).toEqual(result);
+    expect(storedEvidence(result.id)).toContain('## Code Zero');
+    expect(tasks.size).toBe(1);
   });
 
   it('produces a read-only boundary for an observe run', async () => {
@@ -253,7 +471,7 @@ describe('runTask under deployment settings', () => {
         { policy: { settings: observeOnly } },
       ),
     ).rejects.toThrow(MODE_REFUSED_ERROR);
-    await expect(listTasks()).resolves.toEqual({ tasks: [] });
+    expect(tasks.size).toBe(0);
   });
 
   it('refuses a mode an organization narrowed away even though the plan allows it', async () => {
@@ -319,8 +537,7 @@ describe('runTask under deployment settings', () => {
           },
         ),
       ).rejects.toThrow('cannot enforce the deployment network policy');
-      const { tasks: recorded } = await listTasks();
-      expect(recorded[0]?.status).toBe('failed');
+      expect([...tasks.values()][0]?.status).toBe('failed');
     },
   );
 
@@ -443,7 +660,7 @@ describe('runTask under deployment settings', () => {
         { policy: { settings: defaultDeploymentSettings, isolationRequired: true } },
       ),
     ).rejects.toThrow(ISOLATION_ERROR);
-    await expect(listTasks()).resolves.toEqual({ tasks: [] });
+    expect(tasks.size).toBe(0);
   });
 });
 
@@ -576,7 +793,7 @@ describe('ingestWebhook', () => {
     expect(outcome.status).toBe('accepted');
     if (outcome.status !== 'accepted') return;
     expect(outcome.result.runner.writable).toBe(false);
-    await expect(getTaskEvidence(outcome.result.id)).resolves.toContain('proactive finding');
+    expect(storedEvidence(outcome.result.id)).toContain('proactive finding');
   });
 
   it('ignores a proactive review in a mode the deployment settings do not allow', async () => {
@@ -757,7 +974,7 @@ describe('ingestWebhook issue tasks', () => {
       posted: false,
       reason: 'GITHUB_TOKEN is not configured',
     });
-    await expect(getTaskEvidence(outcome.result.id)).resolves.toContain('issue task');
+    expect(storedEvidence(outcome.result.id)).toContain('issue task');
   });
 
   it('keeps the validation comment off when repository policy disables it', async () => {
@@ -883,6 +1100,238 @@ describe('ingestWebhook issue tasks', () => {
       reason: 'This delivery is already claimed by an in-flight run',
     });
     expect(tasks.size).toBe(0);
+  });
+});
+
+const DELIVERY_SCOPE: DeliveryScope = {
+  provider: 'github',
+  installationId: '42',
+  repositoryId: '7',
+};
+
+/** Webhook owners that answer every delivery with one lookup, and record each scope asked about. */
+function ownersOf(lookup: DeliveryLookup, edition: Edition = 'cloud') {
+  const asked: DeliveryScope[] = [];
+  const owners: NonNullable<WebhookOptions['owners']> = {
+    edition,
+    scope: () => DELIVERY_SCOPE,
+    lookup: async (scope) => {
+      asked.push(scope);
+      return lookup;
+    },
+  };
+  return { owners, asked };
+}
+
+function chosen(organizationId: string, mode: 'observe' | 'suggest', limits: unknown = null) {
+  return ownersOf({ _tag: 'Chosen', organizationId, mode, limits });
+}
+
+/** A durable claim store that records every key claimed, so a test can assert none was. */
+function recordingClaims() {
+  const claimed: string[] = [];
+  const claims: DeliveryClaimStore = {
+    claim: async (key) => {
+      claimed.push(key);
+      return { claimed: true, outcome: null };
+    },
+    complete: async () => undefined,
+    release: async () => undefined,
+  };
+  return { claims, claimed };
+}
+
+/** A pull request opened on a repository whose policy enables proactive review in `suggest`. */
+async function proactiveDelivery() {
+  await writeFile(
+    join(checkout, '.code-zero.yml'),
+    'version: 1\nproactive:\n  enabled: true\nmode: suggest\n',
+    'utf8',
+  );
+  return githubDelivery(
+    'pull_request',
+    JSON.stringify({
+      action: 'opened',
+      installation: { id: 42 },
+      repository: { id: 7, name: 'app', owner: { login: 'acme' } },
+      pull_request: { number: 7, base: { sha: 'b'.repeat(40) }, head: { sha: 'a'.repeat(40) } },
+    }),
+  );
+}
+
+describe('ingestWebhook owners', () => {
+  let store: MemoryTaskStore;
+  const options = () => ({
+    providers: [{ kind: 'github' as const, secret }],
+    checkoutPath: checkout,
+    store,
+    deliveries: new Map<string, Promise<WebhookOutcome>>(),
+  });
+
+  beforeEach(() => {
+    store = new MemoryTaskStore();
+  });
+
+  it('records the Organization and narrows the Mode to the repository’s', async () => {
+    await bindCheckout();
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: chosen('org_a', 'observe').owners,
+    });
+    const [task] = await store.list();
+    expect(outcome.status).toBe('accepted');
+    expect(task?.organizationId).toBe('org_a');
+    expect(task?.evidence?.mode).toBe('observe');
+  });
+
+  it('holds the run to the limits its Organization stored', async () => {
+    await bindCheckout();
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: chosen('org_a', 'suggest', { allowed_modes: ['observe'] }).owners,
+    });
+    expect(outcome).toEqual({
+      status: 'ignored',
+      reason: 'The deployment settings do not allow suggest runs',
+    });
+    expect(await store.list()).toEqual([]);
+  });
+
+  it('refuses a review of a checkout that holds another repository than the delivery', async () => {
+    // The single configured checkout is Organization A's repository; the delivery is for the
+    // repository Organization B chose.
+    await bindCheckout('https://github.com/org-a/service.git');
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: chosen('org_b', 'observe').owners,
+    });
+    expect(outcome).toEqual({
+      status: 'refused',
+      reason: 'The event claims repository acme/app, but the checkout tracks org-a/service.',
+      repository: 'acme/app',
+      installationId: '42',
+    });
+    await expect(store.list()).resolves.toEqual([]);
+  });
+
+  it('refuses an Organization review where the checkout names no origin repository', async () => {
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: chosen('org_a', 'observe').owners,
+    });
+    expect(outcome).toMatchObject({
+      status: 'refused',
+      reason: expect.stringContaining('trusted origin repository') as unknown,
+      repository: 'acme/app',
+    });
+    await expect(store.list()).resolves.toEqual([]);
+  });
+
+  it('creates no Task for a repository the Organization removed', async () => {
+    const { claims, claimed } = recordingClaims();
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      deliveryClaims: claims,
+      owners: ownersOf({ _tag: 'NotChosen', organizationId: 'org_a' }).owners,
+    });
+    expect(outcome).toMatchObject({ status: 'refused', repository: 'acme/app' });
+    expect(await store.list()).toEqual([]);
+    expect(claimed).toEqual([]);
+  });
+
+  it('creates no Task through a suspended Installation', async () => {
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: ownersOf({ _tag: 'Suspended', organizationId: 'org_a' }).owners,
+    });
+    expect(outcome).toMatchObject({ status: 'refused', repository: 'acme/app' });
+    expect(await store.list()).toEqual([]);
+  });
+
+  it('refuses a review delivery the managed cloud cannot place in an Organization', async () => {
+    const outcome = await ingestWebhook(githubDelivery('pull_request_review', reviewPayload()), {
+      ...options(),
+      owners: ownersOf({ _tag: 'Unattached' }).owners,
+    });
+    expect(outcome).toMatchObject({ status: 'refused', repository: 'acme/app' });
+    expect(await store.list()).toEqual([]);
+  });
+
+  it('applies the same owner to an issue delivery', async () => {
+    await writeFile(
+      join(checkout, '.code-zero.yml'),
+      'version: 1\nissues:\n  enabled: true\n',
+      'utf8',
+    );
+    await bindCheckout();
+    const accepted = await ingestWebhook(issuesDelivery(issuePayload()), {
+      ...options(),
+      owners: chosen('org_a', 'observe').owners,
+    });
+    expect(accepted.status).toBe('accepted');
+    expect((await store.list()).map((task) => task.organizationId)).toEqual(['org_a']);
+
+    const { claims, claimed } = recordingClaims();
+    const refused = await ingestWebhook(issuesDelivery(issuePayload({ number: 13 })), {
+      ...options(),
+      deliveryClaims: claims,
+      owners: ownersOf({ _tag: 'NotChosen', organizationId: 'org_a' }).owners,
+    });
+    expect(refused).toMatchObject({ status: 'refused', repository: 'acme/app' });
+    expect(await store.list()).toHaveLength(1);
+    expect(claimed).toEqual([]);
+  });
+
+  it('ignores a delivery that is not actionable, with no owner lookup', async () => {
+    const { owners, asked } = ownersOf({ _tag: 'Unattached' });
+    const outcome = await ingestWebhook(githubDelivery('ping', JSON.stringify({ zen: 'hi' })), {
+      ...options(),
+      owners,
+    });
+    expect(outcome.status).toBe('ignored');
+    expect(asked).toEqual([]);
+  });
+
+  it('ignores a pull request while proactive review is off, with no owner lookup', async () => {
+    const pullRequest = await proactiveDelivery();
+    await writeFile(join(checkout, '.code-zero.yml'), 'version: 1\n', 'utf8');
+    const { owners, asked } = ownersOf({ _tag: 'NotChosen', organizationId: 'org_a' });
+
+    const outcome = await ingestWebhook(pullRequest, { ...options(), owners });
+
+    expect(outcome).toEqual({
+      status: 'ignored',
+      reason: 'Proactive review is disabled by repository policy',
+    });
+    expect(asked).toEqual([]);
+  });
+
+  it('keeps a self-hosted delivery as deployment work without asking for an owner', async () => {
+    const { owners, asked } = ownersOf(
+      { _tag: 'NotChosen', organizationId: 'org_a' },
+      'self-hosted',
+    );
+    const outcome = await ingestWebhook(await proactiveDelivery(), { ...options(), owners });
+    const [task] = await store.list();
+    expect(outcome.status).toBe('accepted');
+    expect(task?.organizationId).toBeUndefined();
+    expect(task?.evidence?.mode).toBe('suggest');
+    expect(asked).toEqual([]);
+  });
+
+  it('builds the denied audit record of a refused delivery', () => {
+    const at = '2026-12-03T10:00:00.000Z';
+    expect(
+      webhookRefusalEvent({ reason: 'not chosen', repository: 'acme/app' }, at, 'audit_1'),
+    ).toMatchObject({
+      id: 'audit_1',
+      occurredAt: at,
+      actor: { type: 'system', id: 'github-webhook' },
+      action: 'task.create',
+      outcome: 'denied',
+      reason: 'not chosen',
+      target: { type: 'repository', id: 'acme/app' },
+    });
   });
 });
 

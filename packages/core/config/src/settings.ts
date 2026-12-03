@@ -442,6 +442,16 @@ export function applyDeploymentSettings(
   return applied;
 }
 
+/**
+ * The Mode that writes less of the two: `observe` < `suggest` < `fix` < `autonomous`.
+ *
+ * A run takes the narrower of what its trigger asks for and what the repository's owner chose, so
+ * neither side can widen what the other allowed.
+ */
+export function narrowerMode(left: RunMode, right: RunMode): RunMode {
+  return RUN_MODES.indexOf(left) <= RUN_MODES.indexOf(right) ? left : right;
+}
+
 /** Whether the effective limits let a run start in this mode. */
 export function isModeAllowed(execution: ExecutionSettings, mode: RunMode): boolean {
   return execution.allowedModes.includes(mode);

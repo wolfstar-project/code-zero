@@ -20,7 +20,14 @@ function memoryStore(): TaskStore & { readonly saved: StoredTask[] } {
     get: (id) => Promise.resolve(saved.find((task) => task.id === id)),
     list: () => Promise.resolve([...saved]),
     save: async (task) => void saved.push(task),
+    claimApproval: () => Promise.resolve({ _tag: 'Unavailable' }),
+    settleApproval: () => Promise.resolve(),
   };
+}
+
+/** A store that only reads and writes; these cases never claim an Approval. */
+function writeOnly(save: TaskStore['save']): TaskStore {
+  return { ...memoryStore(), save };
 }
 
 describe('observeWrites', () => {
@@ -39,14 +46,10 @@ describe('observeWrites', () => {
   it('announces only after the write landed, so a listener cannot read the old state', async () => {
     const order: string[] = [];
     const store = observeWrites(
-      {
-        get: () => Promise.resolve(undefined),
-        list: () => Promise.resolve([]),
-        save: async () => {
-          await Promise.resolve();
-          order.push('saved');
-        },
-      },
+      writeOnly(async () => {
+        await Promise.resolve();
+        order.push('saved');
+      }),
       () => order.push('notified'),
     );
 
@@ -58,11 +61,7 @@ describe('observeWrites', () => {
   it('says nothing when the write failed, because nothing changed to look at', async () => {
     let notified = 0;
     const store = observeWrites(
-      {
-        get: () => Promise.resolve(undefined),
-        list: () => Promise.resolve([]),
-        save: () => Promise.reject(new Error('storage unavailable')),
-      },
+      writeOnly(() => Promise.reject(new Error('storage unavailable'))),
       () => {
         notified += 1;
       },
@@ -79,5 +78,42 @@ describe('observeWrites', () => {
 
     await expect(store.get(TASK.id)).resolves.toEqual(TASK);
     await expect(store.list()).resolves.toEqual([TASK]);
+  });
+
+  it('claims and settles an Approval on the inner store, announcing nothing', async () => {
+    const calls: unknown[][] = [];
+    let notified = 0;
+    const at = new Date('2026-12-03T10:00:00.000Z');
+    const store = observeWrites(
+      {
+        ...memoryStore(),
+        claimApproval: async (...args) => {
+          calls.push(['claim', ...args]);
+          return { _tag: 'Claimed', token: 't' };
+        },
+        settleApproval: async (...args) => void calls.push(['settle', ...args]),
+      },
+      () => {
+        notified += 1;
+      },
+    );
+
+    const approval = {
+      decision: 'approved' as const,
+      actor: 'ada',
+      comment: null,
+      decidedAt: at.toISOString(),
+    };
+    await expect(store.claimApproval(TASK.id, approval, at)).resolves.toEqual({
+      _tag: 'Claimed',
+      token: 't',
+    });
+    await store.settleApproval(TASK.id, 't', at);
+
+    expect(calls).toEqual([
+      ['claim', TASK.id, approval, at],
+      ['settle', TASK.id, 't', at],
+    ]);
+    expect(notified).toBe(0);
   });
 });

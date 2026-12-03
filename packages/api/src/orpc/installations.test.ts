@@ -18,8 +18,16 @@ import type { OrganizationMembership } from '../settings.js';
 import { requestLoggerStorage } from './logging.js';
 import { rpcRouter } from './router.js';
 
-const OWNER: OrganizationMembership = { role: 'owner', managesPolicy: true };
-const MEMBER: OrganizationMembership = { role: 'member', managesPolicy: false };
+const OWNER: OrganizationMembership = {
+  role: 'owner',
+  managesPolicy: true,
+  approvesTasks: true,
+};
+const MEMBER: OrganizationMembership = {
+  role: 'member',
+  managesPolicy: false,
+  approvesTasks: false,
+};
 const FORBIDDEN = /FORBIDDEN|not a member|requires|session|not issued|could not be verified/i;
 const NOT_FOUND = /NOT_FOUND|not attached/i;
 const NOT_A_MEMBER = /not a member/;

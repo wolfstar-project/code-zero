@@ -22,6 +22,7 @@ import { ssoProvider } from './sso.js';
 import { twoFactor } from './two-factor.js';
 
 export { apiKey } from './api-key.js';
+export { approvalClaim } from './approval.js';
 export { account, session, user, verification } from './auth.js';
 export { timestampColumns } from './columns.js';
 export { deviceCode } from './device.js';
@@ -45,6 +46,7 @@ export {
 } from './scim.js';
 export { ssoProvider } from './sso.js';
 export { twoFactor } from './two-factor.js';
+export { webhookRefusal } from './webhook-refusal.js';
 
 /**
  * Every table in the store, as one object.

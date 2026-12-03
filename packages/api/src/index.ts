@@ -1,13 +1,9 @@
 export {
   createTask,
   decideApproval,
-  getStoredTask,
-  getTask,
-  getTaskEvidence,
   githubTokenFromEnvironment,
   health,
   ingestWebhook,
-  listTasks,
   openIssuePullRequest,
   publishEvidence,
   publishIssueValidation,
@@ -16,6 +12,7 @@ export {
   statusTokenFromEnvironment,
   taskInput,
   tasks,
+  type ApprovalOutcome,
   type IssuePullRequestOutcome,
   type IssueValidationOutcome,
   type OpenIssuePullRequestOptions,
@@ -37,11 +34,15 @@ export {
   type PrincipalKind,
 } from './access.js';
 export {
+  APPROVAL_CLAIM_TIMEOUT_MS,
+  memoryApprovalClaims,
   MemoryTaskStore,
   PersistentDeliveryClaimStore,
   PersistentTaskStore,
   TaskQueueQuotaError,
   TaskScheduler,
+  type ApprovalClaim,
+  type ApprovalClaims,
   type ApprovalDecision,
   type ChangedFileSnapshot,
   type ControlPlaneTaskStatus,
@@ -58,8 +59,11 @@ export {
 export {
   auditLogDrain,
   auditLogPlugins,
+  memoryWebhookRefusalClaims,
   MemoryAuditLogStore,
   PersistentAuditLogStore,
+  recordWebhookRefusal,
+  WEBHOOK_REFUSAL_WINDOW_MS,
   type AuditActor,
   type AuditEvent,
   type AuditLogPage,
@@ -67,8 +71,14 @@ export {
   type AuditLogQuery,
   type AuditLogStore,
   type AuditOutcome,
+  type WebhookRefusalClaims,
 } from './audit.js';
-export { dashboardOverview, type DashboardOverview } from './dashboard.js';
+export {
+  scopedOverview,
+  type DashboardOverview,
+  type DashboardTask,
+  type TaskDetail,
+} from './dashboard.js';
 export {
   authMiddleware,
   betterAuthPrincipal,
@@ -112,4 +122,14 @@ export type {
   SettingsState,
 } from './settings.js';
 export type { OrganizationSettingsView, SettingsView } from './orpc/settings.js';
+export {
+  mayReadTask,
+  resolveTaskScope,
+  TASK_READ_REFUSAL,
+  type MembershipStore,
+  type TaskScope,
+  type TaskScopeResult,
+} from './task-access.js';
+export { decisionAccess, type DecisionAccess, type DecisionRefusal } from './approval-access.js';
+export { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-owner.js';
 export { FileKeyValueStorage } from './storage.js';

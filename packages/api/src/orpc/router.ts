@@ -11,21 +11,34 @@ import { openapi } from '@orpc/openapi';
 import { ORPCError, os } from '@orpc/server';
 import { z } from 'zod';
 
+import type { Principal } from '../access.js';
+import {
+  APPROVAL_FINAL_MESSAGE,
+  DECISION_REFUSAL_MESSAGES,
+  decisionAccess,
+} from '../approval-access.js';
 import type { AuditLogStore } from '../audit.js';
 import type { TaskStore } from '../control-plane.js';
-import { dashboardOverview } from '../dashboard.js';
+import { scopedOverview, toDashboardTask } from '../dashboard.js';
 import type { InstallationService } from '../installations.js';
 import {
   approvalInput,
   createTask,
   decideApproval,
-  getStoredTask,
   health,
-  listTasks,
+  taskIdInput,
   taskInput,
+  type ApprovalOutcome,
 } from '../operations.js';
 import type { RepositoryAdmin } from '../repositories.js';
 import type { DeploymentSettingsAuthority } from '../settings.js';
+import {
+  mayReadTask,
+  resolveTaskScope,
+  type MembershipStore,
+  type TaskScope,
+} from '../task-access.js';
+import type { DashboardTask, TaskDetail } from '../types.js';
 import { principalActor } from './actor.js';
 import { authMiddleware, type BetterAuthContext } from './auth.js';
 import {
@@ -98,6 +111,14 @@ export interface RpcContext extends BetterAuthContext {
    * `organizationRepositories.*` report that the deployment has none rather than pretending.
    */
   installations?: InstallationService;
+  /**
+   * The Organization memberships the store holds, asked before a session reads any Task.
+   *
+   * Optional, and failing closed when absent: a session that is not an app administrator then
+   * reads no Task, whatever Organization it selected. A self-hosted deployment composes none, so
+   * there a plain account sees no Task and an app administrator sees the deployment's own.
+   */
+  memberships?: MembershipStore;
 }
 
 /**
@@ -132,7 +153,23 @@ const procedure = os.$context<RpcContext>();
 
 const API_KEY_APPROVAL_REFUSAL = 'An organization API key may not decide approvals';
 
-const API_KEY_READ_REFUSAL = 'An organization API key may not read tasks';
+/** The answer to an unknown Task id, and to one outside the caller's scope: the two look alike. */
+const TASK_NOT_FOUND = 'Task not found';
+
+/** The codes `approvals.decide` refuses with, one per kind of refusal. */
+type DecisionErrorCode =
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'PRECONDITION_FAILED'
+  | 'CONFLICT'
+  | 'NOT_IMPLEMENTED';
+
+/** Another caller holds the claim and has not written its Approval yet. */
+const DECISION_IN_PROGRESS = 'Another decision on this Task is in progress; try again';
+
+/** The store cannot claim atomically, so it refuses rather than risk two Approvals. */
+const NO_APPROVAL_CLAIMS =
+  'This deployment cannot claim an Approval atomically, so it decides no Task';
 
 /**
  * Every procedure except `health` requires an authenticated principal.
@@ -153,24 +190,29 @@ const authenticated = procedure.use(authMiddleware).use(({ context, next }) => {
 });
 
 /**
- * A read of stored tasks, for a session or an operator token.
+ * The Tasks the caller may read: the one gate every Task read passes.
  *
- * Reads are not yet scoped to an organization: every caller sees every organization's tasks. An
- * organization API key is refused for that reason. It is a credential pasted into one
- * organization's CI secret, and no caller reads tasks with one: `tasks.create` already answers
- * with the finished result. The refusal is audited like the approval refusal below.
+ * An operator token reads every Task. A session reads its active Organization's Tasks once the
+ * membership store confirms the account still belongs there; an app administrator's session also
+ * reads the Tasks with no Organization. An organization API key is refused: it is a credential
+ * pasted into one Organization's CI secret, and no caller reads Tasks with one, because
+ * `tasks.create` already answers with the finished result. The refusal is audited like a grant.
  */
-function taskRead(action: string) {
-  return authenticated.use(({ context, next }) => {
-    if (context.principal.kind === 'apiKey') {
-      useLogger().audit.deny(API_KEY_READ_REFUSAL, {
-        actor: principalActor(context.principal),
-        action,
-      });
-      throw new ORPCError('FORBIDDEN', { message: API_KEY_READ_REFUSAL });
-    }
-    return next();
-  });
+async function readScope(
+  context: { readonly principal: Principal; readonly memberships?: MembershipStore },
+  action: string,
+  target?: { readonly type: string; readonly id: string },
+): Promise<TaskScope> {
+  const resolved = await resolveTaskScope(context.principal, context.memberships);
+  if (resolved._tag === 'Refused') {
+    useLogger().audit.deny(resolved.reason, {
+      actor: principalActor(context.principal),
+      action,
+      ...(target === undefined ? {} : { target }),
+    });
+    throw new ORPCError('FORBIDDEN', { message: resolved.reason });
+  }
+  return resolved.scope;
 }
 
 export const rpcRouter = {
@@ -185,7 +227,7 @@ export const rpcRouter = {
     )
     .handler(() => health()),
   dashboard: {
-    overview: taskRead('dashboard.read')
+    overview: authenticated
       .meta(
         openapi({
           method: 'GET',
@@ -194,15 +236,21 @@ export const rpcRouter = {
           summary: 'Aggregate task history with queue, approval, and usage counters',
         }),
       )
-      .handler(async ({ context }) => dashboardOverview(await context.store.list())),
+      .handler(async ({ context }) =>
+        scopedOverview(await readScope(context, 'dashboard.read'), await context.store.list()),
+      ),
   },
   tasks: {
-    list: taskRead('task.list')
+    list: authenticated
       .meta(
         openapi({ method: 'GET', path: '/tasks', tags: ['Tasks'], summary: 'List task history' }),
       )
-      .handler(({ context }) => listTasks(context.store)),
-    get: taskRead('task.get')
+      .handler(async ({ context }): Promise<{ tasks: DashboardTask[] }> => {
+        const scope = await readScope(context, 'task.list');
+        const tasks = await context.store.list();
+        return { tasks: tasks.filter((task) => mayReadTask(scope, task)).map(toDashboardTask) };
+      }),
+    get: authenticated
       .meta(
         openapi({
           method: 'GET',
@@ -211,8 +259,24 @@ export const rpcRouter = {
           summary: 'Get a task by id',
         }),
       )
-      .input(z.object({ id: z.string().min(1) }))
-      .handler(({ input, context }) => getStoredTask(input.id, context.store)),
+      .input(z.object({ id: taskIdInput }))
+      .handler(async ({ input, context }): Promise<TaskDetail | undefined> => {
+        const target = { type: 'task', id: input.id };
+        const scope = await readScope(context, 'task.get', target);
+        const task = await context.store.get(input.id);
+        if (task === undefined) return undefined;
+        // A Task outside the scope answers exactly like an unknown id, so a caller cannot probe
+        // which ids exist in another Organization. The trail still records the attempt.
+        if (!mayReadTask(scope, task)) {
+          useLogger().audit.deny('The task is outside the scope this caller may read', {
+            actor: principalActor(context.principal),
+            action: 'task.get',
+            target,
+          });
+          return undefined;
+        }
+        return { ...toDashboardTask(task), decision: decisionAccess(scope, task) };
+      }),
     create: authenticated
       .meta(
         openapi({ method: 'POST', path: '/tasks', tags: ['Tasks'], summary: 'Queue a task run' }),
@@ -552,40 +616,68 @@ export const rpcRouter = {
         }),
       )
       .input(approvalInput)
-      .handler(async ({ input, context }) => {
+      .handler(async ({ input, context }): Promise<DashboardTask> => {
+        const actor = principalActor(context.principal);
+        const target = { type: 'task', id: input.taskId, decision: input.decision };
+        /** Every refusal is audited under the attempted action before the caller hears it. */
+        const refuse = (code: DecisionErrorCode, reason: string): never => {
+          useLogger().audit.deny(reason, { actor, action: 'approval.decide', target });
+          throw new ORPCError(code, { message: reason });
+        };
         // An approval records that a person reviewed the change, and it unblocks writable runs a
         // key could never create. An organization API key is a credential pasted into a CI secret,
         // so it may submit work but not sign off on it, whatever permissions it carries.
-        if (context.principal.kind === 'apiKey') {
-          useLogger().audit.deny(API_KEY_APPROVAL_REFUSAL, {
-            actor: principalActor(context.principal),
+        if (context.principal.kind === 'apiKey')
+          return refuse('FORBIDDEN', API_KEY_APPROVAL_REFUSAL);
+        const scope = await readScope(context, 'approval.decide', target);
+        const stored = await context.store.get(input.taskId);
+        // A Task outside the scope answers exactly like an unknown id, so a caller cannot probe
+        // which ids exist in another Organization.
+        if (stored === undefined || !mayReadTask(scope, stored))
+          return refuse('NOT_FOUND', TASK_NOT_FOUND);
+        const access = decisionAccess(scope, stored);
+        if (access._tag === 'Decided') return refuse('CONFLICT', APPROVAL_FINAL_MESSAGE);
+        if (access._tag === 'Closed')
+          return refuse(
+            access.reason === 'not-awaiting-review' ? 'PRECONDITION_FAILED' : 'FORBIDDEN',
+            DECISION_REFUSAL_MESSAGES[access.reason],
+          );
+        let outcome: ApprovalOutcome;
+        try {
+          outcome = await decideApproval(
+            input.taskId,
+            input.decision,
+            context.principal.name,
+            input.comment,
+            context.store,
+          );
+        } catch (error) {
+          // A failed write released its claim, so the Task stays decidable. The trail shows the attempt.
+          useLogger().audit({
+            actor,
             action: 'approval.decide',
-            target: { type: 'task', id: input.taskId, decision: input.decision },
+            outcome: 'failure',
+            reason: redactSecrets(error instanceof Error ? error.message : String(error)),
+            target,
           });
-          throw new ORPCError('FORBIDDEN', { message: API_KEY_APPROVAL_REFUSAL });
+          throw error;
         }
-        // No other denial branch to audit here: `decideApproval` refuses an unknown task or one
-        // that is not awaiting review by throwing before it touches the record, so nothing
-        // happened that a trail would have to explain.
-        const task = await decideApproval(
-          input.taskId,
-          input.decision,
-          context.principal.name,
-          input.comment,
-          context.store,
-        );
+        // The Task can change between the read above and the claim: another caller may have
+        // claimed or decided it, or it may have left review. The outcome is the authority.
+        if (outcome._tag === 'AlreadyDecided') return refuse('CONFLICT', APPROVAL_FINAL_MESSAGE);
+        if (outcome._tag === 'NotAwaitingReview')
+          return refuse('PRECONDITION_FAILED', DECISION_REFUSAL_MESSAGES['not-awaiting-review']);
+        if (outcome._tag === 'UnknownTask') return refuse('NOT_FOUND', TASK_NOT_FOUND);
+        if (outcome._tag === 'Contended') return refuse('CONFLICT', DECISION_IN_PROGRESS);
+        if (outcome._tag === 'ClaimUnavailable')
+          return refuse('NOT_IMPLEMENTED', NO_APPROVAL_CLAIMS);
         useLogger().audit({
-          actor: principalActor(context.principal),
+          actor,
           action: 'approval.decided',
           outcome: 'success',
-          target: {
-            type: 'task',
-            id: input.taskId,
-            decision: input.decision,
-            repository: task.repository,
-          },
+          target: { ...target, repository: outcome.task.repository },
         });
-        return task;
+        return toDashboardTask(outcome.task);
       }),
   },
 };

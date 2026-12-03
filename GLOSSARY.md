@@ -13,7 +13,7 @@ Recovered on 2026-12-01 from the locale files, the oRPC router, the CLI, the dat
 | Task           | `tasks` router, `TaskState`, ids `cz_…`          | `core/shared`, `api` | Repository 1:N Task                 | "task"         |
 | Inbox          | Dashboard home (planned)                         | `apps/web`           | The Tasks in state `needs-human`    | "Inbox"        |
 | needs you      | Label of the stored state `needs-human`          | `i18n`               | One value of the Task status        | "needs you"    |
-| Approval       | `approvals.decide`, `ApprovalDecision`           | `api`                | Task 1:N Approval                   | "decision"     |
+| Approval       | `approvals.decide`, `ApprovalDecision`           | `api`                | Task 1:1 Approval                   | "decision"     |
 | Finding        | `Finding`, `ModelFinding`                        | `core/shared`        | Task 1:N Finding                    | "finding"      |
 | Check          | `CheckResult`, `CheckKind`                       | `core/shared`        | Task 1:N Check                      | "check"        |
 | Evidence       | `EvidenceBundle`                                 | `core/shared`        | Task 1:1 Evidence, holds the Checks | "evidence"     |

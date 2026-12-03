@@ -6,6 +6,7 @@ import {
   defaultDeploymentSettings,
   editionFromEnvironment,
   effectiveExecution,
+  narrowerMode,
   organizationLimitsAbovePlan,
   parseDeploymentSettings,
   parseDeploymentSettingsText,
@@ -325,6 +326,14 @@ describe('organization limits', () => {
       allowedModes: ['observe'],
       maxNetwork: 'none',
     });
+  });
+});
+
+describe('narrowerMode', () => {
+  it('keeps the Mode that writes less', () => {
+    expect(narrowerMode('suggest', 'observe')).toBe('observe');
+    expect(narrowerMode('fix', 'suggest')).toBe('suggest');
+    expect(narrowerMode('observe', 'autonomous')).toBe('observe');
   });
 });
 

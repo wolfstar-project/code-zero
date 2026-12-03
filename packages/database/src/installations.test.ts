@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   attachInstallation,
+  findDeliveryRepository,
   InstallationAlreadyAttachedError,
   InstallationNotFoundError,
   listInstallations,
@@ -247,5 +248,64 @@ describe('removeOrganizationRepository', () => {
       true,
     );
     await expect(listOrganizationRepositories(database, 'org-a')).resolves.toHaveLength(1);
+  });
+});
+
+describe('findDeliveryRepository', () => {
+  /** A delivery through installation `9009` of org-b, naming repository `901`. */
+  const delivery = {
+    provider: 'github',
+    installationExternalId: '9009',
+    repositoryExternalId: '901',
+  };
+
+  it('answers Unattached for an Installation no Organization holds', async () => {
+    await expect(findDeliveryRepository(database, delivery)).resolves.toEqual({
+      _tag: 'Unattached',
+    });
+  });
+
+  it('answers Chosen, with its Mode, for a repository the Organization selected', async () => {
+    const installation = await attachInstallation(database, {
+      ...acme,
+      organizationId: 'org-b',
+      externalId: '9009',
+    });
+    await selectRepositories(database, {
+      organizationId: 'org-b',
+      installationId: installation.id,
+      repositories: [{ externalId: '901', owner: 'acme', name: 'chosen', mode: 'suggest' }],
+    });
+
+    await expect(findDeliveryRepository(database, delivery)).resolves.toMatchObject({
+      _tag: 'Chosen',
+      organizationId: 'org-b',
+      repository: { externalId: '901', name: 'chosen', mode: 'suggest' },
+    });
+  });
+
+  it('answers NotChosen for a repository the Organization did not select', async () => {
+    await expect(
+      findDeliveryRepository(database, { ...delivery, repositoryExternalId: '902' }),
+    ).resolves.toEqual({ _tag: 'NotChosen', organizationId: 'org-b' });
+  });
+
+  it('answers NotChosen for a repository another Organization selected', async () => {
+    const [chosenByA] = await listOrganizationRepositories(database, 'org-a');
+    if (!chosenByA) throw new Error('fixture repository missing');
+
+    await expect(
+      findDeliveryRepository(database, { ...delivery, repositoryExternalId: chosenByA.externalId }),
+    ).resolves.toEqual({ _tag: 'NotChosen', organizationId: 'org-b' });
+  });
+
+  it('answers Suspended while the provider reports the Installation suspended', async () => {
+    await setInstallationSuspended(database, 'github', '9009', true);
+
+    await expect(findDeliveryRepository(database, delivery)).resolves.toEqual({
+      _tag: 'Suspended',
+      organizationId: 'org-b',
+    });
+    await setInstallationSuspended(database, 'github', '9009', false);
   });
 });

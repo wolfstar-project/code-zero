@@ -39,6 +39,10 @@ export default defineEventHandler(async (event) => {
   const request = toWebRequest(event);
   const auth = serverAuth(event);
   try {
+    const settings = await settingsAuthority();
+    // Absent on a self-hosted deployment, where a session that is not an app administrator
+    // therefore reads no Task.
+    const memberships = taskMemberships(settings.edition, organizationMemberships());
     const { matched, response } = await handler.handle(request, {
       prefix: '/rpc',
       context: {
@@ -47,7 +51,8 @@ export default defineEventHandler(async (event) => {
           apiKeys: apiKeyVerifier(auth),
         }),
         auditLog: auditLogStore,
-        settings: await settingsAuthority(),
+        settings,
+        ...(memberships === undefined ? {} : { memberships }),
       },
     });
     if (matched) return response;

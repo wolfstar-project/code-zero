@@ -86,9 +86,9 @@ evlog audit, ViteHub KV.
 
 #91, merged into `main`, moves `tasks.list`, `tasks.get` and `dashboard.overview` onto
 `authenticated` and refuses organization API keys with "may not read tasks". Operator tokens keep
-reading. PR #92 brings it into `redesign` with merge commit `5d60532`. PR 1 builds on that change,
-keeps its operator-token and API-key behaviour, and adds the session scope. PR 1 cannot start until
-`5d60532` is on `origin/redesign`.
+reading. #91 is commit `5d60532`; PR #92 brought it into `redesign` with merge commit `47ffaaa`.
+PR 1 builds on that change, keeps its operator-token and API-key behaviour, and adds the session
+scope. Task 2 replaces #91's `taskRead` gate with `readScope`.
 
 ## File Structure
 
@@ -96,7 +96,7 @@ keeps its operator-token and API-key behaviour, and adds the session scope. PR 1
 | ----------------------------------------------------------------- | --------------------------------------------------------- | ---- |
 | `packages/api/src/task-access.ts`                                 | `TaskScope`, `resolveTaskScope`, `mayReadTask`            | 1    |
 | `packages/api/src/approval-access.ts`                             | `decisionAccess`                                          | 1    |
-| `packages/api/src/webhook-owner.ts`                               | `DeliveryScope`, `webhookOwner`                           | 1    |
+| `packages/api/src/webhook-owner.ts`                               | `DeliveryLookup`, `webhookOwner`                          | 1    |
 | `packages/api/src/dashboard.ts`, `types.ts`                       | `toDashboardTask`, `scopedOverview`, wire types           | 1–3  |
 | `packages/api/src/orpc/router.ts`                                 | Scoped reads, decision, filters, `setMode`                | 1–3  |
 | `packages/api/src/control-plane.ts`, `operations.ts`              | `claimApproval`, `decideApproval`, webhook owner          | 1–2  |
@@ -108,7 +108,7 @@ keeps its operator-token and API-key behaviour, and adds the session scope. PR 1
 | `packages/core/models/src/index.ts`                               | Findings list schema and prompt                           | 2    |
 | `packages/core/agent/src/agent.ts`, `validation.ts`               | Validate each Finding, record Check kind                  | 2    |
 | `packages/core/runner/src/boundary.ts`                            | `readBase`                                                | 2    |
-| `packages/source-control/src/providers/github.ts`, `contracts.ts` | Delivery scope, pull request details                      | 1–2  |
+| `packages/source-control/src/providers/github.ts`, `contracts.ts` | `DeliveryScope`, pull request details                     | 1–2  |
 | `packages/database/src/installations.ts`                          | `findDeliveryRepository`, `setOrganizationRepositoryMode` | 1, 3 |
 | `apps/web/server/utils/memberships.ts`                            | `organizationMemberships`, `roleGrants`                   | 1    |
 | `apps/web/server/utils/webhook-owners.ts`                         | The webhook owner lookup over Postgres                    | 1    |
@@ -120,12 +120,11 @@ keeps its operator-token and API-key behaviour, and adds the session scope. PR 1
 
 ### Task 0: Branch and dependency check
 
-- [ ] **Step 1: Confirm the fix is on `redesign`.**
-      Run: `git fetch origin && git merge-base --is-ancestor 5d60532 origin/redesign && echo present`.
-      Expected: `present`. If it prints nothing, stop and ask the owner to merge PR #92 into
-      `redesign`.
-- [ ] **Step 2: Create the branch.** `wt switch --create feat/dashboard-access --base origin/redesign`,
-      then read `$WT` from `wt list --format=json`.
+- [ ] **Step 1: Enter the branch.** `wt switch feat/dashboard-access` (the branch exists), then
+      read `$WT` from `wt list --format=json`.
+- [ ] **Step 2: Confirm #91 is in the branch.**
+      Run: `git merge-base --is-ancestor 5d60532 HEAD && echo present`.
+      Expected: `present`. If it prints nothing, stop and ask the controller.
 - [ ] **Step 3: Baseline.** `aube ci && aube test`. Expected: PASS. Record failures that exist
       before any change.
 
@@ -192,7 +191,8 @@ it('scopes a session to Nobody when the account left the active Organization', a
     .toEqual({ _tag: 'Scoped', scope: { _tag: 'Nobody', userId: 'usr_1' } });
 });
 it('scopes an app administrator without a valid Organization to Administrator', ...);
-it('fails closed to Nobody when no membership store is configured', ...);
+it('fails closed to Nobody for a non-administrator when no membership store is configured', ...);
+it('scopes an app administrator to Administrator when no membership store is configured', ...);
 it('scopes an operator token to every Task', async () => {
   expect(await resolveTaskScope(principalOf('token'), memberships({})))
     .toEqual({ _tag: 'Scoped', scope: { _tag: 'Operator', name: 'release-manager' } });
@@ -241,8 +241,9 @@ true; `roleGrants('unknown', 'policy', 'write')` is false.
 **Files:**
 
 - Modify: `packages/api/src/orpc/router.ts`, `packages/api/src/dashboard.ts`,
-  `packages/api/src/types.ts`, `packages/api/src/index.ts`
+  `packages/api/src/types.ts`, `packages/api/src/index.ts` (drop `dashboardOverview`)
 - Modify: `apps/web/server/routes/rpc/[...].ts` (pass `memberships: organizationMemberships()`)
+- Modify: `apps/web/server/utils/overview.ts` (calls `scopedOverview` until Task 3 replaces it)
 - Modify: `README.md`, `docs/architecture.md`, `apps/docs/content/1.guide/10.api/{1.overview,3.use-from-client,4.protect-endpoints}.md`
 - Test: `packages/api/src/orpc/router.test.ts`, `packages/api/src/dashboard.test.ts`
 
@@ -260,6 +261,7 @@ export type TaskDetail = DashboardTask; // becomes an interface in Task 4, grows
 // packages/api/src/dashboard.ts
 export function toDashboardTask(task: StoredTask): DashboardTask; // drops evidence and changedFileSnapshot
 export function scopedOverview(scope: TaskScope, tasks: readonly StoredTask[]): DashboardOverview;
+// dashboardOverview is deleted: scopedOverview is the only overview, so no unscoped path remains
 // procedures
 tasks.list(): { tasks: DashboardTask[] }
 tasks.get({ id }): TaskDetail | undefined
@@ -308,7 +310,12 @@ it('never sends evidence or the changed-file snapshot', async () => {
 - [ ] **Step 2: Run them.** `(cd packages/api && aube exec vitest run src/orpc/router.test.ts)`.
       Expected: FAIL on the new cases.
 - [ ] **Step 3: Implement.** Add `readScope(context, action, target)` in `router.ts`: it calls
-      `resolveTaskScope`, and on `Refused` audits a deny and throws `FORBIDDEN`. `tasks.get` audits a
+      `resolveTaskScope`, and on `Refused` audits a deny and throws `FORBIDDEN`. Delete #91's
+      `taskRead` and `API_KEY_READ_REFUSAL`: `readScope` is the only read gate and
+      `TASK_READ_REFUSAL` the only constant, with #91's text and audit actions (`task.list`,
+      `task.get`, `dashboard.read`). #91's API-key tests stay and pass unchanged. Rewrite the test
+      at `router.test.ts:270` ("aggregates the dashboard overview for a dashboard session"): a
+      session without an active Organization now sees no Task. `tasks.get` audits a
       deny with action `task.get` when the Task exists but `mayReadTask` is false, then returns
       `undefined`, the same answer as an unknown id. Update the docs: reads require an
       authenticated principal; an operator token reads every Task; a session reads the active
@@ -322,7 +329,7 @@ it('never sends evidence or the changed-file snapshot', async () => {
 **Files:**
 
 - Modify: `apps/web/server/utils/overview.ts`, `apps/web/server/api/events.get.ts`
-- Test: `apps/web/test/unit/overview.test.ts`
+- Test: `apps/web/test/unit/overview.test.ts`, `apps/web/test/unit/events.test.ts`
 
 **Interfaces:**
 
@@ -358,21 +365,21 @@ it('pushes only the scope’s Tasks', () => {
     overview: { tasks: [{ organizationId: 'org_a' }] },
   });
 });
-it('follows a switch of the active Organization on the next push', () => {
-  const tasks = [taskOf('org_a'), taskOf('org_b')];
-  expect(streamMessage(tasks, scoped(member('org_b')))).toMatchObject({
-    overview: { tasks: [{ organizationId: 'org_b' }] },
-  });
-});
 it('closes the stream when the session is gone', () => {
   expect(streamMessage([taskOf('org_a')], undefined)).toEqual({ _tag: 'Close' });
 });
 ```
 
-- [ ] **Step 2: Run them.** `(cd apps/web && aube exec vitest run --project unit test/unit/overview.test.ts)`.
+In `events.test.ts`, with its existing stub pattern for the route: the initial push carries only
+the active Organization's Tasks (the initial snapshot is a second leak path); a second broadcast
+after the session's active Organization changes carries the new Organization's Tasks; a
+broadcast after the session is gone closes the stream. Update #91's cases that expect the
+unscoped overview.
+
+- [ ] **Step 2: Run them.** `(cd apps/web && aube exec vitest run --project unit test/unit/overview.test.ts test/unit/events.test.ts)`.
       Expected: FAIL.
-- [ ] **Step 3: Implement.** `events.get.ts` keeps the request headers from connect. On every
-      broadcast it resolves the scope again (`betterAuthPrincipal` with `serverAuth(event)` and the
+- [ ] **Step 3: Implement.** `events.get.ts` keeps the request headers from connect. On the
+      initial push and on every broadcast it resolves the scope again (`betterAuthPrincipal` with `serverAuth(event)` and the
       headers, then `resolveTaskScope` with `organizationMemberships()`), and pushes or closes from
       `streamMessage`. An undefined principal maps to `undefined`. A `Refused` result also closes
       the stream.
@@ -386,10 +393,12 @@ it('closes the stream when the session is gone', () => {
 - Create: `packages/api/src/approval-access.ts`, `packages/api/src/approval-access.test.ts`
 - Modify: `packages/api/src/control-plane.ts`, `packages/api/src/operations.ts`,
   `packages/api/src/orpc/router.ts`, `packages/api/src/types.ts`, `packages/api/src/index.ts`
-- Modify: `apps/web/server/utils/store.ts` (`observeWrites` forwards `claimApproval`)
-- Modify: `apps/docs/content/1.guide/10.api/4.protect-endpoints.md`, `docs/architecture.md`
+- Modify: `apps/web/server/utils/store.ts` (`observeWrites` forwards `claimApproval` and
+  `releaseApproval`)
+- Modify: `apps/docs/content/1.guide/10.api/4.protect-endpoints.md`, `docs/architecture.md`,
+  `GLOSSARY.md` (Approval row: "Task 1:N Approval" becomes "Task 1:1 Approval", decision 11)
 - Test: `packages/api/src/orpc/router.test.ts`, `packages/api/src/control-plane.test.ts`,
-  `apps/web/test/unit/store.test.ts`
+  `apps/web/test/unit/store.test.ts`, `packages/api/src/operations.test.ts`
 
 **Interfaces:**
 
@@ -410,6 +419,8 @@ export function decisionAccess(
 // control-plane.ts
 export interface TaskStore {
   /* … */ claimApproval(taskId: string): Promise<boolean>;
+  /** Drops an unfinished claim, so a failed write does not leave the Task undecidable. */
+  releaseApproval(taskId: string): Promise<void>;
 }
 export function claimOnce(storage: KeyValueStorage, key: string, marker: unknown): Promise<boolean>;
 // operations.ts
@@ -465,7 +476,13 @@ it('records one Approval when two decisions race', async () => {
     instrumented(() => admin('org_a').approvals.decide({ taskId: 'cz_a', decision: 'rejected' })),
   ]);
   expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  const [lost] = results.filter((r) => r.status === 'rejected');
+  expect(lost?.reason).toMatchObject({ code: 'CONFLICT' });
+  expect(audited.events).toContainEqual(
+    expect.objectContaining({ action: 'approval.decide', outcome: 'denied' }));
 });
+it('releases the claim when the Approval cannot be written', ...); // save throws once, retry succeeds
+it('audits a decision on a Task that is not awaiting review', ...); // replaces router.test.ts:618
 it('refuses a member role and audits it', ...);             // rejects /owner or admin/i
 it('lets an operator token decide a Task of any Organization, as today', ...);
 it('refuses an organization API key and audits it', ...);    // existing refusal stays
@@ -479,15 +496,17 @@ it('returns the decision access with tasks.get', async () => {
 
 `control-plane.test.ts`: `claimApproval` answers `true` once and `false` after, for
 `MemoryTaskStore` and for `PersistentTaskStore` over a storage double with and without
-`setItemIfAbsent`. `store.test.ts`: `observeWrites(store, notify).claimApproval` reaches the
-inner store.
+`setItemIfAbsent`; after `releaseApproval` a new claim answers `true`. `store.test.ts`:
+`observeWrites(store, notify).claimApproval` and `.releaseApproval` reach the inner store.
+Update `operations.test.ts:135-159` to the `ApprovalOutcome` shape.
 
 - [ ] **Step 2: Run them.** `(cd packages/api && aube exec vitest run src/approval-access.test.ts src/orpc/router.test.ts src/control-plane.test.ts)`.
       Expected: FAIL.
 - [ ] **Step 3: Implement.** Extract the splitter in `PersistentDeliveryClaimStore.claim` into
       `claimOnce`, and keep the delivery store on it. `PersistentTaskStore.claimApproval` claims
       `approvals:<taskId>`. `decideApproval` claims before it writes and returns a value; it never
-      throws for the four outcomes. The router order is: API key refusal, `readScope`, visibility,
+      throws for the four outcomes. If `save` throws after the claim, it calls `releaseApproval`
+      and rethrows. The splitter stays. The router order is: API key refusal, `readScope`, visibility,
       `decisionAccess`, `decideApproval`. For an `Operator` scope, `decisionAccess` checks only the
       approval and the status. Messages: `role` → "Deciding requires the owner or admin
       role in the Task's Organization"; `administrators-only` → "Only app administrators decide a
@@ -503,6 +522,8 @@ inner store.
 - Create: `packages/api/src/webhook-owner.ts`, `packages/api/src/webhook-owner.test.ts`
 - Modify: `packages/api/src/operations.ts`, `packages/api/src/audit.ts`,
   `packages/api/src/index.ts`, `packages/core/config/src/settings.ts`, `packages/core/config/src/index.ts`
+- Modify: `packages/source-control/src/contracts.ts`, `packages/source-control/src/index.ts`
+  (`DeliveryScope` lives there; `api` imports it, because `source-control` cannot import `api`)
 - Test: `packages/api/src/operations.test.ts`, `packages/core/config/src/settings.test.ts`
 
 **Interfaces:**
@@ -512,8 +533,9 @@ inner store.
 ```ts
 // config/settings.ts: observe < suggest < fix < autonomous
 export function narrowerMode(left: RunMode, right: RunMode): RunMode;
-// webhook-owner.ts
+// source-control/contracts.ts
 export interface DeliveryScope { readonly provider: string; readonly installationId: string; readonly repositoryId: string }
+// webhook-owner.ts (imports DeliveryScope from @code-zero/source-control)
 export type DeliveryLookup =
   | { readonly _tag: 'Unattached' }
   | { readonly _tag: 'Suspended'; readonly organizationId: string }
@@ -538,6 +560,10 @@ export function webhookRefusalEvent(outcome: { reason: string; repository: strin
 it('keeps self-hosted deliveries with no attached Installation as deployment work', () => {
   expect(webhookOwner('self-hosted', null, null)).toEqual({ _tag: 'Deployment' });
   expect(webhookOwner('self-hosted', SCOPE, { _tag: 'Unattached' })).toEqual({ _tag: 'Deployment' });
+});
+it('keeps every self-hosted delivery as deployment work, whatever the lookup says', () => {
+  expect(webhookOwner('self-hosted', SCOPE, CHOSEN)).toEqual({ _tag: 'Deployment' });
+  expect(webhookOwner('self-hosted', SCOPE, { _tag: 'NotChosen', organizationId: 'org_a' })).toEqual({ _tag: 'Deployment' });
 });
 it('refuses an unattached Installation on the managed cloud', () => {
   expect(webhookOwner('cloud', SCOPE, { _tag: 'Unattached' })).toMatchObject({ _tag: 'Refused' });
@@ -568,6 +594,7 @@ it('creates no Task for a repository the Organization removed', async () => {
   expect(await store.list()).toEqual([]);
 });
 it('applies the same owner to an issue delivery', ...);
+it('ignores a delivery that is not actionable, with no owner lookup and no audit', ...); // `ping`
 it('builds the denied audit record of a refused delivery', () => {
   expect(webhookRefusalEvent({ reason: 'not chosen', repository: 'acme/app' }, T, 'audit_1'))
     .toMatchObject({ id: 'audit_1', occurredAt: T, actor: { type: 'system', id: 'github-webhook' },
@@ -580,11 +607,14 @@ it('builds the denied audit record of a refused delivery', () => {
 
 - [ ] **Step 2: Run them.** `(cd packages/api && aube exec vitest run src/webhook-owner.test.ts src/operations.test.ts)`
       and `(cd packages/core/config && aube exec vitest run src/settings.test.ts)`. Expected: FAIL.
-- [ ] **Step 3: Implement.** In `ingestWebhook`, resolve the owner once after the JSON parse and
-      before both the issue and the review branch. `Refused` returns
+- [ ] **Step 3: Implement.** In `ingestWebhook`, resolve the owner once the delivery has parsed into
+      an actionable review event or issue Task, and before any claim. A delivery that is not
+      actionable stays `ignored`, with no lookup and no audit. On `self-hosted` the owner is always
+      `Deployment`. `Refused` returns
       `{ status: 'refused', reason, repository }` before any claim. `Organization` runs with
       `policy: { ...options.policy, organization: { id, limits } }` and the Mode
-      `narrowerMode(<today's choice>, owner.mode)`. `isRecordedWebhookOutcome` accepts `refused`.
+      `narrowerMode(<today's choice>, owner.mode)`. `refused` is never recorded as a claim outcome,
+      so `isRecordedWebhookOutcome` does not accept it.
       `webhookRefusalEvent` uses actor `{ type: 'system', id: 'github-webhook' }`, action
       `task.create`, outcome `denied`, target `{ type: 'repository', id: repository }`. The webhook
       route has no request logger, so it appends this event to the audit store directly (Task 6).
@@ -598,8 +628,10 @@ it('builds the denied audit record of a refused delivery', () => {
 - Modify: `packages/source-control/src/providers/github.ts`, `packages/source-control/src/index.ts`
 - Modify: `packages/database/src/installations.ts`, `packages/database/src/index.ts`
 - Create: `apps/web/server/utils/webhook-owners.ts`
-- Modify: `apps/web/server/routes/webhooks/github.post.ts`
-- Test: `packages/source-control/src/providers/github.test.ts`, `packages/database/src/installations.test.ts`
+- Modify: `apps/web/server/routes/webhooks/github.post.ts`, `apps/web/server/utils/openapi.ts`
+  (add `refused` to the webhook response `status` enum at line 61)
+- Test: `packages/source-control/src/providers/github.test.ts`, `packages/database/src/installations.test.ts`,
+  a webhook route test in `apps/web/test/unit/` in the `events.test.ts` stub style
 
 **Interfaces:**
 
@@ -634,14 +666,19 @@ export function webhookOwners(): Promise<NonNullable<WebhookOptions['owners']>>;
       `installations.test.ts` (PGlite, existing fixtures): an unknown Installation gives
       `Unattached`; an attached one with the repository selected gives `Chosen` with its Mode;
       unselected gives `NotChosen`; after `setInstallationSuspended(..., true)` gives `Suspended`.
+      Route test: a `refused` outcome appends exactly one `webhookRefusalEvent` to the audit store
+      and answers 200 `{ status: 'refused' }`.
 - [ ] **Step 2: Run them.** `(cd packages/source-control && aube exec vitest run src/providers/github.test.ts)`
       and `(cd packages/database && aube exec vitest run src/installations.test.ts)`. Expected: FAIL.
 - [ ] **Step 3: Implement.** `webhookOwners()` reads `edition` from `settingsAuthority()`, looks up
       with `findDeliveryRepository(database(), …)`, and for `Chosen` reads the limits document from
-      the authority's `organizations.read(organizationId)` (`null` when absent). The route passes
-      `owners: await webhookOwners()`. For a `refused` outcome it appends
-      `webhookRefusalEvent(outcome, now(), \`audit_${randomUUID()}\`)`to`auditLogStore`and
-answers`{ status: 'refused', reason }`with status 200.`CODE_ZERO_CHECKOUT_PATH` stays the
+      the authority's `organizations.read(organizationId)` (`null` when absent). Without a database
+      URL it returns a lookup that answers `Unattached` and never calls `database()`. First check
+      whether self-hosted webhooks run without Postgres today, and keep that working. The route
+      passes `owners: await webhookOwners()`. For a `refused` outcome it appends
+      `webhookRefusalEvent(outcome, now(), id)` to `auditLogStore`, where `id` is `audit_` plus a
+      random UUID, and answers
+      `{ status: 'refused', reason }` with status 200. `CODE_ZERO_CHECKOUT_PATH` stays the
       checkout (spec: "a self-hosted single checkout keeps working").
 - [ ] **Step 4: Run them.** Same commands, then `aube run typecheck --filter=@code-zero/web --concurrency=1`.
       Expected: PASS.
@@ -651,8 +688,11 @@ answers`{ status: 'refused', reason }`with status 200.`CODE_ZERO_CHECKOUT_PATH` 
 
 - [ ] **Step 1:** Run the five required checks. Expected: all PASS.
 - [ ] **Step 2:** Ask the owner, then push and open the pull request into `redesign` with the
-      `pr` skill. The body names the dependency on #91 and #92 and carries a PR Lens diagram (it crosses `api`, `config`,
-      `source-control`, `database` and `apps/web`).
+      `pr` skill and a PR Lens diagram (it crosses `api`, `config`, `source-control`, `database`
+      and `apps/web`). The body names #91 and #92 and records two known costs: until plan 2B
+      connects the installation service in `apps/web`, every managed-cloud delivery is
+      `Unattached` and refused; and each event stream re-resolves its scope on every write (one
+      session lookup, one membership query and one admin check per stream, up to 500 streams).
 
 ---
 
@@ -725,50 +765,10 @@ it('infers the kind of a configured command from its script name', () => {
 - [ ] **Step 4: Run them.** Same commands. Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(agent): record the kind of each Check`
 
-### Task 9: Finding location
+### Task 9: Finding location (folded into Task 10)
 
-**Files:**
-
-- Modify: `packages/core/shared/src/types.ts`, `packages/core/agent/src/validation.ts`
-- Test: `packages/core/agent/src/validation.test.ts`
-
-**Interfaces:**
-
-- Produces:
-
-```ts
-export interface FindingLocation {
-  readonly path: string;
-  readonly startLine: number;
-  readonly endLine: number;
-}
-export interface ModelFinding {
-  /* … */ location: FindingLocation | null;
-} // 1-based, inclusive
-// validateFinding signature unchanged; it adds one reason for a bad location
-```
-
-- [ ] **Step 1: Write the failing tests** (the fixture file has 3 lines):
-
-```ts
-it('accepts a location inside a cited file', async () => {
-  expect((await validateFinding(finding({ location: at('src/load.ts', 2, 3) }), POLICY, probe)).verdict).toBe('accepted');
-});
-it('rejects lines past the end of the file', async () => {
-  const outcome = await validateFinding(finding({ location: at('src/load.ts', 3, 9) }), POLICY, probe);
-  expect(outcome).toEqual({ verdict: 'rejected', reasons: ['The cited lines 3-9 are outside src/load.ts.'] });
-});
-it('rejects a location in a file the finding does not cite', ...);
-it('rejects an end line before the start line', ...);
-it('accepts a finding with no location', ...);
-```
-
-- [ ] **Step 2: Run them.** `(cd packages/core/agent && aube exec vitest run src/validation.test.ts)`. Expected: FAIL.
-- [ ] **Step 3: Implement.** A file's line count is the number of `\n` plus one when the content
-      does not end with `\n`. Read the file through `probe.read`; an unreadable file rejects the
-      location with the same reason.
-- [ ] **Step 4: Run them.** Same command. Expected: PASS.
-- [ ] **Step 5: Commit.** `feat(agent): validate the line range of a Finding`
+Pre-flight ruling F8: the location tests and code land in Task 10, so every commit type-checks.
+The task number stays, so later references remain valid.
 
 ### Task 10: Every Finding the review produced
 
@@ -779,15 +779,25 @@ it('accepts a finding with no location', ...);
   `packages/source-control/src/providers/github-issues.ts`, `packages/source-control/src/conformance.ts`,
   `packages/forge/src/issue-gate.ts`, test fixtures that build `TaskResult` or `EvidenceBundle`
 - Test: `packages/core/models/src/index.test.ts`, `packages/core/agent/src/agent.test.ts`,
+  `packages/core/agent/src/validation.test.ts`,
   `packages/core/shared/src/evidence.test.ts`, `packages/source-control/src/providers/github-issues.test.ts`
 
 **Interfaces:**
 
-- Consumes: `FindingLocation` (Task 9).
 - Produces:
 
 ```ts
 // shared
+export interface FindingLocation {
+  readonly path: string;
+  readonly startLine: number;
+  readonly endLine: number;
+}
+export interface ModelFinding {
+  /* … */ location: FindingLocation | null;
+} // 1-based, inclusive
+// validateFinding signature unchanged; it adds one reason for a bad location
+// validateFinding signature unchanged; it adds one reason for a bad location
 export interface Finding extends ModelFinding {
   id: string;
   verdict: Verdict;
@@ -820,7 +830,22 @@ export function scopeChanges(
 ): { changes: ProposedChange[] } | { reason: string };
 ```
 
-- [ ] **Step 1: Write the failing tests.**
+- [ ] **Step 1: Write the failing tests.** `validation.test.ts` (the fixture file has 3 lines):
+
+```ts
+it('accepts a location inside a cited file', async () => {
+  expect((await validateFinding(finding({ location: at('src/load.ts', 2, 3) }), POLICY, probe)).verdict).toBe('accepted');
+});
+it('rejects lines past the end of the file', async () => {
+  const outcome = await validateFinding(finding({ location: at('src/load.ts', 3, 9) }), POLICY, probe);
+  expect(outcome).toEqual({ verdict: 'rejected', reasons: ['The cited lines 3-9 are outside src/load.ts.'] });
+});
+it('rejects a location in a file the finding does not cite', ...);
+it('rejects an end line before the start line', ...);
+it('accepts a finding with no location', ...);
+```
+
+Models, agent, shared and source-control:
 
 ```ts
 // models: the schema takes 1 to 10 Findings, each with a nullable location
@@ -841,13 +866,14 @@ it('scopes the fix to the files of accepted Findings only', async () => {
 it('needs a human when no Finding is accepted and one is inconclusive', ...);
 it('completes with evidence when every Finding is rejected', ...);
 it('ignores the Findings of a repair decision', ...); // the first validation stands
-// shared
+// agent (aggregateVerdict is exported from @code-zero/agent)
 it('aggregates verdicts', () => {
   expect(aggregateVerdict(['rejected', 'accepted'])).toBe('accepted');
   expect(aggregateVerdict(['rejected', 'inconclusive'])).toBe('inconclusive');
   expect(aggregateVerdict(['rejected'])).toBe('rejected');
   expect(aggregateVerdict([])).toBe('inconclusive');
 });
+// shared
 it('renders each Finding with its location', () => {
   const markdown = renderEvidenceMarkdown(bundleWith([at('src/a.ts', 3, 5), null]));
   expect(markdown).toContain('`src/a.ts:3-5`');
@@ -856,9 +882,12 @@ it('renders each Finding with its location', () => {
 // source-control: the pull request title comes from primaryFinding, high-impact from bundle.changeRisk
 ```
 
-- [ ] **Step 2: Run them.** `aube run test --filter=@code-zero/models --filter=@code-zero/agent --filter=@code-zero/shared --filter=@code-zero/source-control`.
+- [ ] **Step 2: Run them.** `aube run test --filter=@code-zero/models --filter=@code-zero/agent --filter=@code-zero/shared --filter=@code-zero/source-control --filter=@code-zero/forge`.
       Expected: FAIL.
-- [ ] **Step 3: Implement.** Schema `findings: z.array(modelFindingSchema).min(1).max(10)`, with
+- [ ] **Step 3: Implement.** Location check in `validateFinding`: a file's line count is the number
+      of `\n` plus one when the content does not end with `\n`; read the file through `probe.read`;
+      an unreadable file rejects the location with the same reason. Schema
+      `findings: z.array(modelFindingSchema).min(1).max(10)`, with
       `location: z.object({ path, startLine: z.int().min(1), endLine: z.int().min(1) }).nullable()`.
       In `SYSTEM_PROMPT` replace "report only the single highest-priority defect" with "report every
       defect repository evidence supports, highest priority first, at most 10", and ask for
@@ -866,7 +895,9 @@ it('renders each Finding with its location', () => {
       Finding with `location: null`. The agent validates each Finding of the first decision, scopes
       writes to the union of accepted Findings' files, holds `autofix.minConfidence` against the
       lowest accepted confidence, and builds summaries from `primaryFinding`. `changeRisk` lives on
-      the result. The evidence table gains a `Change risk` row.
+      the result. The evidence table gains a `Change risk` row. `github-issues.ts` and
+      `issue-gate.ts` hold duplicated blocks today (`forge` replaces `source-control`); the edits to
+      both are pre-existing duplication, not plan-mandated duplication. Tell the reviewer.
 - [ ] **Step 4: Run them.** Same command, then `aube run typecheck --concurrency=1`. Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(agent): keep every Finding the review produced`
 
@@ -875,7 +906,10 @@ it('renders each Finding with its location', () => {
 **Files:**
 
 - Modify: `packages/core/shared/src/types.ts`, `packages/core/runner/src/boundary.ts`
-- Modify: `packages/api/src/control-plane.ts`, `packages/api/src/operations.ts`, `packages/api/src/types.ts`
+- Modify: `packages/api/src/control-plane.ts`, `packages/api/src/operations.ts`, `packages/api/src/types.ts`,
+  `packages/api/src/orpc/router.ts` and `packages/api/src/dashboard.ts` (where `TaskDetail` is built)
+- Modify: exports in `packages/api/src/index.ts` (`taskFileChanges`, `TaskFileChange`) and
+  `packages/core/shared/src/index.ts` (`BaseContent`)
 - Create: `packages/api/src/file-changes.ts`, `packages/api/src/file-changes.test.ts`
 - Modify: Runner test doubles in `agent.test.ts`, `operations.test.ts`, `sandbox.test.ts`
 - Test: `packages/core/runner/src/index.test.ts`
@@ -927,6 +961,8 @@ it('returns nothing for a snapshot stored before the base was recorded', () => {
       `(cd packages/api && aube exec vitest run src/file-changes.test.ts src/orpc/router.test.ts)`. Expected: FAIL.
 - [ ] **Step 3: Implement.** `snapshotChangedFiles` reads `runner.readBase(path)` beside the final
       bytes, while the lease is held. `taskFileChanges` decodes with `new TextDecoder('utf-8', { fatal: true })`.
+      The base is `HEAD`: right for webhook runs; for a CLI run over uncommitted edits the diff
+      includes those edits. Accepted; say so in the PR 2 body.
 - [ ] **Step 4: Run them.** Same commands. Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(api): record the base of each changed file`
 
@@ -937,6 +973,9 @@ it('returns nothing for a snapshot stored before the base was recorded', () => {
 - Modify: `packages/source-control/src/contracts.ts`, `packages/source-control/src/providers/github.ts`
 - Modify: `packages/api/src/types.ts`, `packages/api/src/operations.ts`, `packages/api/src/control-plane.ts`
 - Create: `packages/api/src/stored-task.ts`, `packages/api/src/stored-task.test.ts`
+- Modify: exports in `packages/api/src/index.ts` (`TaskSubject`) and
+  `packages/source-control/src/index.ts` (`ChangeRequestDetails`)
+- Note: spec "Task data" 1 already says a CLI Task records its Mode only (pre-flight F13).
 - Test: `packages/source-control/src/providers/github.test.ts`, `packages/api/src/operations.test.ts`
 
 **Interfaces:**
@@ -960,6 +999,15 @@ RunTaskOptions.subject?: TaskSubject;
 export function parseStoredTask(value: unknown): StoredTask | undefined;
 ```
 
+- Controller ruling (plan 2B review): the payload of `tasks.get` (`TaskDetail`) carries the derived
+  values the UI needs, so the browser never imports `@code-zero/shared` (it imports `node:crypto`):
+  each Check gains `outcome: 'pass' | 'fail'` from `checkOutcome`, and the detail gains
+  `primaryFindingId: string | null` from `primaryFinding`. Pin both in `stored-task.test.ts` or the
+  `tasks.get` router test.
+
+- [ ] **Step 0: STOP.** The controller confirms the public name `TaskSubject` with the owner before
+      this task starts (it is a new public API name with no glossary entry). Keep the name as the
+      proposal until then.
 - [ ] **Step 1: Write the failing tests.** `github.test.ts`: a `pull_request` payload gives
       `changeRequest.details` `{ title, author, url }`; a title longer than 300 characters is cut to
       300; a payload without `html_url` gives no `details`. `operations.test.ts`: a webhook Task
@@ -1020,15 +1068,18 @@ Create with `wt switch --create feat/dashboard-api-filters --base origin/feat/da
 - Produces:
 
 ```ts
-export const taskListInput: z.ZodType<{
-  repository?: string;
-  status?: ControlPlaneTaskStatus[];
-  mode?: RunMode[];
-  createdFrom?: string;
-  createdTo?: string;
-  cursor?: string;
-  limit: number; /* 1..100, default 50 */
-}>;
+export const taskListInput: z.ZodType<
+  | {
+      repository?: string;
+      status?: ControlPlaneTaskStatus[];
+      mode?: RunMode[];
+      createdFrom?: string;
+      createdTo?: string;
+      cursor?: string;
+      limit: number; /* 1..100, default 50 */
+    }
+  | undefined
+>; // `.optional()`: a bare `tasks.list()` stays valid; the handler applies defaults
 export type TaskListInput = z.infer<typeof taskListInput>;
 export interface TaskPage {
   tasks: DashboardTask[];
@@ -1042,12 +1093,15 @@ export function pageTasks(tasks: readonly DashboardTask[], query: TaskListInput)
 - [ ] **Step 1: Write the failing tests.** `task-query.test.ts`:
 
 ```ts
-it('pages 50 Tasks at a time with a cursor', () => {
-  const first = pageTasks(tasksCreatedAtMinutes(120), parse({}));
-  expect(first.tasks).toHaveLength(50);
-  const second = pageTasks(tasksCreatedAtMinutes(120), parse({ cursor: first.nextCursor! }));
-  expect(second.tasks[0]?.id).not.toBe(first.tasks.at(-1)?.id);
-  expect(pageTasks(tasksCreatedAtMinutes(120), parse({ cursor: second.nextCursor! })).nextCursor).toBeNull();
+it('pages 50 Tasks at a time with a cursor, newest first, with no repeat', () => {
+  const all = tasksCreatedAtMinutes(120);
+  const first = pageTasks(all, parse({}));
+  const second = pageTasks(all, parse({ cursor: first.nextCursor! }));
+  const third = pageTasks(all, parse({ cursor: second.nextCursor! }));
+  expect([first, second, third].map((page) => page.tasks.length)).toEqual([50, 50, 20]);
+  expect(third.nextCursor).toBeNull();
+  expect([...first.tasks, ...second.tasks, ...third.tasks].map((task) => task.id))
+    .toEqual(idsNewestFirst(all));
 });
 it('filters by repository, status, Mode and creation range', ...);
 it('continues after a cursor whose Task no longer matches the filter', ...); // position, not lookup
@@ -1059,7 +1113,8 @@ it('refuses a malformed cursor', ...);
 ```
 
 `router.test.ts`: a filtered `tasks.list` from a Member never returns another Organization's
-Task, even when the filter matches it.
+Task, even when the filter matches it; `tasks.list()` with no argument still answers the first
+page (`router.test.ts:260` and Task 2's tests call it bare).
 
 - [ ] **Step 2: Run them.** `(cd packages/api && aube exec vitest run src/task-query.test.ts src/orpc/router.test.ts)`. Expected: FAIL.
 - [ ] **Step 3: Implement.** The router filters by scope first, then calls `pageTasks` on
@@ -1071,7 +1126,8 @@ Task, even when the filter matches it.
 
 **Files:**
 
-- Modify: `packages/api/src/audit.ts`, `packages/api/src/orpc/router.ts`
+- Modify: `packages/api/src/audit.ts`, `packages/api/src/orpc/router.ts`, `README.md`,
+  `docs/architecture.md`, `apps/docs/content/1.guide/10.api/3.use-from-client.md`
 - Test: `packages/api/src/audit.test.ts`, `packages/api/src/orpc/router.test.ts`
 
 **Interfaces:**
@@ -1110,6 +1166,8 @@ adds the change of Mode. No migration.
 
 - Modify: `packages/database/src/installations.ts`, `packages/database/src/index.ts`
 - Modify: `packages/api/src/installations.ts`, `packages/api/src/orpc/installations.ts`, `packages/api/src/orpc/router.ts`
+- Modify: `README.md`, `docs/architecture.md`, `apps/docs/content/1.guide/10.api/3.use-from-client.md`,
+  and the router list in `apps/docs/content/1.guide/10.api/1.overview.md`
 - Test: `packages/database/src/installations.test.ts`, `packages/api/src/orpc/installations.test.ts`
 
 **Interfaces:**
@@ -1146,7 +1204,7 @@ export function setOrganizationRepositoryMode(context: InstallationContext,
 
 - [ ] **Step 1:** Run the five required checks. Expected: all PASS.
 - [ ] **Step 2:** Ask the owner, then open the pull request onto `feat/dashboard-task-data` with
-      the `pr` skill.
+      the `pr` skill and a PR Lens diagram (it crosses `api`, `database` and the docs).
 
 ---
 
@@ -1180,7 +1238,7 @@ A Task page shows the decision bar only for `decision._tag === 'Open'`, the reco
 | Access: every refusal audited                            | 2, 4, 5, 16 |
 | API change 1 and decision 11                             | 4           |
 | Task data 1 (pull request, issue)                        | 12          |
-| Task data 2 (every Finding, location)                    | 9, 10       |
+| Task data 2 (every Finding, location)                    | 10          |
 | Task data 3 (diff base)                                  | 11          |
 | Task data 4 (Check kind, pass or fail)                   | 8           |
 | Task data 5 (Mode at creation)                           | 12          |

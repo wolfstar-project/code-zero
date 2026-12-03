@@ -202,7 +202,8 @@ page shows. The type shapes are left to the builder, under `ts-design-patterns` 
 parse at the boundary).
 
 1. **Pull request.** Number, title, author and URL, captured when the Task is created from a
-   webhook or the CLI. A Task from an issue records the issue instead.
+   webhook. A Task from an issue records the issue instead. A Task created through the CLI
+   records its Mode only, with no pull request.
 2. **Findings.** Every Finding the review produced, not one. Each keeps its verdict and gains the
    file and line range it refers to. This changes the agent loop: the model returns a list, and
    the validation policy judges each item.

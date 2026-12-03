@@ -1,4 +1,4 @@
-import { githubTokenFromEnvironment, ingestWebhook } from '@code-zero/api';
+import { githubTokenFromEnvironment, ingestWebhook, recordWebhookRefusal } from '@code-zero/api';
 
 /**
  * The production GitHub webhook entry point at `POST /webhooks/github`.
@@ -10,6 +10,10 @@ import { githubTokenFromEnvironment, ingestWebhook } from '@code-zero/api';
  * event observe the recorded outcome across restarts and other instances instead of starting a
  * duplicate run. Without a configured secret or checkout the route fails closed and ingests
  * nothing.
+ *
+ * On the managed cloud a delivery creates a Task only for a repository an Organization chose,
+ * through an Installation it holds and that is not suspended. A self-hosted deployment keeps
+ * running every delivery against its single checkout, `CODE_ZERO_CHECKOUT_PATH`.
  */
 export default defineEventHandler(async (event) => {
   const secret = githubWebhookSecretFromEnvironment(process.env);
@@ -37,6 +41,7 @@ export default defineEventHandler(async (event) => {
         deliveryClaims: deliveryClaimStore,
         github: { token: githubTokenFromEnvironment() },
         policy: policy.value,
+        owners: await webhookOwners(),
       },
     );
   } catch (error) {
@@ -52,5 +57,24 @@ export default defineEventHandler(async (event) => {
     return { status: 'rejected' };
   }
   if (outcome.status === 'ignored') return { status: 'ignored', reason: outcome.reason };
+  // A refused delivery created no Task. It answers 200, so the provider does not redeliver it.
+  // This route has no request logger, so it writes the denied record to the audit store itself:
+  // the trail keeps a refusal like a grant. Anyone who may comment on a repository can make the
+  // provider send more, so one record stands for each Installation, repository and reason per
+  // hour; a repeat in that hour answers the same and writes nothing. A failed write answers 500,
+  // so the gap shows in the delivery log, and frees the claim, so the next refusal is recorded.
+  if (outcome.status === 'refused') {
+    try {
+      await recordWebhookRefusal(outcome, {
+        store: auditLogStore,
+        claims: webhookRefusalClaims,
+        at: new Date(),
+        id: `audit_${globalThis.crypto.randomUUID()}`,
+      });
+    } catch (error) {
+      throw errors.internal(error);
+    }
+    return { status: 'refused', reason: outcome.reason };
+  }
   return { status: 'accepted', taskId: outcome.result.id };
 });

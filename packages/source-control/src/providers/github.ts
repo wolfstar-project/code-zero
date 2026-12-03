@@ -11,6 +11,7 @@ import {
   ProviderConfigurationError,
   runOutcome,
   type ChangeRequestRef,
+  type DeliveryScope,
   type ParseOptions,
   type ProviderCapabilities,
   type ReviewEvent,
@@ -269,6 +270,25 @@ function readReview(
       requestedChanges: state === 'changes_requested',
     },
   ];
+}
+
+/**
+ * The Installation and repository a GitHub delivery names, or null when it names either badly.
+ *
+ * Only a GitHub App delivery carries `installation`; a repository webhook does not, so it gets
+ * null and the managed cloud places it in no Organization. GitHub sends both ids as integers, and
+ * they are returned as decimal strings because the store keeps provider ids as text.
+ */
+export function githubDeliveryScope(payload: unknown): DeliveryScope | null {
+  if (!isRecord(payload)) return null;
+  const installationId = readPositiveInteger(readRecord(payload.installation)?.id);
+  const repositoryId = readPositiveInteger(readRecord(payload.repository)?.id);
+  if (installationId === undefined || repositoryId === undefined) return null;
+  return {
+    provider: 'github',
+    installationId: String(installationId),
+    repositoryId: String(repositoryId),
+  };
 }
 
 function readChangeRequest(payload: Record<string, unknown>): ChangeRequestRef | null {
