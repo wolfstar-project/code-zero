@@ -39,6 +39,19 @@ export interface OrganizationRepositoryRecord {
   mode: OrganizationRepositoryMode;
 }
 
+/** What the store knows about the Installation and repository a webhook delivery names. */
+export type DeliveryRepositoryLookup =
+  /** No Organization holds the Installation. */
+  | { readonly _tag: 'Unattached' }
+  | { readonly _tag: 'Suspended'; readonly organizationId: string }
+  /** The Organization holds the Installation but did not select this repository. */
+  | { readonly _tag: 'NotChosen'; readonly organizationId: string }
+  | {
+      readonly _tag: 'Chosen';
+      readonly organizationId: string;
+      readonly repository: OrganizationRepositoryRecord;
+    };
+
 /** What a caller supplies to attach an installation. The store mints the identity. */
 export interface InstallationInput {
   organizationId: string;
@@ -268,6 +281,51 @@ export async function listOrganizationRepositories(
     .where(eq(organizationRepository.organizationId, organizationId))
     .orderBy(asc(organizationRepository.createdAt));
   return rows.map(toRepository);
+}
+
+/**
+ * Find who holds the Installation a webhook delivery came through, and whether it chose the
+ * repository the delivery names.
+ *
+ * Both are matched by the provider's own ids, because that is all a delivery carries. A
+ * suspended Installation answers `Suspended` whatever it reaches. A repository counts as chosen
+ * only when the Organization that holds the Installation selected it, so a repository another
+ * Organization selected is `NotChosen` here.
+ */
+export async function findDeliveryRepository(
+  database: InstallationDatabase,
+  input: { provider: string; installationExternalId: string; repositoryExternalId: string },
+): Promise<DeliveryRepositoryLookup> {
+  const [installation] = await database
+    .select({
+      organizationId: forgeInstallation.organizationId,
+      suspendedAt: forgeInstallation.suspendedAt,
+    })
+    .from(forgeInstallation)
+    .where(
+      and(
+        eq(forgeInstallation.provider, input.provider),
+        eq(forgeInstallation.externalId, input.installationExternalId),
+      ),
+    )
+    .limit(1);
+  if (!installation) return { _tag: 'Unattached' };
+  const { organizationId } = installation;
+  if (installation.suspendedAt !== null) return { _tag: 'Suspended', organizationId };
+
+  const [row] = await database
+    .select()
+    .from(organizationRepository)
+    .where(
+      and(
+        eq(organizationRepository.organizationId, organizationId),
+        eq(organizationRepository.provider, input.provider),
+        eq(organizationRepository.externalId, input.repositoryExternalId),
+      ),
+    )
+    .limit(1);
+  if (!row) return { _tag: 'NotChosen', organizationId };
+  return { _tag: 'Chosen', organizationId, repository: toRepository(row) };
 }
 
 /** Remove a selected repository, only from the organization that holds it. */

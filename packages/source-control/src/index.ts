@@ -34,6 +34,7 @@ export { giteaProvider, parseGiteaReviewEvent } from './providers/gitea.js';
 export {
   checkConclusion,
   GitHubChecks,
+  githubDeliveryScope,
   githubProvider,
   parseReviewEvent,
   supportedEvents,

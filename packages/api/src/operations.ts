@@ -511,11 +511,8 @@ export async function ingestWebhook(
   );
   if (!event) return { status: 'ignored', reason: 'No actionable review feedback in this event' };
 
-  // The owner is known before any claim, so a refused delivery leaves nothing standing.
-  const owner = await deliveryOwner(payload, options);
-  if (owner._tag === 'Refused')
-    return refusedDelivery(owner.reason, event.changeRequest.owner, event.changeRequest.repo);
-
+  // Repository policy first, as on the issue path: a pull request nobody asked to have reviewed
+  // is ignored before any owner is looked up, so it leaves no refusal in the audit trail.
   let requested: ReviewInput['mode'] = 'observe';
   if (event.trigger === 'proactive') {
     const config = await loadConfig(options.checkoutPath);
@@ -523,6 +520,11 @@ export async function ingestWebhook(
       return { status: 'ignored', reason: 'Proactive review is disabled by repository policy' };
     requested = config.mode;
   }
+
+  // The owner is known before any claim, so a refused delivery leaves nothing standing.
+  const owner = await deliveryOwner(payload, options);
+  if (owner._tag === 'Refused')
+    return refusedDelivery(owner.reason, event.changeRequest.owner, event.changeRequest.repo);
   const { mode, options: owned } = ownedRun(owner, requested, options);
   const refusal = settingsRefusal(owned, mode);
   if (refusal) return refusal;

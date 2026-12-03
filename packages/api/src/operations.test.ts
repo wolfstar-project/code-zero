@@ -1193,6 +1193,20 @@ describe('ingestWebhook owners', () => {
     expect(asked).toEqual([]);
   });
 
+  it('ignores a pull request while proactive review is off, with no owner lookup', async () => {
+    const pullRequest = await proactiveDelivery();
+    await writeFile(join(checkout, '.code-zero.yml'), 'version: 1\n', 'utf8');
+    const { owners, asked } = ownersOf({ _tag: 'NotChosen', organizationId: 'org_a' });
+
+    const outcome = await ingestWebhook(pullRequest, { ...options(), owners });
+
+    expect(outcome).toEqual({
+      status: 'ignored',
+      reason: 'Proactive review is disabled by repository policy',
+    });
+    expect(asked).toEqual([]);
+  });
+
   it('keeps a self-hosted delivery as deployment work without asking for an owner', async () => {
     const { owners, asked } = ownersOf(
       { _tag: 'NotChosen', organizationId: 'org_a' },

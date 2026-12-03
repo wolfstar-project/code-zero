@@ -21,6 +21,7 @@ export {
 } from './repositories.js';
 export {
   attachInstallation,
+  findDeliveryRepository,
   InstallationAlreadyAttachedError,
   InstallationNotFoundError,
   listInstallations,
@@ -28,6 +29,7 @@ export {
   removeOrganizationRepository,
   selectRepositories,
   setInstallationSuspended,
+  type DeliveryRepositoryLookup,
   type InstallationInput,
   type InstallationRecord,
   type OrganizationRepositoryMode,

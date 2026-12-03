@@ -2,7 +2,7 @@ import type { CheckResult, EvidenceBundle } from '@code-zero/shared';
 import { describe, expect, it } from 'vitest';
 
 import { reviewInputFromEvent } from '../input.js';
-import { checkConclusion, GitHubChecks, parseReviewEvent } from './github.js';
+import { checkConclusion, GitHubChecks, githubDeliveryScope, parseReviewEvent } from './github.js';
 
 const repository = { name: 'app', owner: { login: 'acme' } };
 const pullRequest = {
@@ -430,5 +430,34 @@ describe('GitHubChecks', () => {
         }),
     );
     await expect(checks.start(target)).rejects.toThrow('did not return a check run id');
+  });
+});
+
+describe('githubDeliveryScope', () => {
+  const delivery = (installation?: unknown) => ({
+    action: 'opened',
+    ...(installation === undefined ? {} : { installation }),
+    repository: { ...repository, id: 7 },
+    pull_request: pullRequest,
+  });
+
+  it('reads the Installation and repository a delivery names, as decimal strings', () => {
+    expect(githubDeliveryScope(delivery({ id: 42 }))).toEqual({
+      provider: 'github',
+      installationId: '42',
+      repositoryId: '7',
+    });
+  });
+
+  it('answers null for a delivery that names no Installation', () => {
+    expect(githubDeliveryScope(delivery())).toBeNull();
+  });
+
+  it('answers null for an Installation id that is not a number', () => {
+    expect(githubDeliveryScope(delivery({ id: 'x' }))).toBeNull();
+  });
+
+  it('answers null for a delivery that names no repository id', () => {
+    expect(githubDeliveryScope({ installation: { id: 42 }, repository })).toBeNull();
   });
 });
