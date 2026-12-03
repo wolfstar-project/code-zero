@@ -58,6 +58,7 @@ const MODE_ERROR = /not granted/i;
 const STORAGE_ERROR = /storage unavailable/i;
 const ADMIN_ERROR = /admin role/i;
 const API_KEY_APPROVAL_ERROR = /may not decide approvals/i;
+const API_KEY_READ_ERROR = /may not read tasks/i;
 const NO_AUDIT_LOG_ERROR = /keeps no audit log/i;
 const NO_REPOSITORY_STORE_ERROR = /keeps no repository store/i;
 
@@ -256,17 +257,23 @@ describe('rpc router', () => {
     });
   });
 
-  it('reads task history through the injected store', async () => {
+  it('reads task history through the injected store for an operator token', async () => {
     await store.save(awaiting('cz_1'));
-    await expect(client().tasks.list()).resolves.toMatchObject({
+    await expect(instrumented(() => operator().tasks.list())).resolves.toMatchObject({
       tasks: [{ id: 'cz_1', status: 'needs-human' }],
     });
-    await expect(client().tasks.get({ id: 'cz_1' })).resolves.toMatchObject({ id: 'cz_1' });
+    await expect(instrumented(() => operator().tasks.get({ id: 'cz_1' }))).resolves.toMatchObject({
+      id: 'cz_1',
+    });
   });
 
-  it('aggregates the dashboard overview from the same store', async () => {
+  it('aggregates the dashboard overview for a dashboard session', async () => {
     await store.save(awaiting('cz_1'));
-    await expect(client().dashboard.overview()).resolves.toMatchObject({
+    const session = client({
+      auth: betterAuth({ email: 'dev@example.test', role: 'user' }),
+      reqHeaders: new Headers(),
+    });
+    await expect(instrumented(() => session.dashboard.overview())).resolves.toMatchObject({
       tasks: [{ id: 'cz_1' }],
       active: 0,
       queued: 0,
@@ -275,8 +282,49 @@ describe('rpc router', () => {
   });
 
   it('resolves an unknown task as absent rather than fabricating one', async () => {
-    await expect(client().tasks.get({ id: 'cz_missing' })).resolves.toBeUndefined();
+    await expect(
+      instrumented(() => operator().tasks.get({ id: 'cz_missing' })),
+    ).resolves.toBeUndefined();
   });
+
+  // A stored task carries findings, diffs and summaries of private repositories, so no read of
+  // one may answer a caller that proved no identity.
+  it.each([
+    ['tasks.list', () => client().tasks.list()],
+    ['tasks.get', () => client().tasks.get({ id: 'cz_1' })],
+    ['dashboard.overview', () => client().dashboard.overview()],
+  ] as const)('refuses an unauthenticated %s', async (_name, read) => {
+    await store.save(awaiting('cz_1'));
+    await expect(instrumented<unknown>(read)).rejects.toThrow(UNAUTHORIZED_ERROR);
+  });
+
+  it('refuses a read whose session lookup finds nobody', async () => {
+    await store.save(awaiting('cz_1'));
+    const anonymous = client({ auth: betterAuth(null), reqHeaders: new Headers() });
+    await expect(instrumented(() => anonymous.tasks.list())).rejects.toThrow(UNAUTHORIZED_ERROR);
+  });
+
+  it.each([
+    ['tasks.list', 'task.list'],
+    ['tasks.get', 'task.get'],
+    ['dashboard.overview', 'dashboard.read'],
+  ] as const)(
+    'refuses to let an organization API key run %s across organizations',
+    async (name, action) => {
+      await store.save(awaiting('cz_1'));
+      const keyed = client({ presentedApiKey: 'cz_valid', apiKeys: apiKeys() });
+      const reads = {
+        'tasks.list': () => keyed.tasks.list(),
+        'tasks.get': () => keyed.tasks.get({ id: 'cz_1' }),
+        'dashboard.overview': () => keyed.dashboard.overview(),
+      };
+
+      await expect(instrumented<unknown>(reads[name])).rejects.toThrow(API_KEY_READ_ERROR);
+      expect(audited.events).toMatchObject([
+        { actor: { type: 'api', id: 'api-key:key_1@org_1' }, action, outcome: 'denied' },
+      ]);
+    },
+  );
 
   it('rejects an unknown mode at the procedure boundary', async () => {
     await expect(
