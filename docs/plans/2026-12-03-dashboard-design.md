@@ -82,8 +82,8 @@ floor), `Inbox · list drives inspector` (fewer columns), `Task detail · one fi
 8. **Build order.** A clickable prototype first, then stacked pull requests into `redesign`.
 9. **Task data first.** The runtime and the API start to record the data the Task page shows
    (see [Task data](#task-data)). The UI pull requests come after and show real data only.
-10. **Access per Organization.** Task reads and the event stream require a session and return only
-    the Tasks of the active Organization (see [Access](#access)).
+10. **Access per Organization.** Task reads and the event stream require an authenticated
+    principal. A session gets only the Tasks of the active Organization (see [Access](#access)).
 11. **An Approval is final.** The server refuses a second decision on a Task and audits the
     refusal. The UI shows who decided and when.
 
@@ -153,9 +153,9 @@ and Esc closes it; the queue is a dense table with state labels.
   week, status of the Installation.
 - Actions per row: change Mode (`observe`, `suggest`), remove. `Choose repositories` opens the
   existing selection from the Installation.
-- Source: `organizationRepositories.*`, the per-Organization store. It has no Mode today, so the
-  API gains a Mode per chosen repository (default `observe`) and a procedure to change it, for
-  owners and admins. _Agent's call:_ the app-admin allow-list `repositories.*` stays where it is,
+- Source: `organizationRepositories.*`, the per-Organization store. Each chosen repository already
+  has a Mode (`organization_repository.mode`, default `observe`, set by `select`). The API gains a
+  procedure to change it, for owners and admins. _Agent's call:_ the app-admin allow-list `repositories.*` stays where it is,
   under Organization › Deployment.
 - Empty state: links to the onboarding checklist step.
 
@@ -218,14 +218,19 @@ hides a section that has no data instead of showing a placeholder.
 
 ### Access
 
-- `tasks.list`, `tasks.get`, `dashboard.overview` and the event stream require a session.
-- They return only the Tasks of the session's active Organization.
+- `tasks.list`, `tasks.get`, `dashboard.overview` and the event stream require an authenticated
+  principal. An organization API key is refused.
+- A session gets only the Tasks of its active Organization. The session of an app administrator
+  also gets the Tasks with no Organization.
+- An operator token is an app-administrator credential. It reads every Task, in every
+  Organization and with no Organization, and it decides Approvals, as today.
 - The GitHub webhook resolves the Organization from the Installation and records it on the Task.
   It creates Tasks only for repositories the Organization chose. _Agent's call:_ how the runner
   obtains a checkout for that repository follows the current runtime; a self-hosted single
   checkout (`CODE_ZERO_CHECKOUT_PATH`) keeps working.
 - A Task with no Organization (self-hosted, CLI) is visible to and decided by app administrators
-  only, the same gate `audit.list` uses.
+  only (an app administrator's session or an operator token), the same gate `audit.list` uses. A
+  self-hosted Member who is not an app administrator sees no Task.
 - Every refusal is audited with `useLogger().audit.deny`.
 
 ### API changes
@@ -235,8 +240,8 @@ hides a section that has no data instead of showing a placeholder.
 2. `tasks.list` gains optional filters (repository, state, Mode, date range) and a cursor, on the
    pattern of `audit.list`.
 3. `audit.list` gains optional `actor` and `action` filters.
-4. `organizationRepositories` gains a Mode per repository and a procedure to change it.
-5. The reads in [Access](#access) gain the session and Organization checks.
+4. `organizationRepositories` gains a procedure to change the Mode a repository already has.
+5. The reads in [Access](#access) gain the principal and Organization checks.
 
 ### Copy
 
@@ -248,7 +253,7 @@ hides a section that has no data instead of showing a placeholder.
 
 Stacked pull requests into `redesign`, each with before and after screenshots:
 
-1. Access: session and Organization checks on Task reads and the stream, Organization on webhook
+1. Access: principal and Organization checks on Task reads and the stream, Organization on webhook
    Tasks, the `approvals.decide` role check and final decision. This one fixes a data exposure, so
    it goes first.
 2. Task data: pull request, Findings list with locations, diff base, Check kind, Mode at creation.
@@ -259,6 +264,8 @@ Stacked pull requests into `redesign`, each with before and after screenshots:
 7. Tasks page, Audit log, Repositories.
 8. Organization (general, members, installations, deployment). Billing on the development server.
 9. Onboarding checklist.
+
+Plan 2B starts with a pull request that connects the installation service in apps/web.
 
 Each pull request adopts the `Cz*` components for what it touches and deletes the old shortcuts
 (`btn`, `input-field`, `chip`) that no page still uses.

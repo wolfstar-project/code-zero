@@ -49,6 +49,18 @@ evlog audit, ViteHub KV.
   RAM. If the docs build runs out of memory, say so in the pull request and let CI verify it.
 - 2A changes no page. The spec asks for before and after screenshots; for these pull requests the
   evidence is the test output and one snippet, per the `pr-evidence` skill.
+- Owner rulings (2026-12-03 plan review), binding on every task:
+  - An operator token is an app-administrator credential. It reads every Task, in every
+    Organization and with no Organization, and it decides Approvals, as today. An organization
+    API key stays refused on Task reads and on decisions.
+  - A session reads the Tasks of its active Organization. A session of an app administrator also
+    reads the Tasks with no Organization. A self-hosted Member who is not an app administrator
+    sees no Task.
+  - A Check kind is inferred from the script name of the command. Without a match it is absent
+    (`kind: null`).
+  - A Task created through the CLI (`tasks.create`) records its Mode only, no pull request.
+  - A refused webhook delivery is written to the audit store directly, because the webhook route
+    has no request logger.
 - When a procedure's shape changes, update `README.md`, `docs/architecture.md` and
   `apps/docs/content/1.guide/10.api/*.md` in the same task.
 
@@ -70,12 +82,13 @@ evlog audit, ViteHub KV.
 
 ---
 
-## Dependency on `fix/api-task-reads-require-session`
+## Dependency on #91 (`fix/api-task-reads-require-session`)
 
-A pull request to `main` on that branch moves `tasks.list`, `tasks.get` and `dashboard.overview`
-onto `authenticated` and refuses organization API keys with "may not read tasks". PR 1 builds on
-that change and replaces its operator-token read with a session requirement (spec, Access: "require
-a session"). PR 1 cannot start until that fix is on `redesign`.
+#91, merged into `main`, moves `tasks.list`, `tasks.get` and `dashboard.overview` onto
+`authenticated` and refuses organization API keys with "may not read tasks". Operator tokens keep
+reading. PR #92 brings it into `redesign` with merge commit `5d60532`. PR 1 builds on that change,
+keeps its operator-token and API-key behaviour, and adds the session scope. PR 1 cannot start until
+`5d60532` is on `origin/redesign`.
 
 ## File Structure
 
@@ -108,9 +121,9 @@ a session"). PR 1 cannot start until that fix is on `redesign`.
 ### Task 0: Branch and dependency check
 
 - [ ] **Step 1: Confirm the fix is on `redesign`.**
-      Run: `git fetch origin && git grep -c "may not read tasks" origin/redesign -- packages/api/src/orpc/router.ts`.
-      Expected: a count of 1 or more. If it prints nothing, stop and ask the owner to merge `main`
-      into `redesign`.
+      Run: `git fetch origin && git merge-base --is-ancestor 5d60532 origin/redesign && echo present`.
+      Expected: `present`. If it prints nothing, stop and ask the owner to merge PR #92 into
+      `redesign`.
 - [ ] **Step 2: Create the branch.** `wt switch --create feat/dashboard-access --base origin/redesign`,
       then read `$WT` from `wt list --format=json`.
 - [ ] **Step 3: Baseline.** `aube ci && aube test`. Expected: PASS. Record failures that exist
@@ -150,11 +163,12 @@ export type TaskScope =
       readonly administrator: boolean;
     }
   | { readonly _tag: "Administrator"; readonly userId: string }
+  | { readonly _tag: "Operator"; readonly name: string } // operator token: every Task
   | { readonly _tag: "Nobody"; readonly userId: string };
 export type TaskScopeResult =
   | { readonly _tag: "Scoped"; readonly scope: TaskScope }
   | { readonly _tag: "Refused"; readonly reason: string };
-export const TASK_READ_REFUSAL: string; // 'An API key or operator token may not read tasks; sign in to the Dashboard'
+export const TASK_READ_REFUSAL: string; // #91's message: 'An organization API key may not read tasks'
 export function resolveTaskScope(
   principal: Principal,
   memberships: MembershipStore | undefined,
@@ -179,9 +193,17 @@ it('scopes a session to Nobody when the account left the active Organization', a
 });
 it('scopes an app administrator without a valid Organization to Administrator', ...);
 it('fails closed to Nobody when no membership store is configured', ...);
-it.each(['token', 'apiKey'])('refuses a %s principal', async (kind) => {
-  expect(await resolveTaskScope(principalOf(kind), memberships({})))
+it('scopes an operator token to every Task', async () => {
+  expect(await resolveTaskScope(principalOf('token'), memberships({})))
+    .toEqual({ _tag: 'Scoped', scope: { _tag: 'Operator', name: 'release-manager' } });
+});
+it('refuses an organization API key', async () => {
+  expect(await resolveTaskScope(principalOf('apiKey'), memberships({})))
     .toEqual({ _tag: 'Refused', reason: TASK_READ_REFUSAL });
+});
+it('lets an operator read Tasks of every Organization and with none', () => {
+  expect(mayReadTask({ _tag: 'Operator', name: 'ops' }, { organizationId: 'org_b' })).toBe(true);
+  expect(mayReadTask({ _tag: 'Operator', name: 'ops' }, {})).toBe(true);
 });
 it('lets a Member read only Tasks of the active Organization', () => {
   expect(mayReadTask(member('org_a'), { organizationId: 'org_a' })).toBe(true);
@@ -203,7 +225,8 @@ true; `roleGrants('unknown', 'policy', 'write')` is false.
 - [ ] **Step 2: Run them.** `(cd packages/api && aube exec vitest run src/task-access.test.ts)` and
       `(cd apps/web && aube exec nuxt prepare && aube exec vitest run --project unit test/unit/settings.test.ts)`.
       Expected: FAIL, module and export not found.
-- [ ] **Step 3: Implement.** `resolveTaskScope` reads `principal.account` and calls
+- [ ] **Step 3: Implement.** `kind: 'token'` maps to `Operator`, `kind: 'apiKey'` to `Refused`.
+      For a session, `resolveTaskScope` reads `principal.account` and calls
       `memberships.membership(activeOrganizationId, userId)` only when both exist. `roleGrants`
       generalises `managesOrganizationPolicy` over `organizationRoles` statements;
       `managesOrganizationPolicy(role)` becomes `roleGrants(role, 'policy', 'write')`.
@@ -245,8 +268,8 @@ dashboard.overview(): DashboardOverview
 
 - [ ] **Step 1: Write the failing tests** in `router.test.ts`. Add a `memberships` option to
       `client()` and a `session(activeOrganizationId)` helper whose `getSession` returns
-      `{ session: { id, activeOrganizationId }, user }`. Replace the fix branch's operator-token
-      read test.
+      `{ session: { id, activeOrganizationId }, user }`. Keep #91's operator-token read test and
+      its API-key refusal tests.
 
 ```ts
 it('lists only the Tasks of the active Organization', async () => {
@@ -263,8 +286,12 @@ it('answers absent for a Task of another Organization and audits the refusal', a
     target: { type: 'task', id: 'cz_b' } }]);
 });
 it('lists nothing for a session whose account left the active Organization', ...);
-it.each(['tasks.list', 'tasks.get', 'dashboard.overview'])(
-  'refuses an operator token on %s and audits it', ...); // rejects /may not read tasks/i
+it('lets an operator token list the Tasks of every Organization and with none', async () => {
+  // org_a, org_b and no-Organization Tasks stored
+  const { tasks } = await instrumented(() => operator().tasks.list());
+  expect(tasks.map((task) => task.id).toSorted()).toEqual(['cz_a', 'cz_b', 'cz_self']);
+});
+it('lets an app administrator session see Tasks with no Organization', ...); // org_a + cz_self
 it('counts only visible Tasks in the overview', async () => {
   // org_a: one needs-human; org_b: one running
   await expect(member('org_a').dashboard.overview()).resolves.toMatchObject({
@@ -283,8 +310,10 @@ it('never sends evidence or the changed-file snapshot', async () => {
 - [ ] **Step 3: Implement.** Add `readScope(context, action, target)` in `router.ts`: it calls
       `resolveTaskScope`, and on `Refused` audits a deny and throws `FORBIDDEN`. `tasks.get` audits a
       deny with action `task.get` when the Task exists but `mayReadTask` is false, then returns
-      `undefined`, the same answer as an unknown id. Update the docs: reads require a session and
-      return the active Organization's Tasks; Tasks with no Organization are for app administrators.
+      `undefined`, the same answer as an unknown id. Update the docs: reads require an
+      authenticated principal; an operator token reads every Task; a session reads the active
+      Organization's Tasks, and an app administrator's session also reads Tasks with no
+      Organization; an organization API key is refused.
 - [ ] **Step 4: Run them.** Same command, then `aube run test --filter=@code-zero/api`. Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(api): scope Task reads to the active Organization`
 
@@ -414,6 +443,8 @@ export interface TaskDetail extends DashboardTask {
 | Member of `org_a`, `approvesTasks`   | `running`, `org_a`               | `{ _tag: 'Closed', reason: 'not-awaiting-review' }` |
 | Member of `org_a`, not administrator | `needs-human`, no Organization   | `{ _tag: 'Closed', reason: 'administrators-only' }` |
 | `Administrator`                      | `needs-human`, no Organization   | `{ _tag: 'Open' }`                                  |
+| `Operator`                           | `needs-human`, `org_b`           | `{ _tag: 'Open' }`                                  |
+| `Operator`                           | `needs-human`, no Organization   | `{ _tag: 'Open' }`                                  |
 
 One `it.each` row per line of the table.
 
@@ -436,7 +467,8 @@ it('records one Approval when two decisions race', async () => {
   expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
 });
 it('refuses a member role and audits it', ...);             // rejects /owner or admin/i
-it('refuses an operator token', ...);                        // was allowed before; now FORBIDDEN
+it('lets an operator token decide a Task of any Organization, as today', ...);
+it('refuses an organization API key and audits it', ...);    // existing refusal stays
 it('answers NOT_FOUND for a Task of another Organization', ...);
 it('answers NOT_FOUND to a session whose account left the Organization', ...);
 it('returns the decision access with tasks.get', async () => {
@@ -456,7 +488,8 @@ inner store.
       `claimOnce`, and keep the delivery store on it. `PersistentTaskStore.claimApproval` claims
       `approvals:<taskId>`. `decideApproval` claims before it writes and returns a value; it never
       throws for the four outcomes. The router order is: API key refusal, `readScope`, visibility,
-      `decisionAccess`, `decideApproval`. Messages: `role` → "Deciding requires the owner or admin
+      `decisionAccess`, `decideApproval`. For an `Operator` scope, `decisionAccess` checks only the
+      approval and the status. Messages: `role` → "Deciding requires the owner or admin
       role in the Task's Organization"; `administrators-only` → "Only app administrators decide a
       Task with no Organization"; `Decided` and `AlreadyDecided` → "An Approval is final; this Task
       already has one". Each refusal is audited under `approval.decide`.
@@ -618,8 +651,7 @@ answers`{ status: 'refused', reason }`with status 200.`CODE_ZERO_CHECKOUT_PATH` 
 
 - [ ] **Step 1:** Run the five required checks. Expected: all PASS.
 - [ ] **Step 2:** Ask the owner, then push and open the pull request into `redesign` with the
-      `pr` skill. The body names the dependency on `fix/api-task-reads-require-session`, the
-      operator-token change, and carries a PR Lens diagram (it crosses `api`, `config`,
+      `pr` skill. The body names the dependency on #91 and #92 and carries a PR Lens diagram (it crosses `api`, `config`,
       `source-control`, `database` and `apps/web`).
 
 ---
@@ -1140,18 +1172,18 @@ A Task page shows the decision bar only for `decision._tag === 'Open'`, the reco
 
 ## Spec coverage
 
-| Spec item                                              | Task        |
-| ------------------------------------------------------ | ----------- |
-| Access: reads require a session, scoped (API change 5) | 1, 2, 3     |
-| Access: webhook resolves the Organization              | 5, 6        |
-| Access: no Organization → app administrators only      | 1, 4        |
-| Access: every refusal audited                          | 2, 4, 5, 16 |
-| API change 1 and decision 11                           | 4           |
-| Task data 1 (pull request, issue)                      | 12          |
-| Task data 2 (every Finding, location)                  | 9, 10       |
-| Task data 3 (diff base)                                | 11          |
-| Task data 4 (Check kind, pass or fail)                 | 8           |
-| Task data 5 (Mode at creation)                         | 12          |
-| Task data 6 (Organization)                             | 5, 6        |
-| Stored Tasks keep reading                              | 11, 12      |
-| API changes 2, 3, 4                                    | 14, 15, 16  |
+| Spec item                                                | Task        |
+| -------------------------------------------------------- | ----------- |
+| Access: reads require a principal, scoped (API change 5) | 1, 2, 3     |
+| Access: webhook resolves the Organization                | 5, 6        |
+| Access: no Organization → app administrators only        | 1, 4        |
+| Access: every refusal audited                            | 2, 4, 5, 16 |
+| API change 1 and decision 11                             | 4           |
+| Task data 1 (pull request, issue)                        | 12          |
+| Task data 2 (every Finding, location)                    | 9, 10       |
+| Task data 3 (diff base)                                  | 11          |
+| Task data 4 (Check kind, pass or fail)                   | 8           |
+| Task data 5 (Mode at creation)                           | 12          |
+| Task data 6 (Organization)                               | 5, 6        |
+| Stored Tasks keep reading                                | 11, 12      |
+| API changes 2, 3, 4                                      | 14, 15, 16  |
