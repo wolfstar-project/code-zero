@@ -132,8 +132,13 @@ const procedure = os.$context<RpcContext>();
 
 const API_KEY_APPROVAL_REFUSAL = 'An organization API key may not decide approvals';
 
+const API_KEY_READ_REFUSAL = 'An organization API key may not read tasks';
+
 /**
- * Mutations require an authenticated principal; reads stay open for the dashboard.
+ * Every procedure except `health` requires an authenticated principal.
+ *
+ * A stored task carries the findings, diffs and summaries of a repository that may be private, so
+ * reading one is gated like a mutation rather than left open for the dashboard.
  *
  * The identity itself comes from `authMiddleware`, which accepts either a static operator token
  * the transport pre-resolved or a Better Auth dashboard session. Logging it happens here rather
@@ -147,6 +152,27 @@ const authenticated = procedure.use(authMiddleware).use(({ context, next }) => {
   return next();
 });
 
+/**
+ * A read of stored tasks, for a session or an operator token.
+ *
+ * Reads are not yet scoped to an organization: every caller sees every organization's tasks. An
+ * organization API key is refused for that reason. It is a credential pasted into one
+ * organization's CI secret, and no caller reads tasks with one: `tasks.create` already answers
+ * with the finished result. The refusal is audited like the approval refusal below.
+ */
+function taskRead(action: string) {
+  return authenticated.use(({ context, next }) => {
+    if (context.principal.kind === 'apiKey') {
+      useLogger().audit.deny(API_KEY_READ_REFUSAL, {
+        actor: principalActor(context.principal),
+        action,
+      });
+      throw new ORPCError('FORBIDDEN', { message: API_KEY_READ_REFUSAL });
+    }
+    return next();
+  });
+}
+
 export const rpcRouter = {
   health: procedure
     .meta(
@@ -159,7 +185,7 @@ export const rpcRouter = {
     )
     .handler(() => health()),
   dashboard: {
-    overview: procedure
+    overview: taskRead('dashboard.read')
       .meta(
         openapi({
           method: 'GET',
@@ -171,12 +197,12 @@ export const rpcRouter = {
       .handler(async ({ context }) => dashboardOverview(await context.store.list())),
   },
   tasks: {
-    list: procedure
+    list: taskRead('task.list')
       .meta(
         openapi({ method: 'GET', path: '/tasks', tags: ['Tasks'], summary: 'List task history' }),
       )
       .handler(({ context }) => listTasks(context.store)),
-    get: procedure
+    get: taskRead('task.get')
       .meta(
         openapi({
           method: 'GET',
