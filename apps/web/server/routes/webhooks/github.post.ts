@@ -59,8 +59,9 @@ export default defineEventHandler(async (event) => {
   if (outcome.status === 'ignored') return { status: 'ignored', reason: outcome.reason };
   // A refused delivery created no Task. It answers 200, so the provider does not redeliver it.
   // This route has no request logger, so it writes the denied record to the audit store itself:
-  // the trail keeps a refusal like a grant. A failed write fails the request, and the provider's
-  // redelivery is refused and audited again.
+  // the trail keeps a refusal like a grant. A failed write answers 500, so the gap shows in the
+  // delivery log. GitHub does not redeliver on its own; a manual redelivery is refused and audited
+  // again.
   if (outcome.status === 'refused') {
     const id = `audit_${globalThis.crypto.randomUUID()}`;
     try {
