@@ -59,6 +59,20 @@ export interface WebhookDelivery {
 }
 
 /**
+ * Which Installation sent a delivery, and for which repository, in the provider's own identifiers.
+ *
+ * Read from the untrusted payload only after its signature verified. It names where to look up the
+ * delivery's Organization; it grants nothing by itself.
+ */
+export interface DeliveryScope {
+  readonly provider: string;
+  /** The provider's identifier for the Installation, as a decimal string. */
+  readonly installationId: string;
+  /** The provider's identifier for the repository, as a decimal string. */
+  readonly repositoryId: string;
+}
+
+/**
  * Identifies the change request a run reports against, in provider-neutral terms.
  *
  * `owner` is the provider's namespace: a GitHub owner, a GitLab namespace path, a Bitbucket

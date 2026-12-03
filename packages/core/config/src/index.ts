@@ -30,6 +30,7 @@ export {
   effectiveExecution,
   EXECUTION_LIMITS,
   isModeAllowed,
+  narrowerMode,
   noOrganizationLimits,
   organizationLimitsAbovePlan,
   organizationLimitsDocument,

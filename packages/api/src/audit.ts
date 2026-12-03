@@ -220,6 +220,28 @@ export function auditLogDrain(options: AuditLogPipelineOptions): DrainFn {
   };
 }
 
+/**
+ * The denied record of a webhook delivery that created no Task.
+ *
+ * The webhook route has no request logger, so no wide event carries this refusal to the drain. The
+ * route appends this record to the audit store itself, and the trail keeps refusals like grants.
+ */
+export function webhookRefusalEvent(
+  outcome: { readonly reason: string; readonly repository: string },
+  at: string,
+  id: string,
+): AuditEvent {
+  return {
+    id,
+    occurredAt: at,
+    actor: { type: 'system', id: 'github-webhook' },
+    action: 'task.create',
+    outcome: 'denied',
+    reason: outcome.reason,
+    target: { type: 'repository', id: outcome.repository },
+  };
+}
+
 function auditStorageKey(event: AuditEvent): string {
   return `${AUDIT_PREFIX}${event.occurredAt}:${event.id}`;
 }

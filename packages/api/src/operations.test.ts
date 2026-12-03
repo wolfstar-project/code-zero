@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import { defaultDeploymentSettings, type DeploymentSettings } from '@code-zero/config';
+import {
+  defaultDeploymentSettings,
+  type DeploymentSettings,
+  type Edition,
+} from '@code-zero/config';
 import {
   RunnerPool,
   type Runner,
@@ -13,8 +17,10 @@ import {
   type SandboxRequest,
 } from '@code-zero/runner';
 import type { EvidenceBundle } from '@code-zero/shared';
+import type { DeliveryScope } from '@code-zero/source-control';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { webhookRefusalEvent } from './audit.js';
 import {
   MemoryTaskStore,
   PersistentDeliveryClaimStore,
@@ -38,8 +44,10 @@ import {
   statusTokenFromEnvironment,
   taskInput,
   tasks,
+  type WebhookOptions,
   type WebhookOutcome,
 } from './operations.js';
+import type { DeliveryLookup } from './webhook-owner.js';
 
 const secret = 'webhook-secret-value';
 const MODE_ERROR = /mode/i;
@@ -1025,6 +1033,192 @@ describe('ingestWebhook issue tasks', () => {
       reason: 'This delivery is already claimed by an in-flight run',
     });
     expect(tasks.size).toBe(0);
+  });
+});
+
+const DELIVERY_SCOPE: DeliveryScope = {
+  provider: 'github',
+  installationId: '42',
+  repositoryId: '7',
+};
+
+/** Webhook owners that answer every delivery with one lookup, and record each scope asked about. */
+function ownersOf(lookup: DeliveryLookup, edition: Edition = 'cloud') {
+  const asked: DeliveryScope[] = [];
+  const owners: NonNullable<WebhookOptions['owners']> = {
+    edition,
+    scope: () => DELIVERY_SCOPE,
+    lookup: async (scope) => {
+      asked.push(scope);
+      return lookup;
+    },
+  };
+  return { owners, asked };
+}
+
+function chosen(organizationId: string, mode: 'observe' | 'suggest', limits: unknown = null) {
+  return ownersOf({ _tag: 'Chosen', organizationId, mode, limits });
+}
+
+/** A durable claim store that records every key claimed, so a test can assert none was. */
+function recordingClaims() {
+  const claimed: string[] = [];
+  const claims: DeliveryClaimStore = {
+    claim: async (key) => {
+      claimed.push(key);
+      return { claimed: true, outcome: null };
+    },
+    complete: async () => undefined,
+    release: async () => undefined,
+  };
+  return { claims, claimed };
+}
+
+/** A pull request opened on a repository whose policy enables proactive review in `suggest`. */
+async function proactiveDelivery() {
+  await writeFile(
+    join(checkout, '.code-zero.yml'),
+    'version: 1\nproactive:\n  enabled: true\nmode: suggest\n',
+    'utf8',
+  );
+  return githubDelivery(
+    'pull_request',
+    JSON.stringify({
+      action: 'opened',
+      installation: { id: 42 },
+      repository: { id: 7, name: 'app', owner: { login: 'acme' } },
+      pull_request: { number: 7, base: { sha: 'b'.repeat(40) }, head: { sha: 'a'.repeat(40) } },
+    }),
+  );
+}
+
+describe('ingestWebhook owners', () => {
+  let store: MemoryTaskStore;
+  const options = () => ({
+    providers: [{ kind: 'github' as const, secret }],
+    checkoutPath: checkout,
+    store,
+    deliveries: new Map<string, Promise<WebhookOutcome>>(),
+  });
+
+  beforeEach(() => {
+    store = new MemoryTaskStore();
+  });
+
+  it('records the Organization and narrows the Mode to the repository’s', async () => {
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: chosen('org_a', 'observe').owners,
+    });
+    const [task] = await store.list();
+    expect(outcome.status).toBe('accepted');
+    expect(task?.organizationId).toBe('org_a');
+    expect(task?.evidence?.mode).toBe('observe');
+  });
+
+  it('holds the run to the limits its Organization stored', async () => {
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: chosen('org_a', 'suggest', { allowed_modes: ['observe'] }).owners,
+    });
+    expect(outcome).toEqual({
+      status: 'ignored',
+      reason: 'The deployment settings do not allow suggest runs',
+    });
+    expect(await store.list()).toEqual([]);
+  });
+
+  it('creates no Task for a repository the Organization removed', async () => {
+    const { claims, claimed } = recordingClaims();
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      deliveryClaims: claims,
+      owners: ownersOf({ _tag: 'NotChosen', organizationId: 'org_a' }).owners,
+    });
+    expect(outcome).toMatchObject({ status: 'refused', repository: 'acme/app' });
+    expect(await store.list()).toEqual([]);
+    expect(claimed).toEqual([]);
+  });
+
+  it('creates no Task through a suspended Installation', async () => {
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: ownersOf({ _tag: 'Suspended', organizationId: 'org_a' }).owners,
+    });
+    expect(outcome).toMatchObject({ status: 'refused', repository: 'acme/app' });
+    expect(await store.list()).toEqual([]);
+  });
+
+  it('refuses a review delivery the managed cloud cannot place in an Organization', async () => {
+    const outcome = await ingestWebhook(githubDelivery('pull_request_review', reviewPayload()), {
+      ...options(),
+      owners: ownersOf({ _tag: 'Unattached' }).owners,
+    });
+    expect(outcome).toMatchObject({ status: 'refused', repository: 'acme/app' });
+    expect(await store.list()).toEqual([]);
+  });
+
+  it('applies the same owner to an issue delivery', async () => {
+    await writeFile(
+      join(checkout, '.code-zero.yml'),
+      'version: 1\nissues:\n  enabled: true\n',
+      'utf8',
+    );
+    await bindCheckout();
+    const accepted = await ingestWebhook(issuesDelivery(issuePayload()), {
+      ...options(),
+      owners: chosen('org_a', 'observe').owners,
+    });
+    expect(accepted.status).toBe('accepted');
+    expect((await store.list()).map((task) => task.organizationId)).toEqual(['org_a']);
+
+    const { claims, claimed } = recordingClaims();
+    const refused = await ingestWebhook(issuesDelivery(issuePayload({ number: 13 })), {
+      ...options(),
+      deliveryClaims: claims,
+      owners: ownersOf({ _tag: 'NotChosen', organizationId: 'org_a' }).owners,
+    });
+    expect(refused).toMatchObject({ status: 'refused', repository: 'acme/app' });
+    expect(await store.list()).toHaveLength(1);
+    expect(claimed).toEqual([]);
+  });
+
+  it('ignores a delivery that is not actionable, with no owner lookup', async () => {
+    const { owners, asked } = ownersOf({ _tag: 'Unattached' });
+    const outcome = await ingestWebhook(githubDelivery('ping', JSON.stringify({ zen: 'hi' })), {
+      ...options(),
+      owners,
+    });
+    expect(outcome.status).toBe('ignored');
+    expect(asked).toEqual([]);
+  });
+
+  it('keeps a self-hosted delivery as deployment work without asking for an owner', async () => {
+    const { owners, asked } = ownersOf(
+      { _tag: 'NotChosen', organizationId: 'org_a' },
+      'self-hosted',
+    );
+    const outcome = await ingestWebhook(await proactiveDelivery(), { ...options(), owners });
+    const [task] = await store.list();
+    expect(outcome.status).toBe('accepted');
+    expect(task?.organizationId).toBeUndefined();
+    expect(task?.evidence?.mode).toBe('suggest');
+    expect(asked).toEqual([]);
+  });
+
+  it('builds the denied audit record of a refused delivery', () => {
+    const at = '2026-12-03T10:00:00.000Z';
+    expect(
+      webhookRefusalEvent({ reason: 'not chosen', repository: 'acme/app' }, at, 'audit_1'),
+    ).toMatchObject({
+      id: 'audit_1',
+      occurredAt: at,
+      actor: { type: 'system', id: 'github-webhook' },
+      action: 'task.create',
+      outcome: 'denied',
+      reason: 'not chosen',
+      target: { type: 'repository', id: 'acme/app' },
+    });
   });
 });
 

@@ -52,5 +52,7 @@ export default defineEventHandler(async (event) => {
     return { status: 'rejected' };
   }
   if (outcome.status === 'ignored') return { status: 'ignored', reason: outcome.reason };
+  // A refused delivery created no Task. It answers 200, so the provider does not redeliver it.
+  if (outcome.status === 'refused') return { status: 'refused', reason: outcome.reason };
   return { status: 'accepted', taskId: outcome.result.id };
 });

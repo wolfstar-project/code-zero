@@ -63,6 +63,7 @@ export {
   auditLogPlugins,
   MemoryAuditLogStore,
   PersistentAuditLogStore,
+  webhookRefusalEvent,
   type AuditActor,
   type AuditEvent,
   type AuditLogPage,
@@ -129,4 +130,5 @@ export {
   type TaskScopeResult,
 } from './task-access.js';
 export { decisionAccess, type DecisionAccess, type DecisionRefusal } from './approval-access.js';
+export { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-owner.js';
 export { FileKeyValueStorage } from './storage.js';

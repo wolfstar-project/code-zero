@@ -3,9 +3,12 @@ import { createHash } from 'node:crypto';
 import { CodeZero } from '@code-zero/agent';
 import {
   applyDeploymentSettings,
+  defaultDeploymentSettings,
   isModeAllowed,
   loadConfig,
   mayModifyRepository,
+  narrowerMode,
+  type Edition,
 } from '@code-zero/config';
 import { isSubscriptionProviderEnabled, modelFromEnvironment } from '@code-zero/models';
 import {
@@ -42,6 +45,7 @@ import {
   reviewInputFromEvent,
   type BranchFile,
   type ChangeRequestRef,
+  type DeliveryScope,
   type IssueTask,
   type ProviderKind,
   type ReviewEvent,
@@ -60,6 +64,7 @@ import {
 } from './control-plane.js';
 import { runExecution, scheduleLimits, type RunPolicy } from './settings.js';
 import { claudeCodeProcessSpawner, claudeCodeRefusalReason } from './subscription-isolation.js';
+import { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-owner.js';
 
 const TRAILING_SLASH = /\/$/u;
 
@@ -431,11 +436,24 @@ export interface WebhookOptions {
   deliveryClaims?: DeliveryClaimStore;
   /** The deployment's settings every run this delivery starts is held to. */
   policy?: RunPolicy;
+  /**
+   * Who owns each delivery. Without it every delivery is the deployment's own work, as a
+   * self-hosted install with a single checkout has always run.
+   */
+  owners?: {
+    readonly edition: Edition;
+    /** What the store knows about the Installation and repository a delivery names. */
+    readonly lookup: (scope: DeliveryScope) => Promise<DeliveryLookup>;
+    /** The Installation and repository the verified payload names, or null when it names none. */
+    readonly scope: (payload: unknown) => DeliveryScope | null;
+  };
 }
 
 export type WebhookOutcome =
   | { status: 'rejected'; reason: string }
   | { status: 'ignored'; reason: string }
+  /** No Organization may own this delivery, so it created no Task. The caller audits it. */
+  | { status: 'refused'; reason: string; repository: string }
   | {
       status: 'accepted';
       result: TaskResult;
@@ -493,14 +511,20 @@ export async function ingestWebhook(
   );
   if (!event) return { status: 'ignored', reason: 'No actionable review feedback in this event' };
 
-  let mode: ReviewInput['mode'] = 'observe';
+  // The owner is known before any claim, so a refused delivery leaves nothing standing.
+  const owner = await deliveryOwner(payload, options);
+  if (owner._tag === 'Refused')
+    return refusedDelivery(owner.reason, event.changeRequest.owner, event.changeRequest.repo);
+
+  let requested: ReviewInput['mode'] = 'observe';
   if (event.trigger === 'proactive') {
     const config = await loadConfig(options.checkoutPath);
     if (!config.proactive.enabled)
       return { status: 'ignored', reason: 'Proactive review is disabled by repository policy' };
-    mode = config.mode;
+    requested = config.mode;
   }
-  const refusal = settingsRefusal(options, mode);
+  const { mode, options: owned } = ownedRun(owner, requested, options);
+  const refusal = settingsRefusal(owned, mode);
   if (refusal) return refusal;
 
   // A proactive trigger is unrequested work started on the delivery's own say-so — the same
@@ -519,7 +543,7 @@ export async function ingestWebhook(
       };
     }
     try {
-      const outcome = await runReviewEvent(event, mode, options);
+      const outcome = await runReviewEvent(event, mode, owned);
       // Best effort: a lost outcome write must not fail the finished run, and the standing claim
       // marker still stops a duplicate; the redelivery is then declined instead of replayed.
       await options.deliveryClaims.complete(key, outcome).catch(() => undefined);
@@ -532,7 +556,49 @@ export async function ingestWebhook(
     }
   }
 
-  return runReviewEvent(event, mode, options);
+  return runReviewEvent(event, mode, owned);
+}
+
+/**
+ * Who owns a delivery that parsed into actionable work.
+ *
+ * A self-hosted delivery is the deployment's own work, so the store is never asked about it.
+ */
+async function deliveryOwner(payload: unknown, options: WebhookOptions): Promise<WebhookOwner> {
+  const { owners } = options;
+  if (!owners) return { _tag: 'Deployment' };
+  const scope = owners.edition === 'cloud' ? owners.scope(payload) : null;
+  const lookup = scope ? await owners.lookup(scope) : null;
+  return webhookOwner(owners.edition, scope, lookup);
+}
+
+/**
+ * The Mode and options a delivery runs under once an owner accepted it.
+ *
+ * An Organization's run takes the narrower of the requested Mode and the repository's, and is held
+ * to the Organization's limits. Without deployment settings it starts from the defaults, which
+ * are today's behaviour.
+ */
+function ownedRun(
+  owner: Exclude<WebhookOwner, { _tag: 'Refused' }>,
+  requested: ReviewInput['mode'],
+  options: WebhookOptions,
+): { mode: ReviewInput['mode']; options: WebhookOptions } {
+  if (owner._tag === 'Deployment') return { mode: requested, options };
+  return {
+    mode: narrowerMode(requested, owner.mode),
+    options: {
+      ...options,
+      policy: {
+        ...(options.policy ?? { settings: defaultDeploymentSettings }),
+        organization: { id: owner.organizationId, limits: owner.limits },
+      },
+    },
+  };
+}
+
+function refusedDelivery(reason: string, owner: string, repo: string): WebhookOutcome {
+  return { status: 'refused', reason, repository: `${owner}/${repo}` };
 }
 
 /**
@@ -619,7 +685,12 @@ async function ingestIssueEvent(
     ...(options.ignoreAuthors ? { ignoreAuthors: options.ignoreAuthors } : {}),
   });
   if (!task) return { status: 'ignored', reason: 'No actionable issue task in this event' };
-  const refusal = settingsRefusal(options, config.mode);
+  // The owner is known before any claim, so a refused delivery leaves nothing standing.
+  const owner = await deliveryOwner(payload, options);
+  if (owner._tag === 'Refused')
+    return refusedDelivery(owner.reason, task.issue.owner, task.issue.repo);
+  const { mode, options: owned } = ownedRun(owner, config.mode, options);
+  const refusal = settingsRefusal(owned, mode);
   if (refusal) return refusal;
 
   const identity = await new LocalRunner(options.checkoutPath).originRepository();
@@ -653,8 +724,8 @@ async function ingestIssueEvent(
   }
   const outcome = runIssueTask(
     task,
-    { mode: config.mode, validationComment: config.issues.validationComment },
-    options,
+    { mode, validationComment: config.issues.validationComment },
+    owned,
   );
   deliveries.set(key, outcome);
   try {

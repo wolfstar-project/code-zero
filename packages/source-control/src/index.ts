@@ -5,6 +5,7 @@ export {
   runOutcome,
   toPullRequestRef,
   type ChangeRequestRef,
+  type DeliveryScope,
   type ParseOptions,
   type ProviderCapabilities,
   type ProviderKind,
