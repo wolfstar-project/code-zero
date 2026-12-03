@@ -2,6 +2,9 @@
 defineProps<{
   class?: string;
 }>();
+
+// The header and the footer both render the mark, so each instance needs its own mask id.
+const maskId = `cz-square-cut-${useId()}`;
 </script>
 
 <template>
@@ -16,63 +19,31 @@ defineProps<{
     <title>{{ site.name }}</title>
     <g class="cz">
       <defs>
-        <mask
-          id="cutm"
-          maskUnits="userSpaceOnUse"
-          x="-34.611"
-          y="-184.32"
-          width="581.222"
-          height="880.64"
-        >
-          <rect x="-34.611" y="-184.32" width="581.222" height="880.64" fill="#fff" />
-          <g fill="#000">
-            <rect
-              x="-74.24"
-              y="219.735"
-              width="660.48"
-              height="72.53"
-              transform="rotate(-62 256 256)"
-            />
+        <mask :id="maskId">
+          <rect width="512" height="512" fill="#fff" />
+          <g
+            fill="none"
+            stroke="#000"
+            stroke-linecap="square"
+            stroke-linejoin="miter"
+            stroke-width="52"
+          >
+            <path d="M136 90H90v332h46" />
+            <g transform="matrix(-1 0 0 1 512 0)">
+              <path d="M136 90H90v332h46" />
+            </g>
+            <rect x="198" y="166" width="116" height="180" rx="44" />
           </g>
         </mask>
-        <clipPath id="clipm">
-          <path
-            d="M105.587,181.146A150.413,150.413 0 0 1 406.413,181.146L406.413,330.854A150.413,150.413 0 0 1 105.587,330.854Z"
-          />
-        </clipPath>
       </defs>
-      <g mask="url(#cutm)" fill="none" stroke-width="51.077">
-        <path
-          class="ink-s"
-          d="M256,61.379A119.767,119.767 0 0 1 375.767,181.146L375.767,330.854A119.767,119.767 0 0 1 136.233,330.854L136.233,181.146A119.767,119.767 0 0 1 256,61.379Z"
-          stroke-opacity=".45"
-          stroke-dasharray="0 9.204 113.083 149.901 113.083 281.393 113.083 149.901 113.083 9.204"
-        />
-        <path
-          class="ink-s"
-          d="M256,61.379A119.767,119.767 0 0 1 375.767,181.146L375.767,330.854A119.767,119.767 0 0 1 136.233,330.854L136.233,181.146A119.767,119.767 0 0 1 256,61.379Z"
-          stroke-dasharray="0 140.696 113.083 149.901 113.083 18.409 113.083 149.901 113.083 140.696"
-        />
-      </g>
-      <g class="acc" clip-path="url(#clipm)">
-        <rect
-          x="-74.24"
-          y="235.058"
-          width="660.48"
-          height="41.883"
-          transform="rotate(-62 256 256)"
-        />
-      </g>
+      <rect width="512" height="512" rx="96" fill="currentColor" :mask="`url(#${maskId})`" />
     </g>
   </svg>
 </template>
 
 <style>
-/* The whole mark is `ink`, so it follows the scheme through the shared tokens. */
-.cz .ink-s {
-  stroke: var(--cz-ink);
-}
-.cz .acc {
-  fill: var(--cz-ink);
+/* The tile is `ink`, so the mark follows the scheme through the shared tokens. */
+.cz {
+  color: var(--cz-ink);
 }
 </style>
