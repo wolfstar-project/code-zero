@@ -202,8 +202,8 @@ export interface InstalledAccount {
   readonly type: string;
 }
 export type InstallationClaim =
-  | { readonly _tag: "Verified"; readonly account: InstalledAccount }
-  | { readonly _tag: "NotVerified" };
+  | { readonly _tag: 'Verified'; readonly account: InstalledAccount }
+  | { readonly _tag: 'NotVerified' };
 export interface InstallationRepository {
   readonly externalId: string;
   readonly owner: string;
@@ -289,10 +289,10 @@ export function removeInstallation(
 ): Promise<boolean>; // cascades to organization_repository
 // apps/web/server/utils/installations.ts
 export type InstallationSettings =
-  | { readonly _tag: "Off" } // no variable set
-  | { readonly _tag: "Incomplete"; readonly missing: readonly string[] }
+  | { readonly _tag: 'Off' } // no variable set
+  | { readonly _tag: 'Incomplete'; readonly missing: readonly string[] }
   | {
-      readonly _tag: "On";
+      readonly _tag: 'On';
       readonly github: GithubAppInstallationsOptions;
       readonly stateSecret: string;
     };
@@ -362,11 +362,11 @@ Organization and `null` for another Organization; `removeInstallation` returns `
 ```ts
 export type CallbackOutcome =
   | {
-      readonly _tag: "Complete";
+      readonly _tag: 'Complete';
       readonly input: { state: string; installationId: string; code: string };
     }
-  | { readonly _tag: "Requested" } // setup_action=request: a GitHub owner must approve first
-  | { readonly _tag: "Invalid" };
+  | { readonly _tag: 'Requested' } // setup_action=request: a GitHub owner must approve first
+  | { readonly _tag: 'Invalid' };
 export function callbackOutcome(query: LocationQuery): CallbackOutcome;
 /** Where the callback sends the Member after `installations.complete`. PR 5 and 7 read `installation`. */
 export function afterInstallPath(installation: { id: string }): string; // '/?installation=<id>'
@@ -409,7 +409,7 @@ it('refuses a missing code, state or id, and repeated values', ...); // code: ['
 
 ```ts
 export type InstallationChange = {
-  readonly _tag: "Suspended" | "Unsuspended" | "Deleted";
+  readonly _tag: 'Suspended' | 'Unsuspended' | 'Deleted';
   readonly installationId: string;
 };
 export function githubInstallationChange(
@@ -451,7 +451,7 @@ export function installationChangeEvent(
 - Produces:
 
 ```ts
-export type DashboardScenario = "busy" | "empty" | "member";
+export type DashboardScenario = 'busy' | 'empty' | 'member';
 /** busy: 23 Tasks, 3 `needs-human` without an Approval, mixed Modes, Checks, Findings, one legacy Task. */
 export function scenarioOverview(scenario: DashboardScenario, now: Date): DashboardOverview;
 export function scenarioDetail(scenario: DashboardScenario, id: string): TaskDetail | undefined;
@@ -517,19 +517,19 @@ Create with `wt switch --create feat/dashboard-shell --base origin/feat/dashboar
 ```ts
 export interface DashboardOverviewState {
   overview: ComputedRef<DashboardOverview>; // empty overview until the first answer
-  live: ComputedRef<"live" | "stale" | "connecting">;
+  live: ComputedRef<'live' | 'stale' | 'connecting'>;
   refresh(): Promise<void>;
 }
 export function useDashboardOverview(): DashboardOverviewState; // one query key for the whole app
 /** Called once, by the default layout: runs `useLiveOverview` and writes `useState('dashboard-live')`. */
 export function useDashboardStream(): void;
-export type NavigationKey = "inbox" | "tasks" | "repositories" | "audit";
+export type NavigationKey = 'inbox' | 'tasks' | 'repositories' | 'audit';
 export interface NavigationEntry {
   key: NavigationKey;
   to: string;
   icon: string;
   labelKey: string;
-  count: { value: number; tone: "accent" | "neutral" } | null;
+  count: { value: number; tone: 'accent' | 'neutral' } | null;
 }
 export function navigationEntries(input: {
   overview: DashboardOverview;
@@ -683,7 +683,7 @@ test('opens the drawer on a phone and reaches every entry', ...); // 390×844, 4
 - Produces:
 
 ```ts
-export const userSettingsSections: readonly ["profile", "security", "sessions", "preferences"];
+export const userSettingsSections: readonly ['profile', 'security', 'sessions', 'preferences'];
 export type UserSettingsSection = (typeof userSettingsSections)[number];
 export function parseUserSettingsSection(value: unknown): UserSettingsSection | null; // null → 404
 /** Where Esc and the close button go: the page the overlay opened over, else the Inbox. */
@@ -756,19 +756,19 @@ export function inboxTasks(tasks: readonly DashboardTask[]): DashboardTask[];
 /** Newest `updatedAt` first, at most `limit` (the Inbox passes 20). */
 export function recentTasks(tasks: readonly DashboardTask[], limit: number): DashboardTask[];
 /** Mirrors `checkOutcome` from @code-zero/shared: exit code 0 passes. */
-export function checkPassed(check: Pick<CheckResult, "exitCode">): boolean;
+export function checkPassed(check: Pick<CheckResult, 'exitCode'>): boolean;
 export function checkTally(
   checks: readonly CheckResult[],
 ): { passed: number; failed: number } | null; // null: no Check
 export function findingTally(
   findings: readonly Finding[],
-): Record<"accepted" | "rejected" | "inconclusive", number>;
+): Record<'accepted' | 'rejected' | 'inconclusive', number>;
 /** Mirrors `primaryFinding`: first accepted, else first, else null. */
 export function leadFinding(findings: readonly Finding[]): Finding | null;
 /** `#482 Refresh tokens…` from a pull request, `issue #12 …` from an issue, null without a subject. */
 export function subjectLine(
   subject: TaskSubject | undefined,
-): { kind: "pull-request" | "issue"; number: number; title: string | null } | null;
+): { kind: 'pull-request' | 'issue'; number: number; title: string | null } | null;
 /** Tokens and spend of Tasks created on the viewer's local day of `now`. */
 export function todayUsage(
   tasks: readonly DashboardTask[],
@@ -820,19 +820,19 @@ it('reads a legacy Task without result, subject or mode', ...); // no throw, nul
 
 ```ts
 export type DecisionView =
-  | { readonly _tag: "Open" }
-  | { readonly _tag: "Recorded"; readonly approval: TaskApproval }
-  | { readonly _tag: "Disabled"; readonly reasonKey: string } // i18n key per DecisionRefusal
-  | { readonly _tag: "None" }; // not-awaiting-review and no approval: no bar
+  | { readonly _tag: 'Open' }
+  | { readonly _tag: 'Recorded'; readonly approval: TaskApproval }
+  | { readonly _tag: 'Disabled'; readonly reasonKey: string } // i18n key per DecisionRefusal
+  | { readonly _tag: 'None' }; // not-awaiting-review and no approval: no bar
 export function decisionView(access: DecisionAccess): DecisionView;
-export type DecisionFailure = "forbidden" | "gone" | "not-waiting" | "already-decided" | "unknown";
+export type DecisionFailure = 'forbidden' | 'gone' | 'not-waiting' | 'already-decided' | 'unknown';
 export function decisionFailure(error: unknown): DecisionFailure; // ORPCError code → value
 export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): {
   detail: ComputedRef<TaskDetail | undefined>;
   view: ComputedRef<DecisionView>;
   pending: Readonly<Ref<boolean>>;
   failure: Readonly<Ref<DecisionFailure | null>>;
-  decide(input: { decision: "approved" | "rejected"; comment: string }): Promise<void>;
+  decide(input: { decision: 'approved' | 'rejected'; comment: string }): Promise<void>;
 };
 // TaskInspector: props { taskId?: string }; emits nothing; reads the overview Task and useTaskDecision
 ```
@@ -973,7 +973,7 @@ Create with `wt switch --create feat/dashboard-task-page --base origin/feat/dash
 ```ts
 // packages/ui/layer/types.ts: line numbers are optional, so today's callers keep working
 export interface DiffLine {
-  _tag: "context" | "added" | "removed";
+  _tag: 'context' | 'added' | 'removed';
   text: string;
   oldLine?: number;
   newLine?: number;
@@ -982,7 +982,7 @@ export interface DiffLine {
 // apps/web
 export type FileDiffView =
   | {
-      readonly _tag: "Diff";
+      readonly _tag: 'Diff';
       readonly path: string;
       readonly added: number;
       readonly removed: number;
@@ -993,7 +993,7 @@ export type FileDiffView =
         lines: DiffLine[];
       }[];
     }
-  | { readonly _tag: "Unavailable"; readonly path: string; readonly reason: string };
+  | { readonly _tag: 'Unavailable'; readonly path: string; readonly reason: string };
 export function fileDiff(change: TaskFileChange, context?: number): FileDiffView; // context default 3
 /** The hunk whose base range overlaps the Finding's lines; null when the file has none. */
 export function hunkFor(
@@ -1183,8 +1183,8 @@ Create with `wt switch --create feat/dashboard-lists --base origin/feat/dashboar
 
 ```ts
 /** URL query names: repository, state (repeatable), mode (repeatable), from, to, after. Invalid values drop out. */
-export function taskFiltersFromQuery(query: LocationQuery): Omit<TaskListInput, "limit">;
-export function queryFromTaskFilters(filters: Omit<TaskListInput, "limit">): LocationQueryRaw;
+export function taskFiltersFromQuery(query: LocationQuery): Omit<TaskListInput, 'limit'>;
+export function queryFromTaskFilters(filters: Omit<TaskListInput, 'limit'>): LocationQueryRaw;
 ```
 
 Page: the same `TaskTable`, filters for repository (`CzInput`, exact name), state and Mode
@@ -1281,10 +1281,10 @@ existing forbidden state.
 export interface RepositoryRow {
   id: string;
   name: string;
-  mode: "observe" | "suggest";
+  mode: 'observe' | 'suggest';
   lastTask: { id: string; updatedAt: string } | null;
   tasksThisWeek: number;
-  installation: "active" | "suspended" | "missing";
+  installation: 'active' | 'suspended' | 'missing';
 }
 /** Tasks match a repository by `subject.owner/subject.repo`; a Task without a subject matches none. */
 export function repositoryRows(input: {
@@ -1360,7 +1360,7 @@ Create with `wt switch --create feat/dashboard-organization --base origin/feat/d
 export function organizationDevRoutes(dev: boolean): NuxtPage[]; // [] in production; child 'billing' in dev
 // modules/organizations/utils/sections.ts
 export type OrganizationSection =
-  "general" | "members" | "installations" | "deployment" | "billing";
+  'general' | 'members' | 'installations' | 'deployment' | 'billing';
 export function organizationSections(input: {
   dev: boolean;
   installations: boolean;
@@ -1487,18 +1487,18 @@ Create with `wt switch --create feat/dashboard-onboarding --base origin/feat/das
 - Produces:
 
 ```ts
-export type StepState = "done" | "current" | "waiting";
+export type StepState = 'done' | 'current' | 'waiting';
 export type Onboarding =
-  | { readonly _tag: "Hidden" } // the Organization has a Task
-  | { readonly _tag: "SelfHosted" } // no installation service: one step
+  | { readonly _tag: 'Hidden' } // the Organization has a Task
+  | { readonly _tag: 'SelfHosted' } // no installation service: one step
   | {
-      readonly _tag: "Checklist";
+      readonly _tag: 'Checklist';
       readonly done: number;
       readonly readOnly: boolean;
       readonly steps: readonly [
-        { key: "install"; state: StepState },
-        { key: "choose"; state: StepState },
-        { key: "wait"; state: StepState },
+        { key: 'install'; state: StepState },
+        { key: 'choose'; state: StepState },
+        { key: 'wait'; state: StepState },
       ];
     };
 export function onboarding(input: {
