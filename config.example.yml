@@ -22,9 +22,9 @@
 # does not stop the dashboard from loading. The settings sections at the end are stricter.
 
 control_plane:
-  # Origins allowed to read /api/v1/** cross-origin via CORS. Empty by default: `tasks.list`,
-  # `tasks.get` and `health` are unauthenticated by design, so letting a browser read their
-  # responses from another origin is an explicit opt-in, not the default.
+  # Origins allowed to read /api/v1/** cross-origin via CORS. Empty by default: `health` needs no
+  # credential, and a browser on another site that holds a bearer token is a grant that has to be
+  # written down, so cross-origin access is an explicit opt-in.
   origins: []
   #  - https://ops.example.com
 

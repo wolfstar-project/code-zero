@@ -43,8 +43,8 @@ export interface DeploymentConfig {
     /**
      * Origins allowed to read `/api/v1/**` cross-origin.
      *
-     * Empty by default: `tasks.list`, `tasks.get`, and `health` are unauthenticated by design, so
-     * letting a browser on another site read them is a grant that has to be written down.
+     * Empty by default: `health` needs no credential, and letting a browser on another site call
+     * the rest with a bearer token is a grant that has to be written down.
      */
     origins: readonly string[];
     /**

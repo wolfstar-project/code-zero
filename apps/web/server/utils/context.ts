@@ -25,8 +25,8 @@ const BEARER_PREFIX = 'Bearer ';
  *
  * `principal` is resolved eagerly because it is a constant-time comparison against the configured
  * operator tokens. A session or an API key is not: `packages/api`'s `authMiddleware` performs that
- * lookup, and only for procedures that require an identity, so an anonymous read never queries the
- * authentication store. A bearer value is treated as an API key only when it matched no operator
+ * lookup, and only for procedures that require an identity, so an anonymous `health` check never
+ * queries the authentication store. A bearer value is treated as an API key only when it matched no operator
  * token and carries the key prefix, so an operator token never reaches the key store.
  *
  * Which checkout a run may target is asked of `repositories` per request rather than fixed at
