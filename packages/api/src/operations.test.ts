@@ -22,12 +22,10 @@ import {
 } from './control-plane.js';
 import {
   decideApproval,
-  getStoredTask,
   getTask,
   getTaskEvidence,
   health,
   ingestWebhook,
-  listTasks,
   openIssuePullRequest,
   publishEvidence,
   publishIssueValidation,
@@ -116,10 +114,6 @@ describe('server task API', () => {
     expect(health()).toMatchObject({ status: 'ok', service: 'code-zero' });
   });
 
-  it('starts with an empty task collection', async () => {
-    await expect(listTasks()).resolves.toEqual({ tasks: [] });
-  });
-
   it('keeps task input validation independent from HTTP transport', () => {
     expect(
       taskInput.parse({ repository: '.', feedback: 'Check error handling', mode: 'observe' }),
@@ -153,7 +147,7 @@ describe('server task API', () => {
         comment: 'Reviewed evidence',
       },
     });
-    await expect(getStoredTask('cz_approval')).resolves.toMatchObject({
+    expect(tasks.get('cz_approval')).toMatchObject({
       approval: { decision: 'approved' },
     });
   });
@@ -168,7 +162,7 @@ describe('runTask', () => {
     });
     await expect(getTask(result.id)).resolves.toEqual(result);
     await expect(getTaskEvidence(result.id)).resolves.toContain('## Code Zero');
-    await expect(listTasks()).resolves.toMatchObject({ tasks: [expect.any(Object)] });
+    expect(tasks.size).toBe(1);
   });
 
   it('produces a read-only boundary for an observe run', async () => {
@@ -253,7 +247,7 @@ describe('runTask under deployment settings', () => {
         { policy: { settings: observeOnly } },
       ),
     ).rejects.toThrow(MODE_REFUSED_ERROR);
-    await expect(listTasks()).resolves.toEqual({ tasks: [] });
+    expect(tasks.size).toBe(0);
   });
 
   it('refuses a mode an organization narrowed away even though the plan allows it', async () => {
@@ -319,8 +313,7 @@ describe('runTask under deployment settings', () => {
           },
         ),
       ).rejects.toThrow('cannot enforce the deployment network policy');
-      const { tasks: recorded } = await listTasks();
-      expect(recorded[0]?.status).toBe('failed');
+      expect([...tasks.values()][0]?.status).toBe('failed');
     },
   );
 
@@ -443,7 +436,7 @@ describe('runTask under deployment settings', () => {
         { policy: { settings: defaultDeploymentSettings, isolationRequired: true } },
       ),
     ).rejects.toThrow(ISOLATION_ERROR);
-    await expect(listTasks()).resolves.toEqual({ tasks: [] });
+    expect(tasks.size).toBe(0);
   });
 });
 

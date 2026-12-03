@@ -98,17 +98,6 @@ export function health() {
   return { status: 'ok' as const, service: 'code-zero', version: '0.4.0' };
 }
 
-export async function listTasks(store: TaskStore = defaultStore) {
-  return { tasks: await store.list() };
-}
-
-export async function getStoredTask(
-  id: string,
-  store: TaskStore = defaultStore,
-): Promise<StoredTask | undefined> {
-  return store.get(id);
-}
-
 export async function getTask(
   id: string,
   store: TaskStore = defaultStore,

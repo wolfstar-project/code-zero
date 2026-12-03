@@ -1,13 +1,11 @@
 export {
   createTask,
   decideApproval,
-  getStoredTask,
   getTask,
   getTaskEvidence,
   githubTokenFromEnvironment,
   health,
   ingestWebhook,
-  listTasks,
   openIssuePullRequest,
   publishEvidence,
   publishIssueValidation,
