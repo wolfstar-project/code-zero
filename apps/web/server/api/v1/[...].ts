@@ -26,8 +26,8 @@ const openApiSpec = generator.generate(rpcRouter, {
  * differs, for callers that want plain HTTP instead of the typed oRPC client. Unlike `/rpc/**`,
  * this transport is meant for cross-origin callers, so it carries a CORS plugin — restricted to
  * `control_plane.origins`'s allow-list (default: none) rather than reflecting any
- * request origin, since `tasks.list`/`tasks.get`/`health` are unauthenticated and would otherwise
- * be readable by any website's browser-side JavaScript.
+ * request origin, since `health` is unauthenticated and any website's browser-side JavaScript
+ * could otherwise read it, or call the rest with a token it holds.
  */
 const handler = new OpenAPIHandler(rpcRouter, {
   plugins: [
