@@ -1,5 +1,6 @@
 import type { MembershipStore } from '@code-zero/api';
 import { organizationRoles } from '@code-zero/auth/access';
+import type { Edition } from '@code-zero/config';
 import { organizationMemberRole } from '@code-zero/database';
 
 import { database } from './database.js';
@@ -38,4 +39,19 @@ export function organizationMemberships(): MembershipStore {
           };
     },
   };
+}
+
+/**
+ * The membership store Task reads may ask, on this edition.
+ *
+ * Only the managed cloud scopes Tasks to an Organization. A self-hosted deployment's Tasks are its
+ * own, so it composes no store: a session that is not an app administrator then resolves to no
+ * Task scope, whatever Organization it selected, and an app administrator reads the Tasks with no
+ * Organization. Taken as an argument, so the rule stays in one place and a test needs no database.
+ */
+export function taskMemberships(
+  edition: Edition,
+  memberships: MembershipStore,
+): MembershipStore | undefined {
+  return edition === 'cloud' ? memberships : undefined;
 }

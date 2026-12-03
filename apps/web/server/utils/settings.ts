@@ -31,7 +31,7 @@ import {
   type DeploymentIdentity,
   type LoadedDeploymentFile,
 } from './deployment.js';
-import { organizationMemberships, roleGrants } from './memberships.js';
+import { organizationMemberships } from './memberships.js';
 
 /** The stored deployment settings, behind the two calls the dashboard source needs. */
 export interface StoredSettingsSource {
@@ -117,11 +117,6 @@ function ignoredNote(file: LoadedDeploymentFile): DeploymentConfigIssue {
     path: '$',
     message: `${file.path} states settings, which are ignored because the dashboard is their source. Remove them from the file.`,
   };
-}
-
-/** Whether an organization role may change the organization's policy: it grants `policy: write`. */
-export function managesOrganizationPolicy(role: string): boolean {
-  return roleGrants(role, 'policy', 'write');
 }
 
 /** Organization limits and memberships, read from Postgres on every call. */

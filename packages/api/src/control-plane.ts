@@ -32,14 +32,6 @@ export interface StoredTask extends DashboardTask {
    * mutation after verification cannot ride along under the run's evidence.
    */
   changedFileSnapshot?: ChangedFileSnapshot[];
-  /**
-   * The organization the run was started for on the managed cloud, fixed when it was created.
-   *
-   * Anything later done about this task — deciding it, retrying it — answers to this organization,
-   * not to whichever one the session that comes back has selected by then. Absent on a self-hosted
-   * deployment and for work the deployment started itself.
-   */
-  organizationId?: string;
 }
 
 export interface TaskStore {

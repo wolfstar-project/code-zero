@@ -1,4 +1,18 @@
-import { dashboardOverview, type DashboardOverview, type TaskStore } from '@code-zero/api';
+import {
+  scopedOverview,
+  type DashboardOverview,
+  type TaskScope,
+  type TaskStore,
+} from '@code-zero/api';
+
+/**
+ * The scope every stream reads with until each stream resolves its own session.
+ *
+ * Fails closed: the stream is shared by every signed-in account, so until a stream proves what its
+ * session may read, no Task reaches it. `dashboard.overview` already answers each session with its
+ * own Tasks.
+ */
+const UNRESOLVED_STREAM: TaskScope = { _tag: 'Nobody', userId: 'event-stream' };
 
 /** Coalesces a burst of writes into one push. A run records several lifecycle events in a row. */
 const PUSH_DELAY_MS = 250;
@@ -49,7 +63,7 @@ export function createOverviewBroadcaster(
     scheduled = undefined;
     reading = true;
     try {
-      const overview = dashboardOverview(await store.list());
+      const overview = scopedOverview(UNRESOLVED_STREAM, await store.list());
       for (const listener of listeners) listener(overview);
     } catch (error) {
       console.error('[events] failed to compute the dashboard overview', error);
@@ -77,7 +91,7 @@ export function createOverviewBroadcaster(
   changes.on(changedEvent, scheduleBroadcast);
 
   return {
-    currentOverview: () => store.list().then((tasks) => dashboardOverview(tasks)),
+    currentOverview: () => store.list().then((tasks) => scopedOverview(UNRESOLVED_STREAM, tasks)),
     subscribeOverview: (listener) => {
       listeners.add(listener);
       return () => {

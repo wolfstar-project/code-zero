@@ -68,7 +68,12 @@ export {
   type AuditLogStore,
   type AuditOutcome,
 } from './audit.js';
-export { dashboardOverview, type DashboardOverview } from './dashboard.js';
+export {
+  scopedOverview,
+  type DashboardOverview,
+  type DashboardTask,
+  type TaskDetail,
+} from './dashboard.js';
 export {
   authMiddleware,
   betterAuthPrincipal,

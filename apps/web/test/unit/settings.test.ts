@@ -13,11 +13,7 @@ import {
   type LoadedDeploymentFile,
 } from '../../server/utils/deployment.js';
 import { roleGrants } from '../../server/utils/memberships.js';
-import {
-  createSettingsAuthority,
-  managesOrganizationPolicy,
-  type StoredSettingsSource,
-} from '../../server/utils/settings.js';
+import { createSettingsAuthority, type StoredSettingsSource } from '../../server/utils/settings.js';
 
 const FILE_WITH_SETTINGS = 'execution:\n  max_concurrent_tasks: 2\n';
 
@@ -178,18 +174,6 @@ describe('readDeploymentFile', () => {
       ok: true,
       value: { execution: { maxConcurrentTasks: 2 } },
     });
-  });
-});
-
-describe('managesOrganizationPolicy', () => {
-  it.each([
-    ['owner', true],
-    ['admin', true],
-    ['member', false],
-    ['member, admin', true],
-    ['billing', false],
-  ])('answers %j with %j from the organization role definitions', (role, expected) => {
-    expect(managesOrganizationPolicy(role)).toBe(expected);
   });
 });
 

@@ -6,6 +6,7 @@ import type { Principal } from '../access.js';
 import { MemoryAuditLogStore, type AuditEvent } from '../audit.js';
 import { MemoryTaskStore, type StoredTask } from '../control-plane.js';
 import type { RepositoryAdmin, RepositoryInput, RepositoryRecord } from '../repositories.js';
+import type { MembershipStore } from '../task-access.js';
 import type { ApiKeyVerifier, BetterAuthSessionApi } from './auth.js';
 import { requestLoggerStorage } from './logging.js';
 import { rpcRouter } from './router.js';
@@ -78,6 +79,7 @@ interface ClientOptions {
   apiKeys?: ApiKeyVerifier;
   reqHeaders?: Headers;
   allowRepository?: boolean;
+  memberships?: MembershipStore;
 }
 
 /** A server-side client exercises every procedure without opening a network port. */
@@ -92,6 +94,7 @@ function client(options: ClientOptions = {}) {
         ? {}
         : { presentedApiKey: options.presentedApiKey }),
       ...(options.apiKeys ? { apiKeys: options.apiKeys } : {}),
+      ...(options.memberships ? { memberships: options.memberships } : {}),
       mayTargetRepository: () => options.allowRepository ?? false,
       repositories,
       auditLog,
@@ -238,6 +241,48 @@ function awaiting(id: string): StoredTask {
   };
 }
 
+/** `usr_1` belongs to `org_a` and `org_b` and to nothing else, whatever its session claims. */
+const memberOfAAndB: MembershipStore = {
+  membership: (organizationId, userId) =>
+    Promise.resolve(
+      userId === 'usr_1' && (organizationId === 'org_a' || organizationId === 'org_b')
+        ? { role: 'member', managesPolicy: false, approvesTasks: false }
+        : null,
+    ),
+};
+
+/**
+ * A Better Auth instance whose session for `usr_1` has `activeOrganizationId` selected.
+ *
+ * `admin` decides the admin plugin's answer, so an app administrator and a plain account differ
+ * only in that answer.
+ */
+function sessionIn(activeOrganizationId: string | null, admin = false): BetterAuthSessionApi {
+  return {
+    api: {
+      getSession: () =>
+        Promise.resolve({
+          session: { id: 'sess_1', activeOrganizationId },
+          user: { id: 'usr_1', email: 'dev@example.test', role: admin ? 'admin' : 'user' },
+        }),
+      userHasPermission: () => Promise.resolve({ success: admin }),
+    },
+  };
+}
+
+/** A dashboard session of `usr_1`, on a deployment whose store answers for memberships. */
+function member(activeOrganizationId: string | null, admin = false) {
+  return client({
+    auth: sessionIn(activeOrganizationId, admin),
+    reqHeaders: new Headers(),
+    memberships: memberOfAAndB,
+  });
+}
+
+function inOrganization(task: StoredTask, organizationId: string): StoredTask {
+  return { ...task, organizationId };
+}
+
 beforeEach(() => {
   store = new MemoryTaskStore();
   auditLog = new MemoryAuditLogStore();
@@ -267,17 +312,156 @@ describe('rpc router', () => {
     });
   });
 
-  it('aggregates the dashboard overview for a dashboard session', async () => {
+  it('shows no Task to a session without an active Organization', async () => {
     await store.save(awaiting('cz_1'));
-    const session = client({
+    await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+    const signedIn = client({
       auth: betterAuth({ email: 'dev@example.test', role: 'user' }),
       reqHeaders: new Headers(),
+      memberships: memberOfAAndB,
     });
-    await expect(instrumented(() => session.dashboard.overview())).resolves.toMatchObject({
-      tasks: [{ id: 'cz_1' }],
+    await expect(instrumented(() => signedIn.dashboard.overview())).resolves.toMatchObject({
+      tasks: [],
       active: 0,
       queued: 0,
-      awaitingApproval: 1,
+      awaitingApproval: 0,
+    });
+    await expect(instrumented(() => signedIn.tasks.list())).resolves.toEqual({ tasks: [] });
+  });
+
+  describe('scoped Task reads', () => {
+    it('lists only the Tasks of the active Organization', async () => {
+      await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+      await store.save(inOrganization(awaiting('cz_b'), 'org_b'));
+      await store.save(awaiting('cz_self'));
+      const { tasks } = await instrumented(() => member('org_a').tasks.list());
+      expect(tasks.map((task) => task.id)).toEqual(['cz_a']);
+    });
+
+    it('reads a Task of the active Organization', async () => {
+      await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+      await expect(
+        instrumented(() => member('org_a').tasks.get({ id: 'cz_a' })),
+      ).resolves.toMatchObject({ id: 'cz_a', organizationId: 'org_a' });
+      expect(audited.events).toEqual([]);
+    });
+
+    it('answers absent for a Task of another Organization and audits the refusal', async () => {
+      await store.save(inOrganization(awaiting('cz_b'), 'org_b'));
+      await expect(
+        instrumented(() => member('org_a').tasks.get({ id: 'cz_b' })),
+      ).resolves.toBeUndefined();
+      expect(audited.events).toMatchObject([
+        {
+          actor: { type: 'user', id: 'dev@example.test' },
+          action: 'task.get',
+          outcome: 'denied',
+          target: { type: 'task', id: 'cz_b' },
+        },
+      ]);
+    });
+
+    it('answers an unknown id for a session without auditing a refusal', async () => {
+      await expect(
+        instrumented(() => member('org_a').tasks.get({ id: 'cz_missing' })),
+      ).resolves.toBeUndefined();
+      expect(audited.events).toEqual([]);
+    });
+
+    it('lists nothing for a session whose account left the active Organization', async () => {
+      await store.save(inOrganization(awaiting('cz_gone'), 'org_gone'));
+      await store.save(awaiting('cz_self'));
+      await expect(instrumented(() => member('org_gone').tasks.list())).resolves.toEqual({
+        tasks: [],
+      });
+      await expect(
+        instrumented(() => member('org_gone').tasks.get({ id: 'cz_gone' })),
+      ).resolves.toBeUndefined();
+      expect(audited.events).toMatchObject([
+        { action: 'task.get', outcome: 'denied', target: { type: 'task', id: 'cz_gone' } },
+      ]);
+    });
+
+    it('lets an operator token list the Tasks of every Organization and with none', async () => {
+      await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+      await store.save(inOrganization(awaiting('cz_b'), 'org_b'));
+      await store.save(awaiting('cz_self'));
+      const { tasks } = await instrumented(() => operator().tasks.list());
+      expect(tasks.map((task) => task.id).toSorted()).toEqual(['cz_a', 'cz_b', 'cz_self']);
+    });
+
+    it('lets an app administrator session see Tasks with no Organization', async () => {
+      await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+      await store.save(inOrganization(awaiting('cz_b'), 'org_b'));
+      await store.save(awaiting('cz_self'));
+      const { tasks } = await instrumented(() => member('org_a', true).tasks.list());
+      expect(tasks.map((task) => task.id).toSorted()).toEqual(['cz_a', 'cz_self']);
+    });
+
+    // A self-hosted deployment composes no membership store (see apps/web's `taskMemberships`):
+    // whatever Organization a plain account selected, the store cannot confirm it, so it reads
+    // nothing. Only an app administrator reads the deployment's own Tasks.
+    it('shows no Task to a non-administrator where no membership store is composed', async () => {
+      await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+      await store.save(awaiting('cz_self'));
+      const selfHosted = client({ auth: sessionIn('org_a'), reqHeaders: new Headers() });
+      await expect(instrumented(() => selfHosted.dashboard.overview())).resolves.toMatchObject({
+        tasks: [],
+        awaitingApproval: 0,
+      });
+      await expect(
+        instrumented(() => selfHosted.tasks.get({ id: 'cz_a' })),
+      ).resolves.toBeUndefined();
+      const administrator = client({ auth: sessionIn('org_a', true), reqHeaders: new Headers() });
+      const { tasks } = await instrumented(() => administrator.tasks.list());
+      expect(tasks.map((task) => task.id)).toEqual(['cz_self']);
+    });
+
+    it('counts only visible Tasks in the overview', async () => {
+      await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+      await store.save({ ...inOrganization(awaiting('cz_b'), 'org_b'), status: 'running' });
+      await expect(instrumented(() => member('org_a').dashboard.overview())).resolves.toMatchObject(
+        {
+          tasks: [{ id: 'cz_a' }],
+          active: 0,
+          awaitingApproval: 1,
+        },
+      );
+    });
+
+    it('never sends evidence or the changed-file snapshot', async () => {
+      await store.save({
+        ...inOrganization(awaiting('cz_a'), 'org_a'),
+        evidence: {
+          taskId: 'cz_a',
+          state: 'needs-human',
+          verdict: 'inconclusive',
+          verified: false,
+          mode: 'observe',
+          trigger: 'feedback',
+          source: null,
+          issue: null,
+          runner: { kind: 'local', isolated: false, writable: false, network: 'none' },
+          finding: null,
+          plan: [],
+          acceptanceCriteria: [],
+          changedFiles: ['src/a.ts'],
+          checks: [],
+          attempts: 1,
+          transitions: [],
+          summary: 'secret summary',
+        },
+        changedFileSnapshot: [{ path: 'src/a.ts', contentBase64: 'c2VjcmV0' }],
+      });
+      const { tasks } = await instrumented(() => member('org_a').tasks.list());
+      expect(tasks[0]).not.toHaveProperty('evidence');
+      expect(tasks[0]).not.toHaveProperty('changedFileSnapshot');
+      const detail = await instrumented(() => member('org_a').tasks.get({ id: 'cz_a' }));
+      expect(detail).not.toHaveProperty('evidence');
+      expect(detail).not.toHaveProperty('changedFileSnapshot');
+      const overview = await instrumented(() => member('org_a').dashboard.overview());
+      expect(overview.tasks[0]).not.toHaveProperty('evidence');
+      expect(overview.tasks[0]).not.toHaveProperty('changedFileSnapshot');
     });
   });
 
