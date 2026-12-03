@@ -35,6 +35,11 @@ export {
   type RepositorySelection,
 } from './installations.js';
 export {
+  databaseApprovalClaims,
+  type ApprovalClaimAnswer,
+  type DatabaseApprovalClaims,
+} from './approvals.js';
+export {
   organizationMemberRole,
   readDeploymentSettings,
   readOrganizationSettings,
@@ -45,6 +50,7 @@ export {
 export {
   account,
   apiKey,
+  approvalClaim,
   deploymentSetting,
   deviceCode,
   forgeInstallation,

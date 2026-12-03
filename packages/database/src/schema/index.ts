@@ -22,6 +22,7 @@ import { ssoProvider } from './sso.js';
 import { twoFactor } from './two-factor.js';
 
 export { apiKey } from './api-key.js';
+export { approvalClaim } from './approval.js';
 export { account, session, user, verification } from './auth.js';
 export { timestampColumns } from './columns.js';
 export { deviceCode } from './device.js';

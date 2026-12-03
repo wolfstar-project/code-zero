@@ -18,6 +18,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   MemoryTaskStore,
   PersistentDeliveryClaimStore,
+  PersistentTaskStore,
   type DeliveryClaimStore,
   type KeyValueStorage,
   type StoredTask,
@@ -118,6 +119,38 @@ function awaitingReview(id: string): StoredTask {
   };
 }
 
+/**
+ * A linearizable in-memory storage whose first `contenders` conditional writes wait for each other,
+ * so they reach the store together. `conditionalWrite: false` leaves `setItemIfAbsent` out.
+ */
+function barrierStorage(
+  contenders: number,
+  options: { conditionalWrite?: boolean } = {},
+): KeyValueStorage {
+  const values = new Map<string, unknown>();
+  const waiting: (() => void)[] = [];
+  const storage: KeyValueStorage = {
+    getItem: async (key) => values.get(key) ?? null,
+    setItem: async (key, value) => void values.set(key, value),
+    getKeys: async (base = '') => [...values.keys()].filter((key) => key.startsWith(base)),
+    removeItem: async (key) => void values.delete(key),
+  };
+  if (options.conditionalWrite === false) return storage;
+  return {
+    ...storage,
+    async setItemIfAbsent(key, value) {
+      if (waiting.length < contenders)
+        await new Promise<void>((resolve) => {
+          waiting.push(resolve);
+          if (waiting.length >= contenders) for (const release of waiting) release();
+        });
+      if (values.has(key)) return false;
+      values.set(key, value);
+      return true;
+    },
+  };
+}
+
 beforeEach(async () => {
   tasks.clear();
   checkout = await mkdtemp(join(tmpdir(), 'code-zero-server-'));
@@ -199,8 +232,9 @@ describe('server task API', () => {
       get: (id) => store.get(id),
       list: () => store.list(),
       save: () => Promise.reject(new Error('storage unavailable')),
-      claimApproval: (id) => store.claimApproval(id),
-      releaseApproval: (id) => store.releaseApproval(id),
+      claimApproval: (id, at) => store.claimApproval(id, at),
+      settleApproval: (id, token, at) => store.settleApproval(id, token, at),
+      releaseApproval: (id, token) => store.releaseApproval(id, token),
     };
 
     await expect(decideApproval('cz_1', 'approved', 'ada', undefined, failing)).rejects.toThrow(
@@ -209,6 +243,62 @@ describe('server task API', () => {
     await expect(
       decideApproval('cz_1', 'approved', 'ada', undefined, store),
     ).resolves.toMatchObject({ _tag: 'Recorded' });
+  });
+
+  it('records exactly one Approval when two decisions reach the claim together', async () => {
+    // Both callers read the Task without an Approval and claim at the same moment: the interleaving
+    // that once left both claims lost and the Task undecidable.
+    const store = new PersistentTaskStore(barrierStorage(2), []);
+    await store.save(awaitingReview('cz_1'));
+
+    const outcomes = await Promise.all([
+      decideApproval('cz_1', 'approved', 'ada', undefined, store),
+      decideApproval('cz_1', 'rejected', 'bob', undefined, store),
+    ]);
+
+    const recorded = outcomes.filter((outcome) => outcome._tag === 'Recorded');
+    expect(recorded).toHaveLength(1);
+    expect(['AlreadyDecided', 'Contended']).toContain(
+      outcomes.find((outcome) => outcome._tag !== 'Recorded')?._tag,
+    );
+    await expect(store.get('cz_1')).resolves.toMatchObject({
+      approval: recorded[0]?._tag === 'Recorded' ? recorded[0].task.approval : {},
+    });
+    await expect(decideApproval('cz_1', 'approved', 'cy', undefined, store)).resolves.toEqual({
+      _tag: 'AlreadyDecided',
+    });
+  });
+
+  it('answers Contended while another decision holds a live claim', async () => {
+    const store = new MemoryTaskStore();
+    await store.save(awaitingReview('cz_1'));
+    await store.claimApproval('cz_1', new Date());
+
+    await expect(decideApproval('cz_1', 'approved', 'ada', undefined, store)).resolves.toEqual({
+      _tag: 'Contended',
+    });
+    await expect(store.get('cz_1')).resolves.not.toHaveProperty('approval');
+  });
+
+  it('takes over a claim abandoned before its Approval was written', async () => {
+    const store = new MemoryTaskStore();
+    await store.save(awaitingReview('cz_1'));
+    // Claimed long ago and never settled: its holder died between the claim and the write.
+    await store.claimApproval('cz_1', new Date(0));
+
+    await expect(
+      decideApproval('cz_1', 'approved', 'ada', undefined, store),
+    ).resolves.toMatchObject({ _tag: 'Recorded', task: { approval: { actor: 'ada' } } });
+  });
+
+  it('refuses a decision where the store cannot claim an Approval atomically', async () => {
+    const store = new PersistentTaskStore(barrierStorage(0, { conditionalWrite: false }), []);
+    await store.save(awaitingReview('cz_1'));
+
+    await expect(decideApproval('cz_1', 'approved', 'ada', undefined, store)).resolves.toEqual({
+      _tag: 'ClaimUnavailable',
+    });
+    await expect(store.get('cz_1')).resolves.not.toHaveProperty('approval');
   });
 });
 

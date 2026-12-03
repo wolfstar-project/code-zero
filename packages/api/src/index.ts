@@ -36,12 +36,15 @@ export {
   type PrincipalKind,
 } from './access.js';
 export {
-  claimOnce,
+  APPROVAL_CLAIM_TIMEOUT_MS,
+  memoryApprovalClaims,
   MemoryTaskStore,
   PersistentDeliveryClaimStore,
   PersistentTaskStore,
   TaskQueueQuotaError,
   TaskScheduler,
+  type ApprovalClaim,
+  type ApprovalClaims,
   type ApprovalDecision,
   type ChangedFileSnapshot,
   type ControlPlaneTaskStatus,

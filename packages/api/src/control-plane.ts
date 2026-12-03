@@ -40,13 +40,43 @@ export interface TaskStore {
   save(task: StoredTask): Promise<void>;
   clear?(): Promise<void>;
   /**
-   * Claims the one Approval a Task may have, before it is written. Answers `true` to exactly one
-   * caller per Task, across instances, so two people deciding at once cannot both be recorded.
+   * Claims the one Approval a Task may have, before it is written. Exactly one caller holds the
+   * claim at a time, across instances, so two people deciding at once cannot both be recorded.
    */
-  claimApproval(taskId: string): Promise<boolean>;
+  claimApproval(taskId: string, at: Date): Promise<ApprovalClaim>;
+  /** Marks a claim as written: its Approval is recorded, so the claim never expires. */
+  settleApproval(taskId: string, token: string, at: Date): Promise<void>;
   /** Drops an unfinished claim, so a failed write does not leave the Task undecidable. */
-  releaseApproval(taskId: string): Promise<void>;
+  releaseApproval(taskId: string, token: string): Promise<void>;
 }
+
+/** The answer to one claim on a Task's Approval. */
+export type ApprovalClaim =
+  /** This caller holds the claim. `token` names it for {@link ApprovalClaims.settle} and release. */
+  | { readonly _tag: 'Claimed'; readonly token: string }
+  /** Another caller holds a live claim, or the claim is settled. */
+  | { readonly _tag: 'Held' }
+  /** This store cannot claim atomically, so it refuses rather than race. */
+  | { readonly _tag: 'Unavailable' };
+
+/**
+ * Where each Task's one Approval is claimed. Every implementation is atomic.
+ *
+ * A claim that was never settled and is older than {@link APPROVAL_CLAIM_TIMEOUT_MS} is abandoned:
+ * its holder died between the claim and the write. The next claim takes it over, so a Task never
+ * stays undecidable. A claim older than that whose holder is still alive loses its guarantee; the
+ * timeout is far above one record write, so only a stalled process meets it.
+ */
+export interface ApprovalClaims {
+  claim(taskId: string, at: Date): Promise<Exclude<ApprovalClaim, { _tag: 'Unavailable' }>>;
+  /** Only the holder named by `token` settles; a stale holder's call changes nothing. */
+  settle(taskId: string, token: string, at: Date): Promise<void>;
+  /** Only the holder named by `token` releases; a stale holder's call changes nothing. */
+  release(taskId: string, token: string): Promise<void>;
+}
+
+/** How long an unsettled claim stands before the next caller may take it over. */
+export const APPROVAL_CLAIM_TIMEOUT_MS = 60_000;
 
 /** Minimal surface shared by Nitro storage, Redis/KV drivers, and deterministic test stores. */
 export interface KeyValueStorage {
@@ -64,12 +94,23 @@ export interface KeyValueStorage {
 
 const TASK_PREFIX = 'tasks:';
 
-/** Persists redacted records through Nitro's provider-neutral storage layer. */
+/**
+ * Persists redacted records through Nitro's provider-neutral storage layer.
+ *
+ * Approvals are claimed through `approvalClaims` when the composition root gives one, such as the
+ * database. Without one, a storage with an atomic conditional create claims them itself. A storage
+ * with neither, such as an eventually consistent KV, refuses every decision rather than race.
+ */
 export class PersistentTaskStore implements TaskStore {
+  private readonly approvalClaims: ApprovalClaims | undefined;
+
   constructor(
     private readonly storage: KeyValueStorage,
     private readonly secrets: readonly string[] = secretValuesFromEnvironment(),
-  ) {}
+    approvalClaims?: ApprovalClaims,
+  ) {
+    this.approvalClaims = approvalClaims ?? conditionalClaims(storage);
+  }
 
   async get(id: string): Promise<StoredTask | undefined> {
     const value = await this.storage.getItem(`${TASK_PREFIX}${id}`);
@@ -88,64 +129,122 @@ export class PersistentTaskStore implements TaskStore {
     await this.storage.setItem(`${TASK_PREFIX}${task.id}`, sanitizeTask(task, this.secrets));
   }
 
-  claimApproval(taskId: string): Promise<boolean> {
-    return claimOnce(this.storage, approvalStorageKey(taskId), { claimedAt: now() });
+  async claimApproval(taskId: string, at: Date): Promise<ApprovalClaim> {
+    return this.approvalClaims ? this.approvalClaims.claim(taskId, at) : { _tag: 'Unavailable' };
   }
 
-  releaseApproval(taskId: string): Promise<void> {
-    return releaseClaim(this.storage, approvalStorageKey(taskId));
+  async settleApproval(taskId: string, token: string, at: Date): Promise<void> {
+    await this.approvalClaims?.settle(taskId, token, at);
   }
+
+  async releaseApproval(taskId: string, token: string): Promise<void> {
+    await this.approvalClaims?.release(taskId, token);
+  }
+}
+
+/** The storage's own Approval claims, when it can create a key atomically. */
+function conditionalClaims(storage: KeyValueStorage): ApprovalClaims | undefined {
+  return hasConditionalCreate(storage) ? keyValueApprovalClaims(storage) : undefined;
+}
+
+function hasConditionalCreate(storage: KeyValueStorage): storage is ConditionalStorage {
+  return typeof storage.setItemIfAbsent === 'function';
 }
 
 const APPROVAL_PREFIX = 'approvals:';
 
-function approvalStorageKey(taskId: string): string {
-  return `${APPROVAL_PREFIX}${taskId}`;
+interface ApprovalClaimMarker {
+  token: string;
+  claimedAt: string;
+  /** Set once the Approval is written. A settled claim never expires. */
+  settled: boolean;
+  /** Set when the holder gave the claim up; the next claim moves past it. */
+  released: boolean;
 }
 
-/**
- * Write `marker` under `key` only when no record is there yet. Answers whether this caller did.
- *
- * Drivers that expose {@link KeyValueStorage.setItemIfAbsent} make this an atomic conditional
- * create across instances. Drivers without one never get a bare write-then-read (which is
- * last-writer-wins, so a later writer would read back its own token and claim alongside the earlier
- * winner): the claim runs a splitter instead. Each contender first records itself in a contender
- * register, then treats an existing record as a closed door, writes the marker, and owns the key
- * only when the register still holds its own token. Any interleaving that could have produced a
- * second owner is instead observed as a closed door or an overwritten register, so at most one
- * contender ever claims. Under a pathological interleaving of three or more contenders every one
- * may lose, which leaves the marker standing with no owner: the same safe refusal as a claim lost
- * mid-work, never two owners.
- */
-export async function claimOnce(
-  storage: KeyValueStorage,
-  key: string,
-  marker: unknown,
-): Promise<boolean> {
-  if (storage.setItemIfAbsent) return storage.setItemIfAbsent(key, marker);
-  // Order is load-bearing: register first, then check the door, then close it, then read the
-  // register back. A winner's read-back proves no other contender registered after it; any such
-  // contender must have registered before the winner closed the door and would therefore have lost
-  // the read-back itself, or registered after and seen the door closed. Two contenders can never
-  // both win.
-  const token = randomUUID();
-  const contenderKey = contenderStorageKey(key);
-  await storage.setItem(contenderKey, token);
-  const existing = await storage.getItem(key);
-  if (existing !== null && existing !== undefined) return false;
-  await storage.setItem(key, marker);
-  return (await storage.getItem(contenderKey)) === token;
+function isApprovalClaimMarker(value: unknown): value is ApprovalClaimMarker {
+  return (
+    isRecord(value) &&
+    typeof value.token === 'string' &&
+    typeof value.claimedAt === 'string' &&
+    typeof value.settled === 'boolean' &&
+    typeof value.released === 'boolean'
+  );
 }
 
+/** One generation of a Task's claim. A takeover opens the next generation; none is overwritten. */
+function approvalClaimKey(taskId: string, generation: number): string {
+  return `${APPROVAL_PREFIX}${taskId}:${String(generation)}`;
+}
+
+type ConditionalStorage = KeyValueStorage & Required<Pick<KeyValueStorage, 'setItemIfAbsent'>>;
+
 /**
- * Drop a claim {@link claimOnce} took, so the next contender may claim again.
+ * Approval claims on a storage driver with an atomic conditional create.
  *
- * A driver without `removeItem` cannot drop it, and the claim stands.
+ * Each generation of a Task's claim is one key, created at most once by `setItemIfAbsent`, so one
+ * caller wins each generation. Only that holder writes to it again, to settle or release it. When a
+ * generation was released, or is unsettled and older than the timeout, the next claim moves to the
+ * next generation and races for that one instead. A token is `<generation>:<uuid>`, so a stale
+ * holder settles or releases only its own generation.
  */
-async function releaseClaim(storage: KeyValueStorage, key: string): Promise<void> {
-  // The contender register goes first so a retry never reads a stale token as its own loss.
-  await storage.removeItem?.(contenderStorageKey(key));
-  await storage.removeItem?.(key);
+function keyValueApprovalClaims(storage: ConditionalStorage): ApprovalClaims {
+  async function ownMarker(taskId: string, token: string) {
+    const generation = Number(token.slice(0, token.indexOf(':')));
+    const key = approvalClaimKey(taskId, generation);
+    const marker = await storage.getItem(key);
+    return isApprovalClaimMarker(marker) && marker.token === token ? { key, marker } : null;
+  }
+  return {
+    async claim(taskId, at) {
+      for (let generation = 0; ; generation += 1) {
+        const marker: ApprovalClaimMarker = {
+          token: `${String(generation)}:${randomUUID()}`,
+          claimedAt: at.toISOString(),
+          settled: false,
+          released: false,
+        };
+        const key = approvalClaimKey(taskId, generation);
+        if (await storage.setItemIfAbsent(key, marker))
+          return { _tag: 'Claimed', token: marker.token };
+        const standing = await storage.getItem(key);
+        // A record this code did not write is never taken over: fail closed.
+        if (!isApprovalClaimMarker(standing) || standing.settled) return { _tag: 'Held' };
+        const abandoned = at.getTime() - Date.parse(standing.claimedAt) > APPROVAL_CLAIM_TIMEOUT_MS;
+        if (!standing.released && !abandoned) return { _tag: 'Held' };
+      }
+    },
+    async settle(taskId, token) {
+      const own = await ownMarker(taskId, token);
+      if (own) await storage.setItem(own.key, { ...own.marker, settled: true });
+    },
+    async release(taskId, token) {
+      const own = await ownMarker(taskId, token);
+      if (own && !own.marker.settled)
+        await storage.setItem(own.key, { ...own.marker, released: true });
+    },
+  };
+}
+
+/** A storage that lives in this process, with the conditional create a single process can promise. */
+function memoryStorage(): ConditionalStorage {
+  const values = new Map<string, unknown>();
+  return {
+    getItem: async (key) => values.get(key) ?? null,
+    setItem: async (key, value) => void values.set(key, structuredClone(value)),
+    getKeys: async (base = '') => [...values.keys()].filter((key) => key.startsWith(base)),
+    removeItem: async (key) => void values.delete(key),
+    async setItemIfAbsent(key, value) {
+      if (values.has(key)) return false;
+      values.set(key, structuredClone(value));
+      return true;
+    },
+  };
+}
+
+/** Approval claims held in this process: atomic for one process, and lost when it exits. */
+export function memoryApprovalClaims(): ApprovalClaims {
+  return keyValueApprovalClaims(memoryStorage());
 }
 
 /** The answer to one delivery-claim attempt: sole ownership, or what the earlier claim decided. */
@@ -180,10 +279,17 @@ interface DeliveryClaimRecord {
 /**
  * Delivery claims persisted through the same provider-neutral storage layer as task records.
  *
- * The claim marker is written before the work it guards, through {@link claimOnce}: an atomic
- * conditional create where the driver offers one, and the splitter otherwise. When every
- * contender loses the splitter, the claim reports the standing (unfinished) claim, the same safe
- * refusal as a claim lost mid-run, rather than starting duplicate work.
+ * The claim marker is written before the work it guards. Drivers that expose
+ * {@link KeyValueStorage.setItemIfAbsent} make the claim an atomic conditional create across
+ * instances. Drivers without one never get a bare write-then-read (which is last-writer-wins, so
+ * a later writer would read back its own token and claim alongside the earlier winner): the claim
+ * runs a splitter instead. Each contender first records itself in a contender register, then
+ * treats an existing marker as a closed door, writes the marker, and owns the delivery only when
+ * the register still holds its own token. Any interleaving that could have produced a second
+ * owner is instead observed as a closed door or an overwritten register, so at most one contender
+ * ever claims; under a pathological interleaving every contender may lose, which reports the
+ * standing (unfinished) claim — the same safe refusal as a claim lost mid-run — rather than
+ * starting duplicate work.
  */
 export class PersistentDeliveryClaimStore implements DeliveryClaimStore {
   constructor(
@@ -194,7 +300,23 @@ export class PersistentDeliveryClaimStore implements DeliveryClaimStore {
   async claim(key: string): Promise<DeliveryClaim> {
     const storageKey = deliveryStorageKey(key);
     const marker: DeliveryClaimRecord = { claimedAt: now(), outcome: null };
-    if (await claimOnce(this.storage, storageKey, marker)) return { claimed: true };
+    if (this.storage.setItemIfAbsent) {
+      if (await this.storage.setItemIfAbsent(storageKey, marker)) return { claimed: true };
+      return { claimed: false, outcome: await this.recordedOutcome(storageKey) };
+    }
+    // Splitter arbitration for drivers without a conditional create. Order is load-bearing:
+    // register first, then check the door, then close it, then read the register back. A winner's
+    // read-back proves no other contender registered after it; any such contender must have
+    // registered before the winner closed the door and would therefore have lost the read-back
+    // itself, or registered after and seen the door closed. Two contenders can never both win.
+    const token = randomUUID();
+    const contenderKey = contenderStorageKey(storageKey);
+    await this.storage.setItem(contenderKey, token);
+    const existing = await this.storage.getItem(storageKey);
+    if (isDeliveryClaimRecord(existing)) return { claimed: false, outcome: existing.outcome };
+    await this.storage.setItem(storageKey, marker);
+    const lastContender = await this.storage.getItem(contenderKey);
+    if (lastContender === token) return { claimed: true };
     return { claimed: false, outcome: await this.recordedOutcome(storageKey) };
   }
 
@@ -206,8 +328,11 @@ export class PersistentDeliveryClaimStore implements DeliveryClaimStore {
     await this.storage.setItem(deliveryStorageKey(key), record);
   }
 
-  release(key: string): Promise<void> {
-    return releaseClaim(this.storage, deliveryStorageKey(key));
+  async release(key: string): Promise<void> {
+    const storageKey = deliveryStorageKey(key);
+    // The contender register goes first so a retry never reads a stale token as its own loss.
+    await this.storage.removeItem?.(contenderStorageKey(storageKey));
+    await this.storage.removeItem?.(storageKey);
   }
 
   private async recordedOutcome(storageKey: string): Promise<unknown> {
@@ -221,12 +346,7 @@ function deliveryStorageKey(key: string): string {
   return `${DELIVERY_PREFIX}${createHash('sha256').update(key).digest('hex')}`;
 }
 
-/**
- * The splitter's contender register for one claim key.
- *
- * A delivery key ends in a hex digest and a Task id is `cz_` followed by a UUID, so neither key
- * can end in `:contender` and collide with a register.
- */
+/** The splitter's contender register for one delivery; the hex digest cannot collide with it. */
 function contenderStorageKey(storageKey: string): string {
   return `${storageKey}:contender`;
 }
@@ -254,22 +374,23 @@ export class MemoryTaskStore implements TaskStore {
     this.records.set(task.id, sanitizeTask(task, secretValuesFromEnvironment()));
   }
 
-  /** The Tasks whose Approval is claimed. One process, so a plain set is atomic enough. */
-  private readonly approvalClaims = new Set<string>();
+  private approvalClaims = memoryApprovalClaims();
 
-  async claimApproval(taskId: string): Promise<boolean> {
-    if (this.approvalClaims.has(taskId)) return false;
-    this.approvalClaims.add(taskId);
-    return true;
+  claimApproval(taskId: string, at: Date): Promise<ApprovalClaim> {
+    return this.approvalClaims.claim(taskId, at);
   }
 
-  async releaseApproval(taskId: string): Promise<void> {
-    this.approvalClaims.delete(taskId);
+  settleApproval(taskId: string, token: string, at: Date): Promise<void> {
+    return this.approvalClaims.settle(taskId, token, at);
+  }
+
+  releaseApproval(taskId: string, token: string): Promise<void> {
+    return this.approvalClaims.release(taskId, token);
   }
 
   async clear(): Promise<void> {
     this.records.clear();
-    this.approvalClaims.clear();
+    this.approvalClaims = memoryApprovalClaims();
   }
 }
 

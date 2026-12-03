@@ -64,6 +64,9 @@ const API_KEY_READ_ERROR = /may not read tasks/i;
 const NO_AUDIT_LOG_ERROR = /keeps no audit log/i;
 const NO_REPOSITORY_STORE_ERROR = /keeps no repository store/i;
 const FINAL_ERROR = /approval is final/i;
+const IN_PROGRESS_ERROR = /in progress.*try again/i;
+const CONFLICT_ERROR = /approval is final|try again/i;
+const NO_CLAIM_ERROR = /cannot claim an approval atomically/i;
 const ROLE_ERROR = /owner or admin/i;
 
 let store: MemoryTaskStore;
@@ -121,7 +124,8 @@ function failingStoreClient(options: ClientOptions = {}) {
         get: () => Promise.resolve(undefined),
         list: () => Promise.resolve([]),
         save: () => Promise.reject(new Error('storage unavailable')),
-        claimApproval: () => Promise.resolve(false),
+        claimApproval: () => Promise.resolve({ _tag: 'Unavailable' as const }),
+        settleApproval: () => Promise.resolve(),
         releaseApproval: () => Promise.resolve(),
       },
       ...(options.principal ? { principal: options.principal } : {}),
@@ -820,7 +824,8 @@ describe('final Approvals', () => {
     ]);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     const lost = results.find((result) => result.status === 'rejected');
-    expect(lost?.reason).toMatchObject({ code: 'CONFLICT', message: FINAL_ERROR });
+    // The loser either finds the winner's Approval or its claim still in flight: both CONFLICT.
+    expect(lost?.reason).toMatchObject({ code: 'CONFLICT', message: CONFLICT_ERROR });
     expect(audited.events).toContainEqual(deniedDecision);
     const won = results.find((result) => result.status === 'fulfilled');
     expect((await store.get('cz_a'))?.approval).toEqual(won?.value.approval);
@@ -837,8 +842,9 @@ describe('final Approvals', () => {
         failures -= 1;
         return Promise.reject(new Error('storage unavailable'));
       },
-      claimApproval: (id) => store.claimApproval(id),
-      releaseApproval: (id) => store.releaseApproval(id),
+      claimApproval: (id, at) => store.claimApproval(id, at),
+      settleApproval: (id, token, at) => store.settleApproval(id, token, at),
+      releaseApproval: (id, token) => store.releaseApproval(id, token),
     };
 
     await expect(
@@ -854,6 +860,38 @@ describe('final Approvals', () => {
         owner('org_a', flaky).approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
       ),
     ).resolves.toMatchObject({ approval: { decision: 'approved', actor: 'owner@example.test' } });
+  });
+
+  it('answers a retryable CONFLICT while another decision is in progress', async () => {
+    await store.save({ ...awaiting('cz_a'), organizationId: 'org_a' });
+    const held = await store.claimApproval('cz_a', new Date());
+    expect(held._tag).toBe('Claimed');
+
+    await expect(
+      instrumented(() => owner('org_a').approvals.decide({ taskId: 'cz_a', decision: 'approved' })),
+    ).rejects.toMatchObject({ code: 'CONFLICT', message: IN_PROGRESS_ERROR });
+    expect(audited.events).toEqual([deniedDecision]);
+    await expect(store.get('cz_a')).resolves.not.toHaveProperty('approval');
+  });
+
+  it('refuses every decision where the store cannot claim an Approval atomically', async () => {
+    await store.save({ ...awaiting('cz_a'), organizationId: 'org_a' });
+    const unclaimable: TaskStore = {
+      get: (id) => store.get(id),
+      list: () => store.list(),
+      save: (task) => store.save(task),
+      claimApproval: () => Promise.resolve({ _tag: 'Unavailable' }),
+      settleApproval: () => Promise.resolve(),
+      releaseApproval: () => Promise.resolve(),
+    };
+
+    await expect(
+      instrumented(() =>
+        owner('org_a', unclaimable).approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_IMPLEMENTED', message: NO_CLAIM_ERROR });
+    expect(audited.events).toEqual([deniedDecision]);
+    await expect(store.get('cz_a')).resolves.not.toHaveProperty('approval');
   });
 
   it('refuses a member role and audits it', async () => {

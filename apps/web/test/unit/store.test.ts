@@ -13,32 +13,22 @@ const TASK: StoredTask = {
 };
 
 /** An in-memory stand-in, so this covers the wrapper rather than the deployment's KV driver. */
-function memoryStore(): TaskStore & {
-  readonly saved: StoredTask[];
-  readonly claims: Set<string>;
-} {
+function memoryStore(): TaskStore & { readonly saved: StoredTask[] } {
   const saved: StoredTask[] = [];
-  const claims = new Set<string>();
   return {
     saved,
-    claims,
     get: (id) => Promise.resolve(saved.find((task) => task.id === id)),
     list: () => Promise.resolve([...saved]),
     save: async (task) => void saved.push(task),
-    claimApproval: (taskId) => Promise.resolve(!claims.has(taskId) && Boolean(claims.add(taskId))),
-    releaseApproval: async (taskId) => void claims.delete(taskId),
+    claimApproval: () => Promise.resolve({ _tag: 'Unavailable' }),
+    settleApproval: () => Promise.resolve(),
+    releaseApproval: () => Promise.resolve(),
   };
 }
 
 /** A store that only reads and writes; these cases never claim an Approval. */
 function writeOnly(save: TaskStore['save']): TaskStore {
-  return {
-    get: () => Promise.resolve(undefined),
-    list: () => Promise.resolve([]),
-    save,
-    claimApproval: () => Promise.resolve(false),
-    releaseApproval: () => Promise.resolve(),
-  };
+  return { ...memoryStore(), save };
 }
 
 describe('observeWrites', () => {
@@ -91,14 +81,37 @@ describe('observeWrites', () => {
     await expect(store.list()).resolves.toEqual([TASK]);
   });
 
-  it('claims and releases an Approval on the inner store', async () => {
-    const inner = memoryStore();
-    const store = observeWrites(inner, () => undefined);
+  it('claims, settles and releases an Approval on the inner store, announcing nothing', async () => {
+    const calls: unknown[][] = [];
+    let notified = 0;
+    const at = new Date('2026-12-03T10:00:00.000Z');
+    const store = observeWrites(
+      {
+        ...memoryStore(),
+        claimApproval: async (...args) => {
+          calls.push(['claim', ...args]);
+          return { _tag: 'Claimed', token: 't' };
+        },
+        settleApproval: async (...args) => void calls.push(['settle', ...args]),
+        releaseApproval: async (...args) => void calls.push(['release', ...args]),
+      },
+      () => {
+        notified += 1;
+      },
+    );
 
-    await expect(store.claimApproval(TASK.id)).resolves.toBe(true);
-    expect(inner.claims.has(TASK.id)).toBe(true);
-    await expect(store.claimApproval(TASK.id)).resolves.toBe(false);
-    await store.releaseApproval(TASK.id);
-    expect(inner.claims.has(TASK.id)).toBe(false);
+    await expect(store.claimApproval(TASK.id, at)).resolves.toEqual({
+      _tag: 'Claimed',
+      token: 't',
+    });
+    await store.settleApproval(TASK.id, 't', at);
+    await store.releaseApproval(TASK.id, 't');
+
+    expect(calls).toEqual([
+      ['claim', TASK.id, at],
+      ['settle', TASK.id, 't', at],
+      ['release', TASK.id, 't'],
+    ]);
+    expect(notified).toBe(0);
   });
 });

@@ -57,6 +57,13 @@
       "when": 1794226924042,
       "tag": "0007_lucky_tempest",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796314052342,
+      "tag": "0008_huge_crystal",
+      "breakpoints": true
     }
   ]
 }

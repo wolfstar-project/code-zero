@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  APPROVAL_CLAIM_TIMEOUT_MS,
   MemoryTaskStore,
   PersistentDeliveryClaimStore,
   PersistentTaskStore,
   TaskQueueQuotaError,
   TaskScheduler,
+  type ApprovalClaims,
   type KeyValueStorage,
   type StoredTask,
+  type TaskStore,
 } from './control-plane.js';
 
 function record(id: string, summary = 'safe'): StoredTask {
@@ -138,31 +141,80 @@ describe('task persistence', () => {
   });
 });
 
+/** Claim and answer the token, failing the test when the claim was not granted. */
+async function claimed(tasks: TaskStore, taskId: string, at: Date): Promise<string> {
+  const claim = await tasks.claimApproval(taskId, at);
+  if (claim._tag !== 'Claimed') throw new Error(`expected a claim, got ${claim._tag}`);
+  return claim.token;
+}
+
 describe('approval claims', () => {
+  const T0 = new Date('2026-12-03T10:00:00.000Z');
+  const later = (ms: number) => new Date(T0.getTime() + ms);
+
   for (const [name, store] of [
     ['an in-memory store', () => new MemoryTaskStore()],
     ['a conditional-write driver', () => new PersistentTaskStore(new AtomicRecordingStorage(), [])],
-    ['the splitter fallback', () => new PersistentTaskStore(new RecordingStorage(), [])],
   ] as const) {
     it(`grants one claim per Task via ${name}`, async () => {
       const tasks = store();
-      await expect(tasks.claimApproval('cz_1')).resolves.toBe(true);
-      await expect(tasks.claimApproval('cz_1')).resolves.toBe(false);
-      await expect(tasks.claimApproval('cz_2')).resolves.toBe(true);
+      await claimed(tasks, 'cz_1', T0);
+      await expect(tasks.claimApproval('cz_1', later(1_000))).resolves.toEqual({ _tag: 'Held' });
+      await claimed(tasks, 'cz_2', T0);
     });
 
     it(`grants a new claim after a release via ${name}`, async () => {
       const tasks = store();
-      await expect(tasks.claimApproval('cz_1')).resolves.toBe(true);
-      await tasks.releaseApproval('cz_1');
-      await expect(tasks.claimApproval('cz_1')).resolves.toBe(true);
+      await tasks.releaseApproval('cz_1', await claimed(tasks, 'cz_1', T0));
+      await expect(tasks.claimApproval('cz_1', later(1))).resolves.toMatchObject({
+        _tag: 'Claimed',
+      });
+    });
+
+    it(`lets a new caller take over an abandoned claim via ${name}`, async () => {
+      const tasks = store();
+      const abandoned = await claimed(tasks, 'cz_1', T0);
+      const timeout = APPROVAL_CLAIM_TIMEOUT_MS;
+      await expect(tasks.claimApproval('cz_1', later(timeout - 1))).resolves.toEqual({
+        _tag: 'Held',
+      });
+      const current = await claimed(tasks, 'cz_1', later(timeout + 1));
+      // The first holder's late release must not free the claim it lost.
+      await tasks.releaseApproval('cz_1', abandoned);
+      await expect(tasks.claimApproval('cz_1', later(timeout + 2))).resolves.toEqual({
+        _tag: 'Held',
+      });
+      expect(current).not.toBe(abandoned);
+    });
+
+    it(`never gives up a settled claim via ${name}`, async () => {
+      const tasks = store();
+      await tasks.settleApproval('cz_1', await claimed(tasks, 'cz_1', T0), later(1));
+      await expect(
+        tasks.claimApproval('cz_1', later(100 * APPROVAL_CLAIM_TIMEOUT_MS)),
+      ).resolves.toEqual({ _tag: 'Held' });
     });
   }
 
-  it('grants one claim when two contenders both observe the Task unclaimed', async () => {
-    const tasks = new PersistentTaskStore(new RacingStorage(2), []);
-    const outcomes = await Promise.all([tasks.claimApproval('cz_1'), tasks.claimApproval('cz_1')]);
-    expect(outcomes.filter(Boolean)).toHaveLength(1);
+  it('answers Unavailable where the storage has no atomic conditional write', async () => {
+    const tasks = new PersistentTaskStore(new RecordingStorage(), []);
+    await expect(tasks.claimApproval('cz_1', T0)).resolves.toEqual({ _tag: 'Unavailable' });
+  });
+
+  it('claims through the Approval claims it was given', async () => {
+    const calls: string[] = [];
+    const claims: ApprovalClaims = {
+      claim: async (taskId) => {
+        calls.push(`claim ${taskId}`);
+        return { _tag: 'Claimed', token: 't' };
+      },
+      settle: async (taskId, token) => void calls.push(`settle ${taskId} ${token}`),
+      release: async (taskId, token) => void calls.push(`release ${taskId} ${token}`),
+    };
+    const tasks = new PersistentTaskStore(new RecordingStorage(), [], claims);
+    await tasks.settleApproval('cz_1', await claimed(tasks, 'cz_1', T0), T0);
+    await tasks.releaseApproval('cz_1', 't');
+    expect(calls).toEqual(['claim cz_1', 'settle cz_1 t', 'release cz_1 t']);
   });
 });
 

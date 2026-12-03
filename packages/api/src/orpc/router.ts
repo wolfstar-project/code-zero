@@ -156,7 +156,19 @@ const API_KEY_APPROVAL_REFUSAL = 'An organization API key may not decide approva
 const TASK_NOT_FOUND = 'Task not found';
 
 /** The codes `approvals.decide` refuses with, one per kind of refusal. */
-type DecisionErrorCode = 'FORBIDDEN' | 'NOT_FOUND' | 'PRECONDITION_FAILED' | 'CONFLICT';
+type DecisionErrorCode =
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'PRECONDITION_FAILED'
+  | 'CONFLICT'
+  | 'NOT_IMPLEMENTED';
+
+/** Another caller holds the claim and has not written its Approval yet. */
+const DECISION_IN_PROGRESS = 'Another decision on this Task is in progress; try again';
+
+/** The store cannot claim atomically, so it refuses rather than risk two Approvals. */
+const NO_APPROVAL_CLAIMS =
+  'This deployment cannot claim an Approval atomically, so it decides no Task';
 
 /**
  * Every procedure except `health` requires an authenticated principal.
@@ -639,7 +651,7 @@ export const rpcRouter = {
             context.store,
           );
         } catch (error) {
-          // The claim was released, so the Task stays decidable; the trail still shows the attempt.
+          // A failed write released its claim, so the Task stays decidable. The trail shows the attempt.
           useLogger().audit({
             actor,
             action: 'approval.decide',
@@ -650,11 +662,14 @@ export const rpcRouter = {
           throw error;
         }
         // The Task can change between the read above and the claim: another caller may have
-        // decided it, or it may have left review. The outcome is the authority.
+        // claimed or decided it, or it may have left review. The outcome is the authority.
         if (outcome._tag === 'AlreadyDecided') return refuse('CONFLICT', APPROVAL_FINAL_MESSAGE);
         if (outcome._tag === 'NotAwaitingReview')
           return refuse('PRECONDITION_FAILED', DECISION_REFUSAL_MESSAGES['not-awaiting-review']);
         if (outcome._tag === 'UnknownTask') return refuse('NOT_FOUND', TASK_NOT_FOUND);
+        if (outcome._tag === 'Contended') return refuse('CONFLICT', DECISION_IN_PROGRESS);
+        if (outcome._tag === 'ClaimUnavailable')
+          return refuse('NOT_IMPLEMENTED', NO_APPROVAL_CLAIMS);
         useLogger().audit({
           actor,
           action: 'approval.decided',

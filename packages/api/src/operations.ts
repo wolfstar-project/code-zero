@@ -339,17 +339,22 @@ export async function runTask(
 /** What became of one Approval decision. Each refusal is expected, so it is a value. */
 export type ApprovalOutcome =
   | { readonly _tag: 'Recorded'; readonly task: StoredTask }
-  /** An Approval is final: the Task has one, or another caller claimed it first. */
+  /** An Approval is final: the Task has one. */
   | { readonly _tag: 'AlreadyDecided' }
+  /** Another caller holds the claim and has not written its Approval yet. Retryable. */
+  | { readonly _tag: 'Contended' }
+  /** The store cannot claim an Approval atomically, so it decides nothing rather than race. */
+  | { readonly _tag: 'ClaimUnavailable' }
   | { readonly _tag: 'NotAwaitingReview' }
   | { readonly _tag: 'UnknownTask' };
 
 /**
  * Record the one Approval a Task may have.
  *
- * The claim is taken before the write, so of two callers deciding at once exactly one is recorded
- * and the other answers `AlreadyDecided`. If the write fails after the claim, the claim is released
- * and the error propagates, so the Task stays decidable.
+ * The claim is taken before the write, so of two callers deciding at once exactly one is recorded.
+ * The other re-reads the Task: `AlreadyDecided` once the winner's Approval is there, `Contended`
+ * while it is not. If the write fails after the claim, the claim is released and the error
+ * propagates, so the Task stays decidable. After the write the claim is settled and never expires.
  */
 export async function decideApproval(
   taskIdentifier: string,
@@ -362,8 +367,14 @@ export async function decideApproval(
   if (!record) return { _tag: 'UnknownTask' };
   if (record.approval !== undefined) return { _tag: 'AlreadyDecided' };
   if (record.status !== 'needs-human') return { _tag: 'NotAwaitingReview' };
-  if (!(await store.claimApproval(record.id))) return { _tag: 'AlreadyDecided' };
   const timestamp = now();
+  const claim = await store.claimApproval(record.id, new Date(timestamp));
+  if (claim._tag === 'Unavailable') return { _tag: 'ClaimUnavailable' };
+  if (claim._tag === 'Held') {
+    // Lost the claim: the Approval is final once written, and retryable until then.
+    const current = await store.get(record.id);
+    return current?.approval === undefined ? { _tag: 'Contended' } : { _tag: 'AlreadyDecided' };
+  }
   record.approval = {
     decision,
     actor: redactSecrets(actor, secretValuesFromEnvironment()),
@@ -372,14 +383,20 @@ export async function decideApproval(
   };
   record.updatedAt = timestamp;
   await store.save(record).catch(async (error: unknown) => {
-    await store.releaseApproval(record.id).catch((releaseError: unknown) => {
-      // The claim stands, so the Task can no longer be decided: say so beside the write failure.
+    await store.releaseApproval(record.id, claim.token).catch((releaseError: unknown) => {
+      // The claim stands until it times out: say so beside the write failure.
       throw new AggregateError(
         [error, releaseError],
         'The Approval was not written, and its claim could not be released',
       );
     });
     throw error;
+  });
+  // Settled, the claim never expires, so no later caller can take it over and decide again.
+  await store.settleApproval(record.id, claim.token, new Date(now())).catch((error: unknown) => {
+    throw new Error('The Approval was written, but its claim could not be settled', {
+      cause: error,
+    });
   });
   return { _tag: 'Recorded', task: record };
 }
