@@ -1,0 +1,42 @@
+<template>
+  <figure class="m-0 overflow-hidden rounded-md border border-line bg-panel">
+    <figcaption
+      v-if="file"
+      class="border-b border-line px-3 py-1.5 font-mono text-3xs text-muted font-500"
+    >
+      {{ file }}
+    </figcaption>
+    <div class="overflow-x-auto py-1 font-mono text-xs text-ink">
+      <div
+        v-for="(line, index) in lines"
+        :key="index"
+        data-line
+        class="flex whitespace-pre px-3"
+        :class="LINES[line._tag].row"
+      >
+        <span class="w-3 shrink-0 select-none" :class="LINES[line._tag].marker">{{
+          LINES[line._tag].symbol
+        }}</span>
+        <span>{{ line.text }}</span>
+      </div>
+    </div>
+  </figure>
+</template>
+
+<script setup lang="ts">
+import type { DiffLine } from '../types';
+
+const { lines, file } = defineProps<{
+  lines: readonly DiffLine[];
+  /** The changed file's path, shown as the caption. */
+  file?: string;
+}>();
+
+// The marker is text, so the meaning does not depend on colour. Each marker ends with a space that
+// separates it from the line; the tint only repeats what the marker says.
+const LINES: Record<DiffLine['_tag'], { symbol: string; row: string; marker: string }> = {
+  context: { symbol: '  ', row: '', marker: 'text-muted' },
+  added: { symbol: '+ ', row: 'bg-ok/12', marker: 'text-ok' },
+  removed: { symbol: '- ', row: 'bg-danger/12', marker: 'text-danger' },
+};
+</script>

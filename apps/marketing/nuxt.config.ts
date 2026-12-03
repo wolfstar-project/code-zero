@@ -20,6 +20,7 @@ const nonDefaultLocaleRoots = marketingLocales
   .map((locale) => `/${locale.code}`);
 
 export default defineNuxtConfig({
+  extends: ['@code-zero/ui/layer'],
   compatibilityDate: '2026-08-09',
   devtools: { enabled: false },
   // The opposite trade-off from the dashboard: this site exists to be crawled, quoted, and read

@@ -12,7 +12,7 @@ borders and solid ink actions.
 - Apps import `tokens.css` and never restate a `--cz-*` value.
 - `defineCodeZeroUno` in `src/uno.ts` is the UnoCSS configuration of every Nuxt app.
 - Templates use only the theme colours: `canvas`, `panel`, `raised`, `line`, `line-strong`, `ink`,
-  `muted`, `accent`, `on-accent`, `accent-ink`, `ok`, `danger`, `link`.
+  `muted`, `accent`, `on-accent`, `accent-ink`, `ok`, `danger`, `link`, `scrim`.
 - Templates never use hex, `rgb()`, `oklch()` or named colours.
 - A component never branches on the colour scheme. The tokens switch it.
 - Product nouns in code, copy and docs follow `GLOSSARY.md`.
@@ -29,6 +29,7 @@ borders and solid ink actions.
 - `ok` means verified, passed or completed.
 - `danger` means failed or destructive, and nothing else.
 - `link` is an inline link in prose.
+- `scrim` dims the page behind a modal dialog. It has one value and darkens both schemes.
 - Action, focus, selection, active navigation and the logo use `ink`.
 - Running, eyebrows and decoration use `muted` or `ink`.
 
@@ -141,5 +142,23 @@ borders and solid ink actions.
 - Every interactive element works with the keyboard and names itself to a screen reader.
 - `prefers-contrast: more` raises `line` and `muted`. `muted` then reaches 7 to 1.
 - `prefers-reduced-motion: reduce` stops animation and transitions.
-- `tokens.css` handles both media queries. A component never overrides them.
+- `tokens.css` handles both media queries. A component never weakens them.
+- A component may add to them. The overlays also drop their motion classes under reduced motion.
 - Use logical properties only (`ms-*`, `pe-*`, `start-*`). The RTL preset warns on physical ones.
+
+## Components
+
+- Shared components are `Cz*` components from the `@code-zero/ui/layer` Nuxt layer.
+- Apps never import Reka UI directly. If a component is missing, add it to the layer.
+- The app mounts `CzTooltipProvider` once, around the whole app.
+- `CzTooltip` throws without `CzTooltipProvider` above it.
+- The app mounts `CzToastViewport` once. Every `CzToast` renders inside it.
+- A component holds no user-visible copy. Accessible names come from the app's i18n.
+- A component takes each accessible name it needs as a required prop.
+- An optional name prop only adds an optional control, such as a close button.
+- Overlays drop their motion classes when the device prefers reduced motion.
+- A skeleton pulses only under `motion-safe`. The server and the client render the same markup.
+- A wrapper with `overflow: hidden` clips the focus outline of a table row. Do not use one.
+- A sticky table header needs the table's parent to be the scroll container.
+- Knip cannot find an unused auto-imported component. `/_design` is the component inventory.
+- If you add or change a component, show every variant and state on `/_design`.

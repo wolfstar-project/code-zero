@@ -27,6 +27,7 @@ export const theme = {
     ok: 'var(--cz-ok)',
     danger: 'var(--cz-danger)',
     link: 'var(--cz-link)',
+    scrim: 'var(--cz-scrim)',
   },
 } satisfies Theme;
 

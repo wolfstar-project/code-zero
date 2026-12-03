@@ -57,6 +57,9 @@
       ],
     },
     "packages/ui": {
+      // The Nuxt layer ships as source: the apps load its config and components by filesystem
+      // convention (`extends`), so nothing imports them.
+      "entry": ["layer/components/**/*.vue"],
       // Imported only by `@import` in tokens.css, which knip does not read.
       "ignoreDependencies": [
         "@fontsource-variable/jetbrains-mono",
@@ -92,6 +95,8 @@
         "app/auth.config.ts",
         "app/error.vue",
         "app/pages/**/*.vue",
+        // The development-only design page, added by `config/design-route.ts` under `nuxt dev`.
+        "dev/pages/**/*.vue",
         "app/layouts/**/*.vue",
         "app/middleware/**/*.ts",
         "app/plugins/**/*.ts",
