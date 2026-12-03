@@ -999,6 +999,12 @@ RunTaskOptions.subject?: TaskSubject;
 export function parseStoredTask(value: unknown): StoredTask | undefined;
 ```
 
+- Controller ruling (plan 2B review): the payload of `tasks.get` (`TaskDetail`) carries the derived
+  values the UI needs, so the browser never imports `@code-zero/shared` (it imports `node:crypto`):
+  each Check gains `outcome: 'pass' | 'fail'` from `checkOutcome`, and the detail gains
+  `primaryFindingId: string | null` from `primaryFinding`. Pin both in `stored-task.test.ts` or the
+  `tasks.get` router test.
+
 - [ ] **Step 0: STOP.** The controller confirms the public name `TaskSubject` with the owner before
       this task starts (it is a new public API name with no glossary entry). Keep the name as the
       proposal until then.
