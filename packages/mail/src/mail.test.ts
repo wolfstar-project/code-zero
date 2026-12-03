@@ -5,7 +5,7 @@ import type { OutgoingMail } from './provider/types.js';
 
 const INLINE_STYLE_PATTERN = /style="/;
 /** The call-to-action's light-mode fill, which only reaches the anchor if utilities were inlined. */
-const INLINED_BUTTON_FILL_PATTERN = /<a[^>]+style="[^"]*background-color: #1c6a00[^"]*"/;
+const INLINED_BUTTON_FILL_PATTERN = /<a[^>]+style="[^"]*background-color: #16171a[^"]*"/;
 const DARK_MODE_MEDIA_QUERY_PATTERN = /@media \(prefers-color-scheme: dark\)/;
 const CLASS_ATTRIBUTE_PATTERN = /class="([^"]*)"/g;
 /** Maizzle's `safeSelectors` step rewrites `dark:` to `dark-`, so that prefix marks the hooks. */
