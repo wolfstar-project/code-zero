@@ -19,10 +19,13 @@ export {
 } from './redact.js';
 export {
   allChecksPassed,
+  checkKinds,
+  checkOutcome,
   emptyTaskUsage,
   isRepositoryRelativePath,
   type AgentDecision,
   type ChangeRisk,
+  type CheckKind,
   type CheckResult,
   type FeedbackItem,
   type FeedbackKind,

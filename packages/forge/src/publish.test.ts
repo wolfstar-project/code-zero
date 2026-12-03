@@ -55,7 +55,9 @@ describe.each(forgeFixtures)('publishOutcome on $kind', (fixture) => {
       reviewBundle({
         state: 'failed',
         verified: false,
-        checks: [{ command: 'test', exitCode: 1, stdout: '', stderr: '', durationMs: 1 }],
+        checks: [
+          { kind: null, command: 'test', exitCode: 1, stdout: '', stderr: '', durationMs: 1 },
+        ],
       }),
     );
     expect(failed.outcome).toBe('failure');

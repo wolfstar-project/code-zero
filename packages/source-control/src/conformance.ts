@@ -62,7 +62,7 @@ function evidence(overrides: Partial<EvidenceBundle>): EvidenceBundle {
     plan: [],
     acceptanceCriteria: [],
     changedFiles: [],
-    checks: [{ command: 'test', exitCode: 0, stdout: '', stderr: '', durationMs: 1 }],
+    checks: [{ kind: null, command: 'test', exitCode: 0, stdout: '', stderr: '', durationMs: 1 }],
     attempts: 1,
     transitions: [],
     summary: 'conformance summary',
@@ -289,7 +289,9 @@ export const conformanceCases: readonly ConformanceCase[] = [
         evidence({
           state: 'failed',
           verified: false,
-          checks: [{ command: 'test', exitCode: 1, stdout: '', stderr: '', durationMs: 1 }],
+          checks: [
+            { kind: null, command: 'test', exitCode: 1, stdout: '', stderr: '', durationMs: 1 },
+          ],
         }),
       );
       ok(failed.outcome === 'failure', 'a failed run is a failure');

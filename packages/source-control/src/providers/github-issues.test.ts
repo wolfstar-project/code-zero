@@ -174,7 +174,9 @@ const bundle: EvidenceBundle = {
   plan: ['Guard the null return'],
   acceptanceCriteria: ['load() never returns null'],
   changedFiles: ['src/user.ts'],
-  checks: [{ command: 'pnpm run test', exitCode: 0, stdout: 'ok', stderr: '', durationMs: 10 }],
+  checks: [
+    { kind: null, command: 'pnpm run test', exitCode: 0, stdout: 'ok', stderr: '', durationMs: 10 },
+  ],
   attempts: 1,
   transitions: [],
   summary: 'Fixed and verified: Guard the null return in the loader',

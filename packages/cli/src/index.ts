@@ -251,7 +251,7 @@ async function runDoctor(asJson: boolean): Promise<void> {
       : discoverChecks({
           packageJson: await inspector.read('package.json').catch(() => null),
           lockfiles,
-        });
+        }).map((check) => check.command);
   // Reflects the same refusal `runAgent` applies: under container isolation, claude-code is not
   // "configured" unless a container image for its CLI is also set, even if the enable flag is on.
   const modelEnvironment = environmentForModel(config, process.env);

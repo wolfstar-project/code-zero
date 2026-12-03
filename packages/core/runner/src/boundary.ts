@@ -329,7 +329,9 @@ export abstract class RepositoryBoundary implements Runner {
     outcome: ProcessOutcome,
     durationMs: number,
   ): CheckResult {
+    // The runner only executes a command; the caller that planned the Check knows its kind.
     return {
+      kind: null,
       command,
       exitCode: outcome.exitCode,
       stdout: this.clean(outcome.stdout),

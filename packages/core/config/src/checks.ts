@@ -1,14 +1,19 @@
+import { checkKinds, type CheckKind } from '@code-zero/shared';
 import { destr } from 'destr';
 import { anyOf, charIn, createRegExp, digit, letter } from 'magic-regexp';
 import type { AgentName } from 'package-manager-detector';
 import { resolveCommand } from 'package-manager-detector/commands';
 
-/** The repository-native check kinds a verified run is expected to execute. */
-export const checkKinds = ['lint', 'typecheck', 'test', 'build'] as const;
-export type CheckKind = (typeof checkKinds)[number];
+export { checkKinds, type CheckKind };
 
 /** Package managers Code Zero can invoke a repository script through. */
 export type PackageManager = AgentName;
+
+/** A Check a Task will run: the command, and what it verifies when the script name says so. */
+export interface PlannedCheck {
+  readonly kind: CheckKind | null;
+  readonly command: string;
+}
 
 /** What the runtime observed about a checkout, used to derive its native check commands. */
 export interface RepositoryProbe {
@@ -25,6 +30,19 @@ const scriptCandidates: Readonly<Record<CheckKind, readonly string[]>> = {
   test: ['test', 'test:unit', 'tests'],
   build: ['build'],
 };
+
+const WHITESPACE = /\s+/;
+
+/**
+ * Infer what a Check command verifies from its script name, the last word of the command.
+ *
+ * A command whose script name is not a known candidate has no kind. Guessing from anything else
+ * would label a Check by content the repository controls.
+ */
+export function inferCheckKind(command: string): CheckKind | null {
+  const script = command.trim().split(WHITESPACE).at(-1) ?? '';
+  return checkKinds.find((kind) => scriptCandidates[kind].includes(script)) ?? null;
+}
 
 const lockfileManagers: readonly (readonly [string, PackageManager])[] = [
   ['aube-lock.yaml', 'aube'],
@@ -74,19 +92,19 @@ export function packageManagerFromLockfiles(lockfiles: readonly string[]): Packa
  * executed a check the repository does not define. Script names that are not plain identifiers are
  * skipped rather than quoted, because the runner does not use a shell.
  */
-export function discoverChecks(probe: RepositoryProbe): string[] {
+export function discoverChecks(probe: RepositoryProbe): PlannedCheck[] {
   const scripts = readScripts(probe.packageJson);
   if (scripts.length === 0) return [];
   const manager = detectPackageManager(probe);
   const available = new Set(scripts);
-  const commands: string[] = [];
+  const checks: PlannedCheck[] = [];
   for (const kind of checkKinds) {
     const script = scriptCandidates[kind].find(
       (candidate) => available.has(candidate) && SAFE_SCRIPT_NAME.test(candidate),
     );
-    if (script) commands.push(runScriptCommand(manager, script));
+    if (script) checks.push({ kind, command: runScriptCommand(manager, script) });
   }
-  return commands;
+  return checks;
 }
 
 /**
@@ -95,8 +113,13 @@ export function discoverChecks(probe: RepositoryProbe): string[] {
  * Explicit configuration always wins. An empty list means "use whatever this repository defines",
  * which keeps Code Zero usable across checkouts without inventing commands.
  */
-export function resolveChecks(configured: readonly string[], probe: RepositoryProbe): string[] {
-  return configured.length > 0 ? [...configured] : discoverChecks(probe);
+export function resolveChecks(
+  configured: readonly string[],
+  probe: RepositoryProbe,
+): PlannedCheck[] {
+  return configured.length > 0
+    ? configured.map((command) => ({ kind: inferCheckKind(command), command }))
+    : discoverChecks(probe);
 }
 
 /**

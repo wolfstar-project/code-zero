@@ -247,6 +247,7 @@ const REDACTED_MARKER = /\[redacted]/;
 const LEAKED_TOKEN = /ghs_token_value/;
 
 const passing: CheckResult = {
+  kind: null,
   command: 'pnpm run test',
   exitCode: 0,
   stdout: '',

@@ -136,13 +136,24 @@ export interface ProposedChange {
   reason: string;
 }
 
+/** The repository-native Check kinds a verified Task is expected to execute. */
+export const checkKinds = ['lint', 'typecheck', 'test', 'build'] as const;
+export type CheckKind = (typeof checkKinds)[number];
+
 /** Captured evidence for one repository-native check invocation. */
 export interface CheckResult {
+  /** What the Check verifies, inferred from its script name. Null when no script name matches. */
+  kind: CheckKind | null;
   command: string;
   exitCode: number;
   stdout: string;
   stderr: string;
   durationMs: number;
+}
+
+/** Whether a Check passed. Only a zero exit code passes; a timeout or a crash fails. */
+export function checkOutcome(check: Pick<CheckResult, 'exitCode'>): 'pass' | 'fail' {
+  return check.exitCode === 0 ? 'pass' : 'fail';
 }
 
 /** One observed lifecycle transition. */
@@ -235,7 +246,7 @@ export function emptyTaskUsage(): TaskUsage {
 
 /** True when at least one check ran and all of them succeeded. */
 export function allChecksPassed(checks: readonly CheckResult[]): boolean {
-  return checks.length > 0 && checks.every((check) => check.exitCode === 0);
+  return checks.length > 0 && checks.every((check) => checkOutcome(check) === 'pass');
 }
 
 /**

@@ -4,12 +4,14 @@ import {
   mayModifyRepository,
   resolveChecks,
   type CodeZeroConfig,
+  type PlannedCheck,
   type RepositoryProbe,
 } from '@code-zero/config';
 import type { ModelProvider } from '@code-zero/models';
 import type { Runner } from '@code-zero/runner';
 import {
   allChecksPassed,
+  checkOutcome,
   emptyTaskUsage,
   isRepositoryRelativePath,
   now,
@@ -153,10 +155,13 @@ export class CodeZero {
 
       run.emit('verifying', `Running ${String(checks.length)} repository check(s)`, attempt);
       run.checks = [];
-      for (const command of checks)
-        run.checks.push(await runner.check(command, config.agent.timeoutMs));
+      for (const planned of checks)
+        run.checks.push({
+          ...(await runner.check(planned.command, config.agent.timeoutMs)),
+          kind: planned.kind,
+        });
 
-      const failures = run.checks.filter((check) => check.exitCode !== 0);
+      const failures = run.checks.filter((check) => checkOutcome(check) === 'fail');
       if (failures.length === 0) {
         run.emit('reviewing', 'Inspecting the resulting diff');
         run.changedFiles = await runner.changedFiles();
@@ -187,7 +192,7 @@ export class CodeZero {
     input: ReviewInput,
     finding: Finding,
     changeRisk: ChangeRisk,
-    checks: readonly string[],
+    checks: readonly PlannedCheck[],
   ): { state: TerminalState; summary: string } | undefined {
     const { config, runner } = this.dependencies;
     if (!mayModifyRepository(config, input.mode))

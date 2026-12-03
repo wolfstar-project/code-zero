@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { evidenceFromResult, renderEvidenceMarkdown, type EvidenceBundle } from './evidence.js';
-import { allChecksPassed, isRepositoryRelativePath, type TaskResult } from './types.js';
+import {
+  allChecksPassed,
+  checkOutcome,
+  isRepositoryRelativePath,
+  type TaskResult,
+} from './types.js';
 
 const result: TaskResult = {
   id: 'cz_test',
@@ -23,7 +28,9 @@ const result: TaskResult = {
   },
   plan: ['Guard the null return'],
   acceptanceCriteria: [],
-  checks: [{ command: 'pnpm run test', exitCode: 0, stdout: 'ok', stderr: '', durationMs: 12 }],
+  checks: [
+    { kind: null, command: 'pnpm run test', exitCode: 0, stdout: 'ok', stderr: '', durationMs: 12 },
+  ],
   changedFiles: ['src/user.ts'],
   attempts: 1,
   events: [{ state: 'completed', message: 'All configured checks passed', timestamp: 'T0' }],
@@ -82,6 +89,7 @@ describe('renderEvidenceMarkdown', () => {
       verified: false,
       checks: [
         {
+          kind: null,
           command: 'pnpm run test',
           exitCode: 1,
           stdout: 'expected true to be false',
@@ -123,6 +131,7 @@ describe('renderEvidenceMarkdown', () => {
       verified: false,
       checks: [
         {
+          kind: null,
           command: 'pnpm run test',
           exitCode: 1,
           stdout: 'using ghp_0123456789abcdefghijklmnopqrstuvwxyz',
@@ -159,7 +168,16 @@ describe('renderEvidenceMarkdown', () => {
   it('keeps a table cell from breaking the surrounding row', () => {
     const piped: EvidenceBundle = {
       ...bundle,
-      checks: [{ command: 'sh -c "a | b"', exitCode: 0, stdout: '', stderr: '', durationMs: 1 }],
+      checks: [
+        {
+          kind: null,
+          command: 'sh -c "a | b"',
+          exitCode: 0,
+          stdout: '',
+          stderr: '',
+          durationMs: 1,
+        },
+      ],
     };
     expect(renderEvidenceMarkdown(piped)).toContain('a \\| b');
   });
@@ -169,6 +187,12 @@ describe('contract helpers', () => {
   it('treats an empty check list as unverified', () => {
     expect(allChecksPassed([])).toBe(false);
     expect(allChecksPassed(result.checks)).toBe(true);
+  });
+
+  it('reads a Check as passed only when it exited with zero', () => {
+    expect(checkOutcome({ exitCode: 0 })).toBe('pass');
+    expect(checkOutcome({ exitCode: 1 })).toBe('fail');
+    expect(checkOutcome({ exitCode: 124 })).toBe('fail');
   });
 
   it('rejects paths that leave the checkout or reach into git metadata', () => {

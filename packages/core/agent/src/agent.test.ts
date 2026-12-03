@@ -143,6 +143,7 @@ function harness(options: HarnessOptions = {}): Harness {
       checkCall += 1;
       const exitCode = options.exitCodes?.[attempt]?.[index] ?? 0;
       return {
+        kind: null,
         command,
         exitCode,
         stdout: '',
@@ -593,6 +594,20 @@ describe('verification', () => {
     const result = await run(agent, 'fix');
     expect(commands).toEqual(['pnpm run test']);
     expect(result.verified).toBe(true);
+  });
+
+  it('records the kind of each Check it ran', async () => {
+    const { agent } = harness({
+      overrides: { checks: [] },
+      checksPerAttempt: 2,
+      files: {
+        'src/user.ts': sourceFile,
+        'package.json': JSON.stringify({ scripts: { lint: 'oxlint', test: 'vitest run' } }),
+        'pnpm-lock.yaml': '',
+      },
+    });
+    const result = await run(agent, 'fix');
+    expect(result.checks.map((check) => check.kind)).toEqual(['lint', 'test']);
   });
 
   it('repairs once and then verifies', async () => {

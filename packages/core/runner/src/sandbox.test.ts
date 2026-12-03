@@ -12,6 +12,7 @@ const runner: Runner = {
   exists: async () => false,
   write: async () => undefined,
   check: async (command) => ({
+    kind: null,
     command,
     exitCode: 0,
     stdout: '',
