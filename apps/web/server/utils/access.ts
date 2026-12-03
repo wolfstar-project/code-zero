@@ -5,7 +5,7 @@ import { accessFromEnvironment, type ControlPlaneAccess } from '@code-zero/api';
  *
  * Takes the loader as a parameter rather than reaching for `deploymentConfig`/`process.env`
  * directly, so a test can drive a rejection and its recovery without a real config file — the same
- * reason `createOverviewBroadcaster` in `./overview.ts` takes its store as a parameter.
+ * reason `createTaskBroadcaster` in `./overview.ts` takes its store as a parameter.
  */
 export function createControlPlaneAccessCache(
   load: () => Promise<ControlPlaneAccess | undefined>,
