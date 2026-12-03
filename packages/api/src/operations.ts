@@ -372,23 +372,19 @@ export async function decideApproval(
     decidedAt: timestamp,
   };
   const claim = await store.claimApproval(record.id, approval, new Date(timestamp));
-  switch (claim._tag) {
-    case 'Unavailable':
-      return { _tag: 'ClaimUnavailable' };
-    case 'Decided':
-      return { _tag: 'AlreadyDecided' };
-    case 'Held': {
-      const current = await store.get(record.id);
-      return current?.approval === undefined ? { _tag: 'Contended' } : { _tag: 'AlreadyDecided' };
-    }
-    case 'Abandoned':
-      // Another caller's decision is final. Finish writing it, and refuse this one.
-      await writeApproval(store, record, claim.approval, claim.token);
-      return { _tag: 'AlreadyDecided' };
-    case 'Claimed':
-      await writeApproval(store, record, approval, claim.token);
-      return { _tag: 'Recorded', task: record };
+  if (claim._tag === 'Unavailable') return { _tag: 'ClaimUnavailable' };
+  if (claim._tag === 'Decided') return { _tag: 'AlreadyDecided' };
+  if (claim._tag === 'Held') {
+    const current = await store.get(record.id);
+    return current?.approval === undefined ? { _tag: 'Contended' } : { _tag: 'AlreadyDecided' };
   }
+  if (claim._tag === 'Abandoned') {
+    // Another caller's decision is final. Finish writing it, and refuse this one.
+    await writeApproval(store, record, claim.approval, claim.token);
+    return { _tag: 'AlreadyDecided' };
+  }
+  await writeApproval(store, record, approval, claim.token);
+  return { _tag: 'Recorded', task: record };
 }
 
 /** Write a recorded decision to the Task, then settle its claim so it never expires. */
