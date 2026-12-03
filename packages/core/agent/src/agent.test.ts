@@ -3,6 +3,7 @@ import type { ModelContext, ModelProvider } from '@code-zero/models';
 import type { Runner } from '@code-zero/runner';
 import type {
   AgentDecision,
+  Finding,
   ModelFinding,
   RunMode,
   RunnerDescription,
@@ -15,6 +16,7 @@ import {
   aggregateVerdict,
   CodeZero,
   classifyChangeRisk,
+  confidenceRefusal,
   sanitizeAcceptanceCriteria,
 } from './agent.js';
 
@@ -481,6 +483,46 @@ describe('every Finding the review produced', () => {
     expect(result.verdict).toBe('inconclusive');
     expect(result.summary).toContain('The review produced no finding.');
     expect(writes).toEqual([]);
+  });
+
+  it('refuses to change files when no Finding was accepted, whatever the threshold', () => {
+    expect(confidenceRefusal([], 0)).toBe('No finding was accepted, so no file may change.');
+  });
+
+  it('keeps the confidence gate for accepted Findings', () => {
+    const accepted: Finding = {
+      ...finding({ confidence: 0.7 }),
+      id: 'a',
+      verdict: 'accepted',
+      rejectionReasons: [],
+    };
+    expect(confidenceRefusal([accepted], 0.9)).toBe(
+      'Confidence 0.70 is below the 0.90 required to change files.',
+    );
+    expect(confidenceRefusal([accepted], 0.5)).toBeUndefined();
+  });
+
+  it('drops the location of a rejected Finding and keeps a verified one', async () => {
+    const { agent } = harness({
+      decisions: [
+        decision({
+          findings: [
+            finding({ location: { path: 'src/user.ts', startLine: 2, endLine: 2 } }),
+            finding({
+              title: 'Past the end',
+              location: { path: 'src/user.ts', startLine: 3, endLine: 9 },
+            }),
+            finding({ valid: false, location: { path: 'src/user.ts', startLine: 1, endLine: 1 } }),
+          ],
+        }),
+      ],
+    });
+    const result = await run(agent, 'observe');
+    expect(result.findings.map((f) => [f.verdict, f.location])).toEqual([
+      ['accepted', { path: 'src/user.ts', startLine: 2, endLine: 2 }],
+      ['rejected', null],
+      ['rejected', null],
+    ]);
   });
 
   it('aggregates verdicts', () => {

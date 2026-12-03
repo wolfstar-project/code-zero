@@ -5,6 +5,7 @@ import {
   allChecksPassed,
   checkOutcome,
   isRepositoryRelativePath,
+  findingForVerdict,
   primaryFinding,
   type Finding,
   type FindingLocation,
@@ -240,6 +241,18 @@ describe('primaryFinding', () => {
     expect(primaryFinding([rejected, accepted])?.id).toBe('a');
     expect(primaryFinding([rejected, { ...rejected, id: 'r2' }])?.id).toBe('r');
     expect(primaryFinding([])).toBeNull();
+  });
+});
+
+describe('findingForVerdict', () => {
+  const rejected: Finding = { ...baseFinding, id: 'r', verdict: 'rejected' };
+  const unsure: Finding = { ...baseFinding, id: 'i', verdict: 'inconclusive' };
+
+  it('picks the first Finding that carries the verdict, else the primary one, else none', () => {
+    expect(findingForVerdict([rejected, unsure], 'inconclusive')?.id).toBe('i');
+    expect(findingForVerdict([rejected, unsure], 'rejected')?.id).toBe('r');
+    expect(findingForVerdict([rejected], 'accepted')?.id).toBe('r');
+    expect(findingForVerdict([], 'rejected')).toBeNull();
   });
 });
 

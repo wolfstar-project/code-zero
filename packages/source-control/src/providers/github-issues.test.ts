@@ -315,6 +315,33 @@ describe('prepareIssueValidationComment', () => {
     expect(comment.body).toContain('a human should take a look');
   });
 
+  it('lists the reasons of the Finding that decided an inconclusive verdict', () => {
+    const comment = prepareIssueValidationComment({
+      ...bundle,
+      state: 'needs-human',
+      verdict: 'inconclusive',
+      verified: false,
+      changedFiles: [],
+      findings: [
+        {
+          ...finding,
+          id: 'r',
+          verdict: 'rejected',
+          rejectionReasons: ['src/ghost.ts is missing.'],
+        },
+        {
+          ...finding,
+          id: 'i',
+          verdict: 'inconclusive',
+          rejectionReasons: ['Confidence 0.40 is below the 0.60 required to act.'],
+        },
+      ],
+    });
+    if (!comment.ready) throw new Error('expected a ready comment');
+    expect(comment.body).toContain('Confidence 0.40 is below the 0.60 required to act.');
+    expect(comment.body).not.toContain('src/ghost.ts is missing.');
+  });
+
   it('never claims a fix without a verified change', () => {
     const comment = prepareIssueValidationComment({ ...bundle, verified: false });
     if (!comment.ready) throw new Error('expected a ready comment');

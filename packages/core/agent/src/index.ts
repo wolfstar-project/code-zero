@@ -2,6 +2,7 @@ export {
   aggregateVerdict,
   CodeZero,
   classifyChangeRisk,
+  confidenceRefusal,
   sanitizeAcceptanceCriteria,
   scopeChanges,
   type AgentDependencies,

@@ -129,6 +129,11 @@ export interface ModelFinding {
 
 /** A model finding after the runtime validated it against the repository. */
 export interface Finding extends ModelFinding {
+  /**
+   * Null on a rejected Finding: the runtime keeps no model-reported location it did not trust.
+   * On an accepted or inconclusive Finding, the validation policy checked it against a cited file.
+   */
+  location: FindingLocation | null;
   id: string;
   /** Decided by the runtime validation policy, never by the model or the reviewer. */
   verdict: Verdict;
@@ -258,6 +263,16 @@ export function emptyTaskUsage(): TaskUsage {
 /** The first accepted Finding, else the first one, else null. */
 export function primaryFinding(findings: readonly Finding[]): Finding | null {
   return findings.find((finding) => finding.verdict === 'accepted') ?? findings[0] ?? null;
+}
+
+/**
+ * The Finding that explains a verdict: the first one that carries it, else the primary one.
+ *
+ * Report the reasons for a verdict from this Finding, never from `primaryFinding`. With Findings
+ * [rejected, inconclusive] the review is inconclusive, but the primary Finding is the rejected one.
+ */
+export function findingForVerdict(findings: readonly Finding[], verdict: Verdict): Finding | null {
+  return findings.find((finding) => finding.verdict === verdict) ?? primaryFinding(findings);
 }
 
 /** True when at least one check ran and all of them succeeded. */

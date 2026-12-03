@@ -1,4 +1,5 @@
 import {
+  findingForVerdict,
   primaryFinding,
   redactSecrets,
   renderEvidenceMarkdown,
@@ -91,7 +92,8 @@ export function prepareIssueValidationComment(bundle: EvidenceBundle): IssueVali
 
   const secrets = secretValuesFromEnvironment();
   const clean = (text: string): string => redactSecrets(text, secrets);
-  const finding = primaryFinding(bundle.findings);
+  // The comment explains the verdict, so it cites the Finding that carries that verdict.
+  const finding = findingForVerdict(bundle.findings, bundle.verdict);
   const lines: string[] = ['### Code Zero — issue validation', ''];
 
   if (bundle.verdict === 'accepted') {

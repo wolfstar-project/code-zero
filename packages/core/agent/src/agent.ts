@@ -15,6 +15,7 @@ import {
   emptyTaskUsage,
   isRepositoryRelativePath,
   now,
+  findingForVerdict,
   primaryFinding,
   taskId,
   truncateHead,
@@ -115,18 +116,17 @@ export class CodeZero {
     const primary = primaryFinding(findings);
     if (primary === null) return run.finish('needs-human', 'The review produced no finding.');
     const verdict = aggregateVerdict(findings.map((finding) => finding.verdict));
+    const deciding = findingForVerdict(findings, verdict) ?? primary;
     if (verdict === 'rejected')
       return run.finish(
         'completed',
-        `Rejected the feedback with evidence: ${primary.rejectionReasons.join(' ')}`,
+        `Rejected the feedback with evidence: ${deciding.rejectionReasons.join(' ')}`,
       );
-    if (verdict === 'inconclusive') {
-      const unsure = findings.find((finding) => finding.verdict === 'inconclusive') ?? primary;
+    if (verdict === 'inconclusive')
       return run.finish(
         'needs-human',
-        `Evidence is inconclusive. ${unsure.rejectionReasons.join(' ')}`,
+        `Evidence is inconclusive. ${deciding.rejectionReasons.join(' ')}`,
       );
-    }
 
     // The first validation stands: a repair decision never widens or replaces this set.
     const accepted = findings.filter((finding) => finding.verdict === 'accepted');
@@ -215,13 +215,8 @@ export class CodeZero {
             ? `Validated and reported without modifying files: ${primary.title}`
             : `Repository policy disables automatic fixes, so ${primary.title} was reported only.`,
       };
-    // Every accepted Finding widens the writable scope, so the least confident one sets the bar.
-    const confidence = Math.min(...accepted.map((finding) => finding.confidence));
-    if (confidence < config.autofix.minConfidence)
-      return {
-        state: 'needs-human',
-        summary: `Confidence ${confidence.toFixed(2)} is below the ${config.autofix.minConfidence.toFixed(2)} required to change files.`,
-      };
+    const lowConfidence = confidenceRefusal(accepted, config.autofix.minConfidence);
+    if (lowConfidence !== undefined) return { state: 'needs-human', summary: lowConfidence };
     if (changeRisk === 'high-impact')
       return {
         state: 'needs-human',
@@ -319,6 +314,8 @@ class Run {
   recordFindings(validated: readonly ValidatedFinding[]): Finding[] {
     this.findings = validated.map(({ reported, outcome }, index) => ({
       ...reported,
+      // The policy rejected this Finding, so its location is model output nobody verified.
+      location: outcome.verdict === 'rejected' ? null : reported.location,
       id: `${this.id}_finding_${String(index + 1)}`,
       verdict: outcome.verdict,
       rejectionReasons: [...outcome.reasons],
@@ -366,6 +363,23 @@ class Run {
       summary: this.input.source ? `${summary} (${this.input.source})` : summary,
     };
   }
+}
+
+/**
+ * Why the accepted Findings may not change files on confidence grounds, or undefined when they may.
+ *
+ * Every accepted Finding widens the writable scope, so the least confident one sets the bar. With
+ * no accepted Finding there is nothing to trust, so the gate fails closed whatever the threshold.
+ */
+export function confidenceRefusal(
+  accepted: readonly Finding[],
+  minConfidence: number,
+): string | undefined {
+  if (accepted.length === 0) return 'No finding was accepted, so no file may change.';
+  const confidence = Math.min(...accepted.map((finding) => finding.confidence));
+  return confidence < minConfidence
+    ? `Confidence ${confidence.toFixed(2)} is below the ${minConfidence.toFixed(2)} required to change files.`
+    : undefined;
 }
 
 /**

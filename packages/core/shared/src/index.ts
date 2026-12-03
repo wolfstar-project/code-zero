@@ -23,6 +23,7 @@ export {
   checkOutcome,
   emptyTaskUsage,
   isRepositoryRelativePath,
+  findingForVerdict,
   primaryFinding,
   type AgentDecision,
   type ChangeRisk,
