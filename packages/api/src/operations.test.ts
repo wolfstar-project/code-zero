@@ -16,9 +16,12 @@ import type { EvidenceBundle } from '@code-zero/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  MemoryTaskStore,
   PersistentDeliveryClaimStore,
   type DeliveryClaimStore,
   type KeyValueStorage,
+  type StoredTask,
+  type TaskStore,
 } from './control-plane.js';
 import {
   decideApproval,
@@ -103,6 +106,18 @@ function sandboxProvider(): SandboxProvider {
   };
 }
 
+function awaitingReview(id: string): StoredTask {
+  const timestamp = new Date(0).toISOString();
+  return {
+    id,
+    repository: 'acme/app',
+    status: 'needs-human',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    events: [],
+  };
+}
+
 beforeEach(async () => {
   tasks.clear();
   checkout = await mkdtemp(join(tmpdir(), 'code-zero-server-'));
@@ -140,16 +155,60 @@ describe('server task API', () => {
     await expect(
       decideApproval('cz_approval', 'approved', 'release-manager', 'Reviewed evidence'),
     ).resolves.toMatchObject({
-      status: 'needs-human',
-      approval: {
-        decision: 'approved',
-        actor: 'release-manager',
-        comment: 'Reviewed evidence',
+      _tag: 'Recorded',
+      task: {
+        status: 'needs-human',
+        approval: {
+          decision: 'approved',
+          actor: 'release-manager',
+          comment: 'Reviewed evidence',
+        },
       },
     });
     expect(tasks.get('cz_approval')).toMatchObject({
       approval: { decision: 'approved' },
     });
+  });
+
+  it('answers each refused decision as a value and keeps the first Approval', async () => {
+    const store = new MemoryTaskStore();
+    await store.save(awaitingReview('cz_1'));
+    await store.save({ ...awaitingReview('cz_2'), status: 'completed' });
+
+    await expect(
+      decideApproval('cz_1', 'approved', 'ada', undefined, store),
+    ).resolves.toMatchObject({ _tag: 'Recorded' });
+    await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+      _tag: 'AlreadyDecided',
+    });
+    await expect(decideApproval('cz_2', 'approved', 'ada', undefined, store)).resolves.toEqual({
+      _tag: 'NotAwaitingReview',
+    });
+    await expect(decideApproval('cz_9', 'approved', 'ada', undefined, store)).resolves.toEqual({
+      _tag: 'UnknownTask',
+    });
+    await expect(store.get('cz_1')).resolves.toMatchObject({
+      approval: { decision: 'approved', actor: 'ada' },
+    });
+  });
+
+  it('releases the claim when the Approval cannot be written', async () => {
+    const store = new MemoryTaskStore();
+    await store.save(awaitingReview('cz_1'));
+    const failing: TaskStore = {
+      get: (id) => store.get(id),
+      list: () => store.list(),
+      save: () => Promise.reject(new Error('storage unavailable')),
+      claimApproval: (id) => store.claimApproval(id),
+      releaseApproval: (id) => store.releaseApproval(id),
+    };
+
+    await expect(decideApproval('cz_1', 'approved', 'ada', undefined, failing)).rejects.toThrow(
+      'storage unavailable',
+    );
+    await expect(
+      decideApproval('cz_1', 'approved', 'ada', undefined, store),
+    ).resolves.toMatchObject({ _tag: 'Recorded' });
   });
 });
 

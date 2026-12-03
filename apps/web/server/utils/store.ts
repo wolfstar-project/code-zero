@@ -83,6 +83,9 @@ export function observeWrites(store: TaskStore, notify: () => void): TaskStore {
       await store.save(task);
       notify();
     },
+    // A claim changes no Task record, so it announces nothing; the write that follows does.
+    claimApproval: (taskId) => store.claimApproval(taskId),
+    releaseApproval: (taskId) => store.releaseApproval(taskId),
   };
 }
 

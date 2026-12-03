@@ -1,5 +1,7 @@
 import type { TaskEvent, TaskResult } from '@code-zero/shared';
 
+import type { DecisionAccess } from './approval-access.js';
+
 export type ControlPlaneTaskStatus = 'queued' | 'running' | 'completed' | 'needs-human' | 'failed';
 export type ApprovalDecision = 'approved' | 'rejected';
 
@@ -30,7 +32,10 @@ export interface DashboardTask {
 }
 
 /** One Task as `tasks.get` answers it. Grows past {@link DashboardTask} as the Task page does. */
-export type TaskDetail = DashboardTask;
+export interface TaskDetail extends DashboardTask {
+  /** Whether the caller may decide this Task now, and why not when the answer is no. */
+  decision: DecisionAccess;
+}
 
 export interface DashboardOverview {
   tasks: DashboardTask[];

@@ -138,6 +138,34 @@ describe('task persistence', () => {
   });
 });
 
+describe('approval claims', () => {
+  for (const [name, store] of [
+    ['an in-memory store', () => new MemoryTaskStore()],
+    ['a conditional-write driver', () => new PersistentTaskStore(new AtomicRecordingStorage(), [])],
+    ['the splitter fallback', () => new PersistentTaskStore(new RecordingStorage(), [])],
+  ] as const) {
+    it(`grants one claim per Task via ${name}`, async () => {
+      const tasks = store();
+      await expect(tasks.claimApproval('cz_1')).resolves.toBe(true);
+      await expect(tasks.claimApproval('cz_1')).resolves.toBe(false);
+      await expect(tasks.claimApproval('cz_2')).resolves.toBe(true);
+    });
+
+    it(`grants a new claim after a release via ${name}`, async () => {
+      const tasks = store();
+      await expect(tasks.claimApproval('cz_1')).resolves.toBe(true);
+      await tasks.releaseApproval('cz_1');
+      await expect(tasks.claimApproval('cz_1')).resolves.toBe(true);
+    });
+  }
+
+  it('grants one claim when two contenders both observe the Task unclaimed', async () => {
+    const tasks = new PersistentTaskStore(new RacingStorage(2), []);
+    const outcomes = await Promise.all([tasks.claimApproval('cz_1'), tasks.claimApproval('cz_1')]);
+    expect(outcomes.filter(Boolean)).toHaveLength(1);
+  });
+});
+
 describe('PersistentDeliveryClaimStore', () => {
   for (const [driver, storage] of [
     ['a conditional-write driver', () => new AtomicRecordingStorage()],

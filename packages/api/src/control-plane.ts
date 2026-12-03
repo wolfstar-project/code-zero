@@ -39,6 +39,13 @@ export interface TaskStore {
   list(): Promise<StoredTask[]>;
   save(task: StoredTask): Promise<void>;
   clear?(): Promise<void>;
+  /**
+   * Claims the one Approval a Task may have, before it is written. Answers `true` to exactly one
+   * caller per Task, across instances, so two people deciding at once cannot both be recorded.
+   */
+  claimApproval(taskId: string): Promise<boolean>;
+  /** Drops an unfinished claim, so a failed write does not leave the Task undecidable. */
+  releaseApproval(taskId: string): Promise<void>;
 }
 
 /** Minimal surface shared by Nitro storage, Redis/KV drivers, and deterministic test stores. */
@@ -80,6 +87,65 @@ export class PersistentTaskStore implements TaskStore {
   async save(task: StoredTask): Promise<void> {
     await this.storage.setItem(`${TASK_PREFIX}${task.id}`, sanitizeTask(task, this.secrets));
   }
+
+  claimApproval(taskId: string): Promise<boolean> {
+    return claimOnce(this.storage, approvalStorageKey(taskId), { claimedAt: now() });
+  }
+
+  releaseApproval(taskId: string): Promise<void> {
+    return releaseClaim(this.storage, approvalStorageKey(taskId));
+  }
+}
+
+const APPROVAL_PREFIX = 'approvals:';
+
+function approvalStorageKey(taskId: string): string {
+  return `${APPROVAL_PREFIX}${taskId}`;
+}
+
+/**
+ * Write `marker` under `key` only when no record is there yet. Answers whether this caller did.
+ *
+ * Drivers that expose {@link KeyValueStorage.setItemIfAbsent} make this an atomic conditional
+ * create across instances. Drivers without one never get a bare write-then-read (which is
+ * last-writer-wins, so a later writer would read back its own token and claim alongside the earlier
+ * winner): the claim runs a splitter instead. Each contender first records itself in a contender
+ * register, then treats an existing record as a closed door, writes the marker, and owns the key
+ * only when the register still holds its own token. Any interleaving that could have produced a
+ * second owner is instead observed as a closed door or an overwritten register, so at most one
+ * contender ever claims. Under a pathological interleaving of three or more contenders every one
+ * may lose, which leaves the marker standing with no owner: the same safe refusal as a claim lost
+ * mid-work, never two owners.
+ */
+export async function claimOnce(
+  storage: KeyValueStorage,
+  key: string,
+  marker: unknown,
+): Promise<boolean> {
+  if (storage.setItemIfAbsent) return storage.setItemIfAbsent(key, marker);
+  // Order is load-bearing: register first, then check the door, then close it, then read the
+  // register back. A winner's read-back proves no other contender registered after it; any such
+  // contender must have registered before the winner closed the door and would therefore have lost
+  // the read-back itself, or registered after and seen the door closed. Two contenders can never
+  // both win.
+  const token = randomUUID();
+  const contenderKey = contenderStorageKey(key);
+  await storage.setItem(contenderKey, token);
+  const existing = await storage.getItem(key);
+  if (existing !== null && existing !== undefined) return false;
+  await storage.setItem(key, marker);
+  return (await storage.getItem(contenderKey)) === token;
+}
+
+/**
+ * Drop a claim {@link claimOnce} took, so the next contender may claim again.
+ *
+ * A driver without `removeItem` cannot drop it, and the claim stands.
+ */
+async function releaseClaim(storage: KeyValueStorage, key: string): Promise<void> {
+  // The contender register goes first so a retry never reads a stale token as its own loss.
+  await storage.removeItem?.(contenderStorageKey(key));
+  await storage.removeItem?.(key);
 }
 
 /** The answer to one delivery-claim attempt: sole ownership, or what the earlier claim decided. */
@@ -114,17 +180,10 @@ interface DeliveryClaimRecord {
 /**
  * Delivery claims persisted through the same provider-neutral storage layer as task records.
  *
- * The claim marker is written before the work it guards. Drivers that expose
- * {@link KeyValueStorage.setItemIfAbsent} make the claim an atomic conditional create across
- * instances. Drivers without one never get a bare write-then-read (which is last-writer-wins, so
- * a later writer would read back its own token and claim alongside the earlier winner): the claim
- * runs a splitter instead. Each contender first records itself in a contender register, then
- * treats an existing marker as a closed door, writes the marker, and owns the delivery only when
- * the register still holds its own token. Any interleaving that could have produced a second
- * owner is instead observed as a closed door or an overwritten register, so at most one contender
- * ever claims; under a pathological interleaving every contender may lose, which reports the
- * standing (unfinished) claim — the same safe refusal as a claim lost mid-run — rather than
- * starting duplicate work.
+ * The claim marker is written before the work it guards, through {@link claimOnce}: an atomic
+ * conditional create where the driver offers one, and the splitter otherwise. When every
+ * contender loses the splitter, the claim reports the standing (unfinished) claim, the same safe
+ * refusal as a claim lost mid-run, rather than starting duplicate work.
  */
 export class PersistentDeliveryClaimStore implements DeliveryClaimStore {
   constructor(
@@ -135,23 +194,7 @@ export class PersistentDeliveryClaimStore implements DeliveryClaimStore {
   async claim(key: string): Promise<DeliveryClaim> {
     const storageKey = deliveryStorageKey(key);
     const marker: DeliveryClaimRecord = { claimedAt: now(), outcome: null };
-    if (this.storage.setItemIfAbsent) {
-      if (await this.storage.setItemIfAbsent(storageKey, marker)) return { claimed: true };
-      return { claimed: false, outcome: await this.recordedOutcome(storageKey) };
-    }
-    // Splitter arbitration for drivers without a conditional create. Order is load-bearing:
-    // register first, then check the door, then close it, then read the register back. A winner's
-    // read-back proves no other contender registered after it; any such contender must have
-    // registered before the winner closed the door and would therefore have lost the read-back
-    // itself, or registered after and seen the door closed. Two contenders can never both win.
-    const token = randomUUID();
-    const contenderKey = contenderStorageKey(storageKey);
-    await this.storage.setItem(contenderKey, token);
-    const existing = await this.storage.getItem(storageKey);
-    if (isDeliveryClaimRecord(existing)) return { claimed: false, outcome: existing.outcome };
-    await this.storage.setItem(storageKey, marker);
-    const lastContender = await this.storage.getItem(contenderKey);
-    if (lastContender === token) return { claimed: true };
+    if (await claimOnce(this.storage, storageKey, marker)) return { claimed: true };
     return { claimed: false, outcome: await this.recordedOutcome(storageKey) };
   }
 
@@ -163,11 +206,8 @@ export class PersistentDeliveryClaimStore implements DeliveryClaimStore {
     await this.storage.setItem(deliveryStorageKey(key), record);
   }
 
-  async release(key: string): Promise<void> {
-    const storageKey = deliveryStorageKey(key);
-    // The contender register goes first so a retry never reads a stale token as its own loss.
-    await this.storage.removeItem?.(contenderStorageKey(storageKey));
-    await this.storage.removeItem?.(storageKey);
+  release(key: string): Promise<void> {
+    return releaseClaim(this.storage, deliveryStorageKey(key));
   }
 
   private async recordedOutcome(storageKey: string): Promise<unknown> {
@@ -181,7 +221,12 @@ function deliveryStorageKey(key: string): string {
   return `${DELIVERY_PREFIX}${createHash('sha256').update(key).digest('hex')}`;
 }
 
-/** The splitter's contender register for one delivery; the hex digest cannot collide with it. */
+/**
+ * The splitter's contender register for one claim key.
+ *
+ * A delivery key ends in a hex digest and a Task id is `cz_` followed by a UUID, so neither key
+ * can end in `:contender` and collide with a register.
+ */
 function contenderStorageKey(storageKey: string): string {
   return `${storageKey}:contender`;
 }
@@ -209,8 +254,22 @@ export class MemoryTaskStore implements TaskStore {
     this.records.set(task.id, sanitizeTask(task, secretValuesFromEnvironment()));
   }
 
+  /** The Tasks whose Approval is claimed. One process, so a plain set is atomic enough. */
+  private readonly approvalClaims = new Set<string>();
+
+  async claimApproval(taskId: string): Promise<boolean> {
+    if (this.approvalClaims.has(taskId)) return false;
+    this.approvalClaims.add(taskId);
+    return true;
+  }
+
+  async releaseApproval(taskId: string): Promise<void> {
+    this.approvalClaims.delete(taskId);
+  }
+
   async clear(): Promise<void> {
     this.records.clear();
+    this.approvalClaims.clear();
   }
 }
 

@@ -336,17 +336,33 @@ export async function runTask(
   }
 }
 
+/** What became of one Approval decision. Each refusal is expected, so it is a value. */
+export type ApprovalOutcome =
+  | { readonly _tag: 'Recorded'; readonly task: StoredTask }
+  /** An Approval is final: the Task has one, or another caller claimed it first. */
+  | { readonly _tag: 'AlreadyDecided' }
+  | { readonly _tag: 'NotAwaitingReview' }
+  | { readonly _tag: 'UnknownTask' };
+
+/**
+ * Record the one Approval a Task may have.
+ *
+ * The claim is taken before the write, so of two callers deciding at once exactly one is recorded
+ * and the other answers `AlreadyDecided`. If the write fails after the claim, the claim is released
+ * and the error propagates, so the Task stays decidable.
+ */
 export async function decideApproval(
   taskIdentifier: string,
   decision: ApprovalDecision,
   actor: string,
   comment: string | undefined,
   store: TaskStore = defaultStore,
-): Promise<StoredTask> {
+): Promise<ApprovalOutcome> {
   const record = await store.get(taskIdentifier);
-  if (!record) throw new Error(`Unknown task: ${taskIdentifier}`);
-  if (record.status !== 'needs-human')
-    throw new Error('Only tasks awaiting human review can receive an approval decision');
+  if (!record) return { _tag: 'UnknownTask' };
+  if (record.approval !== undefined) return { _tag: 'AlreadyDecided' };
+  if (record.status !== 'needs-human') return { _tag: 'NotAwaitingReview' };
+  if (!(await store.claimApproval(record.id))) return { _tag: 'AlreadyDecided' };
   const timestamp = now();
   record.approval = {
     decision,
@@ -355,8 +371,17 @@ export async function decideApproval(
     decidedAt: timestamp,
   };
   record.updatedAt = timestamp;
-  await store.save(record);
-  return record;
+  await store.save(record).catch(async (error: unknown) => {
+    await store.releaseApproval(record.id).catch((releaseError: unknown) => {
+      // The claim stands, so the Task can no longer be decided: say so beside the write failure.
+      throw new AggregateError(
+        [error, releaseError],
+        'The Approval was not written, and its claim could not be released',
+      );
+    });
+    throw error;
+  });
+  return { _tag: 'Recorded', task: record };
 }
 
 export interface WebhookRequest {

@@ -14,6 +14,7 @@ export {
   statusTokenFromEnvironment,
   taskInput,
   tasks,
+  type ApprovalOutcome,
   type IssuePullRequestOutcome,
   type IssueValidationOutcome,
   type OpenIssuePullRequestOptions,
@@ -35,6 +36,7 @@ export {
   type PrincipalKind,
 } from './access.js';
 export {
+  claimOnce,
   MemoryTaskStore,
   PersistentDeliveryClaimStore,
   PersistentTaskStore,
@@ -123,4 +125,5 @@ export {
   type TaskScope,
   type TaskScopeResult,
 } from './task-access.js';
+export { decisionAccess, type DecisionAccess, type DecisionRefusal } from './approval-access.js';
 export { FileKeyValueStorage } from './storage.js';

@@ -13,13 +13,31 @@ const TASK: StoredTask = {
 };
 
 /** An in-memory stand-in, so this covers the wrapper rather than the deployment's KV driver. */
-function memoryStore(): TaskStore & { readonly saved: StoredTask[] } {
+function memoryStore(): TaskStore & {
+  readonly saved: StoredTask[];
+  readonly claims: Set<string>;
+} {
   const saved: StoredTask[] = [];
+  const claims = new Set<string>();
   return {
     saved,
+    claims,
     get: (id) => Promise.resolve(saved.find((task) => task.id === id)),
     list: () => Promise.resolve([...saved]),
     save: async (task) => void saved.push(task),
+    claimApproval: (taskId) => Promise.resolve(!claims.has(taskId) && Boolean(claims.add(taskId))),
+    releaseApproval: async (taskId) => void claims.delete(taskId),
+  };
+}
+
+/** A store that only reads and writes; these cases never claim an Approval. */
+function writeOnly(save: TaskStore['save']): TaskStore {
+  return {
+    get: () => Promise.resolve(undefined),
+    list: () => Promise.resolve([]),
+    save,
+    claimApproval: () => Promise.resolve(false),
+    releaseApproval: () => Promise.resolve(),
   };
 }
 
@@ -39,14 +57,10 @@ describe('observeWrites', () => {
   it('announces only after the write landed, so a listener cannot read the old state', async () => {
     const order: string[] = [];
     const store = observeWrites(
-      {
-        get: () => Promise.resolve(undefined),
-        list: () => Promise.resolve([]),
-        save: async () => {
-          await Promise.resolve();
-          order.push('saved');
-        },
-      },
+      writeOnly(async () => {
+        await Promise.resolve();
+        order.push('saved');
+      }),
       () => order.push('notified'),
     );
 
@@ -58,11 +72,7 @@ describe('observeWrites', () => {
   it('says nothing when the write failed, because nothing changed to look at', async () => {
     let notified = 0;
     const store = observeWrites(
-      {
-        get: () => Promise.resolve(undefined),
-        list: () => Promise.resolve([]),
-        save: () => Promise.reject(new Error('storage unavailable')),
-      },
+      writeOnly(() => Promise.reject(new Error('storage unavailable'))),
       () => {
         notified += 1;
       },
@@ -79,5 +89,16 @@ describe('observeWrites', () => {
 
     await expect(store.get(TASK.id)).resolves.toEqual(TASK);
     await expect(store.list()).resolves.toEqual([TASK]);
+  });
+
+  it('claims and releases an Approval on the inner store', async () => {
+    const inner = memoryStore();
+    const store = observeWrites(inner, () => undefined);
+
+    await expect(store.claimApproval(TASK.id)).resolves.toBe(true);
+    expect(inner.claims.has(TASK.id)).toBe(true);
+    await expect(store.claimApproval(TASK.id)).resolves.toBe(false);
+    await store.releaseApproval(TASK.id);
+    expect(inner.claims.has(TASK.id)).toBe(false);
   });
 });

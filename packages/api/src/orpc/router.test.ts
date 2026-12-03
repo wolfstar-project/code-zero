@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Principal } from '../access.js';
 import { MemoryAuditLogStore, type AuditEvent } from '../audit.js';
-import { MemoryTaskStore, type StoredTask } from '../control-plane.js';
+import { MemoryTaskStore, type StoredTask, type TaskStore } from '../control-plane.js';
 import type { RepositoryAdmin, RepositoryInput, RepositoryRecord } from '../repositories.js';
+import type { OrganizationMembership } from '../settings.js';
 import type { MembershipStore } from '../task-access.js';
 import type { ApiKeyVerifier, BetterAuthSessionApi } from './auth.js';
 import { requestLoggerStorage } from './logging.js';
@@ -62,6 +63,8 @@ const API_KEY_APPROVAL_ERROR = /may not decide approvals/i;
 const API_KEY_READ_ERROR = /may not read tasks/i;
 const NO_AUDIT_LOG_ERROR = /keeps no audit log/i;
 const NO_REPOSITORY_STORE_ERROR = /keeps no repository store/i;
+const FINAL_ERROR = /approval is final/i;
+const ROLE_ERROR = /owner or admin/i;
 
 let store: MemoryTaskStore;
 let auditLog: MemoryAuditLogStore;
@@ -80,13 +83,15 @@ interface ClientOptions {
   reqHeaders?: Headers;
   allowRepository?: boolean;
   memberships?: MembershipStore;
+  /** Defaults to the suite's in-memory store. */
+  store?: TaskStore;
 }
 
 /** A server-side client exercises every procedure without opening a network port. */
 function client(options: ClientOptions = {}) {
   return createRouterClient(rpcRouter, {
     context: {
-      store,
+      store: options.store ?? store,
       ...(options.principal ? { principal: options.principal } : {}),
       ...(options.auth ? { auth: options.auth } : {}),
       ...(options.reqHeaders ? { reqHeaders: options.reqHeaders } : {}),
@@ -116,6 +121,8 @@ function failingStoreClient(options: ClientOptions = {}) {
         get: () => Promise.resolve(undefined),
         list: () => Promise.resolve([]),
         save: () => Promise.reject(new Error('storage unavailable')),
+        claimApproval: () => Promise.resolve(false),
+        releaseApproval: () => Promise.resolve(),
       },
       ...(options.principal ? { principal: options.principal } : {}),
       ...(options.presentedApiKey === undefined
@@ -241,42 +248,93 @@ function awaiting(id: string): StoredTask {
   };
 }
 
-/** `usr_1` belongs to `org_a` and `org_b` and to nothing else, whatever its session claims. */
-const memberOfAAndB: MembershipStore = {
-  membership: (organizationId, userId) =>
-    Promise.resolve(
-      userId === 'usr_1' && (organizationId === 'org_a' || organizationId === 'org_b')
-        ? { role: 'member', managesPolicy: false, approvesTasks: false }
-        : null,
-    ),
+const OWNER: OrganizationMembership = { role: 'owner', managesPolicy: true, approvesTasks: true };
+const ADMIN: OrganizationMembership = { role: 'admin', managesPolicy: true, approvesTasks: true };
+const MEMBER: OrganizationMembership = {
+  role: 'member',
+  managesPolicy: false,
+  approvesTasks: false,
 };
 
+interface Account {
+  readonly id: string;
+  readonly email: string;
+}
+
+const DEVELOPER: Account = { id: 'usr_1', email: 'dev@example.test' };
+
+/** `account` belongs to `org_a` and `org_b` with `membership`, and to nothing else. */
+function memberOfAAndB(account: Account, membership: OrganizationMembership): MembershipStore {
+  return {
+    membership: (organizationId, userId) =>
+      Promise.resolve(
+        userId === account.id && (organizationId === 'org_a' || organizationId === 'org_b')
+          ? membership
+          : null,
+      ),
+  };
+}
+
 /**
- * A Better Auth instance whose session for `usr_1` has `activeOrganizationId` selected.
+ * A Better Auth instance whose session for `account` has `activeOrganizationId` selected.
  *
- * `admin` decides the admin plugin's answer, so an app administrator and a plain account differ
- * only in that answer.
+ * `administrator` decides the admin plugin's answer, so an app administrator and a plain account
+ * differ only in that answer.
  */
-function sessionIn(activeOrganizationId: string | null, admin = false): BetterAuthSessionApi {
+function sessionIn(
+  activeOrganizationId: string | null,
+  administrator = false,
+  account: Account = DEVELOPER,
+): BetterAuthSessionApi {
   return {
     api: {
       getSession: () =>
         Promise.resolve({
           session: { id: 'sess_1', activeOrganizationId },
-          user: { id: 'usr_1', email: 'dev@example.test', role: admin ? 'admin' : 'user' },
+          user: { ...account, role: administrator ? 'admin' : 'user' },
         }),
-      userHasPermission: () => Promise.resolve({ success: admin }),
+      userHasPermission: () => Promise.resolve({ success: administrator }),
     },
   };
 }
 
-/** A dashboard session of `usr_1`, on a deployment whose store answers for memberships. */
-function member(activeOrganizationId: string | null, admin = false) {
+/** A dashboard session of `account`, on a deployment whose store answers for memberships. */
+function sessionOf(
+  account: Account,
+  activeOrganizationId: string | null,
+  membership: OrganizationMembership,
+  options: { administrator?: boolean; store?: TaskStore } = {},
+) {
   return client({
-    auth: sessionIn(activeOrganizationId, admin),
+    auth: sessionIn(activeOrganizationId, options.administrator ?? false, account),
     reqHeaders: new Headers(),
-    memberships: memberOfAAndB,
+    memberships: memberOfAAndB(account, membership),
+    ...(options.store ? { store: options.store } : {}),
   });
+}
+
+/** A dashboard session of `usr_1`, a Member of `org_a` and `org_b`. */
+function member(
+  activeOrganizationId: string | null,
+  membership: OrganizationMembership = MEMBER,
+  administrator = false,
+) {
+  return sessionOf(DEVELOPER, activeOrganizationId, membership, { administrator });
+}
+
+/** A dashboard session of an owner of `org_a` and `org_b`. */
+function owner(activeOrganizationId: string | null, taskStore?: TaskStore) {
+  return sessionOf(
+    { id: 'usr_owner', email: 'owner@example.test' },
+    activeOrganizationId,
+    OWNER,
+    taskStore ? { store: taskStore } : {},
+  );
+}
+
+/** A dashboard session of an admin of `org_a` and `org_b`. */
+function organizationAdmin(activeOrganizationId: string | null) {
+  return sessionOf({ id: 'usr_admin', email: 'admin@example.test' }, activeOrganizationId, ADMIN);
 }
 
 function inOrganization(task: StoredTask, organizationId: string): StoredTask {
@@ -318,7 +376,7 @@ describe('rpc router', () => {
     const signedIn = client({
       auth: betterAuth({ email: 'dev@example.test', role: 'user' }),
       reqHeaders: new Headers(),
-      memberships: memberOfAAndB,
+      memberships: memberOfAAndB(DEVELOPER, MEMBER),
     });
     await expect(instrumented(() => signedIn.dashboard.overview())).resolves.toMatchObject({
       tasks: [],
@@ -394,7 +452,7 @@ describe('rpc router', () => {
       await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
       await store.save(inOrganization(awaiting('cz_b'), 'org_b'));
       await store.save(awaiting('cz_self'));
-      const { tasks } = await instrumented(() => member('org_a', true).tasks.list());
+      const { tasks } = await instrumented(() => member('org_a', MEMBER, true).tasks.list());
       expect(tasks.map((task) => task.id).toSorted()).toEqual(['cz_a', 'cz_self']);
     });
 
@@ -731,6 +789,175 @@ describe('rpc router', () => {
   });
 });
 
+describe('final Approvals', () => {
+  const deniedDecision = expect.objectContaining({
+    action: 'approval.decide',
+    outcome: 'denied',
+  }) as unknown;
+
+  it('refuses a second decision and audits it', async () => {
+    await store.save({ ...awaiting('cz_a'), organizationId: 'org_a' });
+    await instrumented(() =>
+      owner('org_a').approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
+    );
+    await expect(
+      instrumented(() => owner('org_a').approvals.decide({ taskId: 'cz_a', decision: 'rejected' })),
+    ).rejects.toMatchObject({ code: 'CONFLICT', message: FINAL_ERROR });
+    expect((await store.get('cz_a'))?.approval?.decision).toBe('approved');
+    expect(audited.events.at(-1)).toMatchObject({
+      action: 'approval.decide',
+      outcome: 'denied',
+    });
+  });
+
+  it('records one Approval when two decisions race', async () => {
+    await store.save({ ...awaiting('cz_a'), organizationId: 'org_a' });
+    const results = await Promise.allSettled([
+      instrumented(() => owner('org_a').approvals.decide({ taskId: 'cz_a', decision: 'approved' })),
+      instrumented(() =>
+        organizationAdmin('org_a').approvals.decide({ taskId: 'cz_a', decision: 'rejected' }),
+      ),
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const lost = results.find((result) => result.status === 'rejected');
+    expect(lost?.reason).toMatchObject({ code: 'CONFLICT', message: FINAL_ERROR });
+    expect(audited.events).toContainEqual(deniedDecision);
+    const won = results.find((result) => result.status === 'fulfilled');
+    expect((await store.get('cz_a'))?.approval).toEqual(won?.value.approval);
+  });
+
+  it('releases the claim when the Approval cannot be written', async () => {
+    await store.save({ ...awaiting('cz_a'), organizationId: 'org_a' });
+    let failures = 1;
+    const flaky: TaskStore = {
+      get: (id) => store.get(id),
+      list: () => store.list(),
+      save: (task) => {
+        if (failures === 0) return store.save(task);
+        failures -= 1;
+        return Promise.reject(new Error('storage unavailable'));
+      },
+      claimApproval: (id) => store.claimApproval(id),
+      releaseApproval: (id) => store.releaseApproval(id),
+    };
+
+    await expect(
+      instrumented(() =>
+        owner('org_a', flaky).approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
+      ),
+    ).rejects.toThrow(STORAGE_ERROR);
+    expect(audited.events).toMatchObject([
+      { action: 'approval.decide', outcome: 'failure', reason: 'storage unavailable' },
+    ]);
+    await expect(
+      instrumented(() =>
+        owner('org_a', flaky).approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
+      ),
+    ).resolves.toMatchObject({ approval: { decision: 'approved', actor: 'owner@example.test' } });
+  });
+
+  it('refuses a member role and audits it', async () => {
+    await store.save({ ...awaiting('cz_a'), organizationId: 'org_a' });
+    await expect(
+      instrumented(() =>
+        member('org_a').approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
+      ),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', message: ROLE_ERROR });
+    expect(audited.events).toMatchObject([
+      {
+        actor: { type: 'user', id: 'dev@example.test' },
+        action: 'approval.decide',
+        outcome: 'denied',
+        target: { type: 'task', id: 'cz_a', decision: 'approved' },
+      },
+    ]);
+    await expect(store.get('cz_a')).resolves.not.toHaveProperty('approval');
+    // The refusal took no claim, so an owner still decides the Task.
+    await expect(
+      instrumented(() => owner('org_a').approvals.decide({ taskId: 'cz_a', decision: 'approved' })),
+    ).resolves.toMatchObject({ approval: { decision: 'approved' } });
+  });
+
+  it('refuses a Task with no Organization to a Member who is not an app administrator', async () => {
+    await store.save(awaiting('cz_self'));
+    await expect(
+      instrumented(() =>
+        owner('org_a').approvals.decide({ taskId: 'cz_self', decision: 'approved' }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(audited.events).toEqual([deniedDecision]);
+  });
+
+  it('lets an app administrator decide a Task with no Organization', async () => {
+    await store.save(awaiting('cz_self'));
+    await expect(
+      instrumented(() =>
+        member('org_a', MEMBER, true).approvals.decide({
+          taskId: 'cz_self',
+          decision: 'rejected',
+        }),
+      ),
+    ).resolves.toMatchObject({ approval: { decision: 'rejected', actor: 'dev@example.test' } });
+  });
+
+  it('lets an operator token decide a Task of any Organization, as today', async () => {
+    await store.save({ ...awaiting('cz_b'), organizationId: 'org_b' });
+    await expect(
+      instrumented(() => operator().approvals.decide({ taskId: 'cz_b', decision: 'approved' })),
+    ).resolves.toMatchObject({ approval: { decision: 'approved', actor: 'release-manager' } });
+  });
+
+  it('refuses an organization API key and audits it', async () => {
+    // The key belongs to `org_1`, the Task's own Organization, and is still refused.
+    await store.save({ ...awaiting('cz_1'), organizationId: 'org_1' });
+    const keyed = client({ presentedApiKey: 'cz_valid', apiKeys: apiKeys() });
+    await expect(
+      instrumented(() => keyed.approvals.decide({ taskId: 'cz_1', decision: 'approved' })),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', message: API_KEY_APPROVAL_ERROR });
+    expect(audited.events).toEqual([deniedDecision]);
+    await expect(store.get('cz_1')).resolves.not.toHaveProperty('approval');
+  });
+
+  it('answers NOT_FOUND for a Task of another Organization', async () => {
+    await store.save({ ...awaiting('cz_c'), organizationId: 'org_c' });
+    await expect(
+      instrumented(() => owner('org_a').approvals.decide({ taskId: 'cz_c', decision: 'approved' })),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(audited.events).toEqual([deniedDecision]);
+    await expect(store.get('cz_c')).resolves.not.toHaveProperty('approval');
+  });
+
+  it('answers NOT_FOUND for an unknown Task', async () => {
+    await expect(
+      instrumented(() =>
+        operator().approvals.decide({ taskId: 'cz_missing', decision: 'approved' }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(audited.events).toEqual([deniedDecision]);
+  });
+
+  it('answers NOT_FOUND to a session whose account left the Organization', async () => {
+    await store.save({ ...awaiting('cz_gone'), organizationId: 'org_gone' });
+    await expect(
+      instrumented(() =>
+        owner('org_gone').approvals.decide({ taskId: 'cz_gone', decision: 'approved' }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(audited.events).toEqual([deniedDecision]);
+    await expect(store.get('cz_gone')).resolves.not.toHaveProperty('approval');
+  });
+
+  it('returns the decision access with tasks.get', async () => {
+    await store.save({ ...awaiting('cz_a'), organizationId: 'org_a' });
+    await expect(
+      instrumented(() => member('org_a', MEMBER).tasks.get({ id: 'cz_a' })),
+    ).resolves.toMatchObject({ decision: { _tag: 'Closed', reason: 'role' } });
+    await expect(
+      instrumented(() => owner('org_a').tasks.get({ id: 'cz_a' })),
+    ).resolves.toMatchObject({ decision: { _tag: 'Open' } });
+  });
+});
+
 describe('rpc audit trail', () => {
   it('records a repository refusal against the principal that attempted it', async () => {
     await expect(
@@ -799,13 +1026,21 @@ describe('rpc audit trail', () => {
     ]);
   });
 
-  it('records nothing for a decision that never reached the record', async () => {
+  it('audits a decision on a Task that is not awaiting review', async () => {
     await store.save({ ...awaiting('cz_1'), status: 'completed' });
 
     await expect(
       instrumented(() => operator().approvals.decide({ taskId: 'cz_1', decision: 'approved' })),
-    ).rejects.toThrow(APPROVAL_ERROR);
-    expect(audited.events).toEqual([]);
+    ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED', message: APPROVAL_ERROR });
+    expect(audited.events).toMatchObject([
+      {
+        actor: { type: 'api', id: 'release-manager' },
+        action: 'approval.decide',
+        outcome: 'denied',
+        target: { type: 'task', id: 'cz_1', decision: 'approved' },
+      },
+    ]);
+    await expect(store.get('cz_1')).resolves.not.toHaveProperty('approval');
   });
 
   it('records a creation that failed after the request was authorised', async () => {
