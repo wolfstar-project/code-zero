@@ -156,18 +156,18 @@ export interface MembershipStore {
 }
 export type TaskScope =
   | {
-      readonly _tag: "Member";
+      readonly _tag: 'Member';
       readonly userId: string;
       readonly organizationId: string;
       readonly membership: OrganizationMembership;
       readonly administrator: boolean;
     }
-  | { readonly _tag: "Administrator"; readonly userId: string }
-  | { readonly _tag: "Operator"; readonly name: string } // operator token: every Task
-  | { readonly _tag: "Nobody"; readonly userId: string };
+  | { readonly _tag: 'Administrator'; readonly userId: string }
+  | { readonly _tag: 'Operator'; readonly name: string } // operator token: every Task
+  | { readonly _tag: 'Nobody'; readonly userId: string };
 export type TaskScopeResult =
-  | { readonly _tag: "Scoped"; readonly scope: TaskScope }
-  | { readonly _tag: "Refused"; readonly reason: string };
+  | { readonly _tag: 'Scoped'; readonly scope: TaskScope }
+  | { readonly _tag: 'Refused'; readonly reason: string };
 export const TASK_READ_REFUSAL: string; // #91's message: 'An organization API key may not read tasks'
 export function resolveTaskScope(
   principal: Principal,
@@ -344,28 +344,28 @@ export function createTaskBroadcaster(
 export function streamMessage(
   tasks: readonly StoredTask[],
   scope: TaskScopeResult | undefined,
-): { readonly _tag: "Push"; readonly overview: DashboardOverview } | { readonly _tag: "Close" };
+): { readonly _tag: 'Push'; readonly overview: DashboardOverview } | { readonly _tag: 'Close' };
 ```
 
 - [ ] **Step 1: Write the failing tests** in `overview.test.ts`: keep the existing debounce and
       single-read tests against `createTaskBroadcaster`, and add:
 
 ```ts
-it("pushes only the scope’s Tasks", () => {
-  const message = streamMessage([taskOf("org_a"), taskOf("org_b")], scoped(member("org_a")));
+it('pushes only the scope’s Tasks', () => {
+  const message = streamMessage([taskOf('org_a'), taskOf('org_b')], scoped(member('org_a')));
   expect(message).toMatchObject({
-    _tag: "Push",
-    overview: { tasks: [{ organizationId: "org_a" }] },
+    _tag: 'Push',
+    overview: { tasks: [{ organizationId: 'org_a' }] },
   });
 });
-it("follows a switch of the active Organization on the next push", () => {
-  const tasks = [taskOf("org_a"), taskOf("org_b")];
-  expect(streamMessage(tasks, scoped(member("org_b")))).toMatchObject({
-    overview: { tasks: [{ organizationId: "org_b" }] },
+it('follows a switch of the active Organization on the next push', () => {
+  const tasks = [taskOf('org_a'), taskOf('org_b')];
+  expect(streamMessage(tasks, scoped(member('org_b')))).toMatchObject({
+    overview: { tasks: [{ organizationId: 'org_b' }] },
   });
 });
-it("closes the stream when the session is gone", () => {
-  expect(streamMessage([taskOf("org_a")], undefined)).toEqual({ _tag: "Close" });
+it('closes the stream when the session is gone', () => {
+  expect(streamMessage([taskOf('org_a')], undefined)).toEqual({ _tag: 'Close' });
 });
 ```
 
@@ -398,14 +398,14 @@ it("closes the stream when the session is gone", () => {
 
 ```ts
 // approval-access.ts
-export type DecisionRefusal = "not-awaiting-review" | "role" | "administrators-only";
+export type DecisionRefusal = 'not-awaiting-review' | 'role' | 'administrators-only';
 export type DecisionAccess =
-  | { readonly _tag: "Open" }
-  | { readonly _tag: "Decided"; readonly approval: TaskApproval }
-  | { readonly _tag: "Closed"; readonly reason: DecisionRefusal };
+  | { readonly _tag: 'Open' }
+  | { readonly _tag: 'Decided'; readonly approval: TaskApproval }
+  | { readonly _tag: 'Closed'; readonly reason: DecisionRefusal };
 export function decisionAccess(
   scope: TaskScope,
-  task: Pick<StoredTask, "status" | "approval" | "organizationId">,
+  task: Pick<StoredTask, 'status' | 'approval' | 'organizationId'>,
 ): DecisionAccess;
 // control-plane.ts
 export interface TaskStore {
@@ -414,10 +414,10 @@ export interface TaskStore {
 export function claimOnce(storage: KeyValueStorage, key: string, marker: unknown): Promise<boolean>;
 // operations.ts
 export type ApprovalOutcome =
-  | { readonly _tag: "Recorded"; readonly task: StoredTask }
-  | { readonly _tag: "AlreadyDecided" }
-  | { readonly _tag: "NotAwaitingReview" }
-  | { readonly _tag: "UnknownTask" };
+  | { readonly _tag: 'Recorded'; readonly task: StoredTask }
+  | { readonly _tag: 'AlreadyDecided' }
+  | { readonly _tag: 'NotAwaitingReview' }
+  | { readonly _tag: 'UnknownTask' };
 export function decideApproval(
   taskId: string,
   decision: ApprovalDecision,
@@ -611,11 +611,11 @@ it('builds the denied audit record of a refused delivery', () => {
 export function githubDeliveryScope(payload: unknown): DeliveryScope | null;
 // database installations.ts
 export type DeliveryRepositoryLookup =
-  | { readonly _tag: "Unattached" }
-  | { readonly _tag: "Suspended"; readonly organizationId: string }
-  | { readonly _tag: "NotChosen"; readonly organizationId: string }
+  | { readonly _tag: 'Unattached' }
+  | { readonly _tag: 'Suspended'; readonly organizationId: string }
+  | { readonly _tag: 'NotChosen'; readonly organizationId: string }
   | {
-      readonly _tag: "Chosen";
+      readonly _tag: 'Chosen';
       readonly organizationId: string;
       readonly repository: OrganizationRepositoryRecord;
     };
@@ -624,7 +624,7 @@ export function findDeliveryRepository(
   input: { provider: string; installationExternalId: string; repositoryExternalId: string },
 ): Promise<DeliveryRepositoryLookup>;
 // apps/web
-export function webhookOwners(): Promise<NonNullable<WebhookOptions["owners"]>>;
+export function webhookOwners(): Promise<NonNullable<WebhookOptions['owners']>>;
 ```
 
 - [ ] **Step 1: Write the failing tests.** `github.test.ts`: a `pull_request` payload with
@@ -678,12 +678,12 @@ Create with `wt switch --create feat/dashboard-task-data --base origin/feat/dash
 
 ```ts
 // shared/types.ts (moved from config; config re-exports both)
-export const checkKinds: readonly ["lint", "typecheck", "test", "build"];
+export const checkKinds: readonly ['lint', 'typecheck', 'test', 'build'];
 export type CheckKind = (typeof checkKinds)[number];
 export interface CheckResult {
   /* command, exitCode, stdout, stderr, durationMs */ kind: CheckKind | null;
 }
-export function checkOutcome(check: Pick<CheckResult, "exitCode">): "pass" | "fail";
+export function checkOutcome(check: Pick<CheckResult, 'exitCode'>): 'pass' | 'fail';
 // config/checks.ts
 export interface PlannedCheck {
   readonly kind: CheckKind | null;
@@ -700,16 +700,16 @@ export function resolveChecks(
 - [ ] **Step 1: Write the failing tests.** `checks.test.ts`:
 
 ```ts
-it("records the kind of each discovered Check", () => {
-  expect(discoverChecks(probeWithScripts({ lint: "oxlint", test: "vitest" }))).toEqual([
-    { kind: "lint", command: "npm run lint" },
-    { kind: "test", command: "npm run test" },
+it('records the kind of each discovered Check', () => {
+  expect(discoverChecks(probeWithScripts({ lint: 'oxlint', test: 'vitest' }))).toEqual([
+    { kind: 'lint', command: 'npm run lint' },
+    { kind: 'test', command: 'npm run test' },
   ]);
 });
-it("infers the kind of a configured command from its script name", () => {
-  expect(inferCheckKind("aube run typecheck")).toBe("typecheck");
-  expect(inferCheckKind("pnpm test:unit")).toBe("test");
-  expect(inferCheckKind("make verify")).toBeNull();
+it('infers the kind of a configured command from its script name', () => {
+  expect(inferCheckKind('aube run typecheck')).toBe('typecheck');
+  expect(inferCheckKind('pnpm test:unit')).toBe('test');
+  expect(inferCheckKind('make verify')).toBeNull();
 });
 ```
 
