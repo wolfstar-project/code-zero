@@ -1173,6 +1173,7 @@ describe('ingestWebhook owners', () => {
   });
 
   it('records the Organization and narrows the Mode to the repository’s', async () => {
+    await bindCheckout();
     const outcome = await ingestWebhook(await proactiveDelivery(), {
       ...options(),
       owners: chosen('org_a', 'observe').owners,
@@ -1184,6 +1185,7 @@ describe('ingestWebhook owners', () => {
   });
 
   it('holds the run to the limits its Organization stored', async () => {
+    await bindCheckout();
     const outcome = await ingestWebhook(await proactiveDelivery(), {
       ...options(),
       owners: chosen('org_a', 'suggest', { allowed_modes: ['observe'] }).owners,
@@ -1193,6 +1195,35 @@ describe('ingestWebhook owners', () => {
       reason: 'The deployment settings do not allow suggest runs',
     });
     expect(await store.list()).toEqual([]);
+  });
+
+  it('refuses a review of a checkout that holds another repository than the delivery', async () => {
+    // The single configured checkout is Organization A's repository; the delivery is for the
+    // repository Organization B chose.
+    await bindCheckout('https://github.com/org-a/service.git');
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: chosen('org_b', 'observe').owners,
+    });
+    expect(outcome).toEqual({
+      status: 'refused',
+      reason: 'The event claims repository acme/app, but the checkout tracks org-a/service.',
+      repository: 'acme/app',
+    });
+    await expect(store.list()).resolves.toEqual([]);
+  });
+
+  it('refuses an Organization review where the checkout names no origin repository', async () => {
+    const outcome = await ingestWebhook(await proactiveDelivery(), {
+      ...options(),
+      owners: chosen('org_a', 'observe').owners,
+    });
+    expect(outcome).toMatchObject({
+      status: 'refused',
+      reason: expect.stringContaining('trusted origin repository') as unknown,
+      repository: 'acme/app',
+    });
+    await expect(store.list()).resolves.toEqual([]);
   });
 
   it('creates no Task for a repository the Organization removed', async () => {

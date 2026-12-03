@@ -527,6 +527,13 @@ export async function ingestWebhook(
   const owner = await deliveryOwner(payload, options);
   if (owner._tag === 'Refused')
     return refusedDelivery(owner.reason, event.changeRequest.owner, event.changeRequest.repo);
+  const mismatch = await organizationCheckoutMismatch(
+    owner,
+    options.checkoutPath,
+    event.changeRequest,
+  );
+  if (mismatch)
+    return refusedDelivery(mismatch, event.changeRequest.owner, event.changeRequest.repo);
   const { mode, options: owned } = ownedRun(owner, requested, options);
   const refusal = settingsRefusal(owned, mode);
   if (refusal) return refusal;
@@ -599,6 +606,24 @@ function ownedRun(
       },
     },
   };
+}
+
+/**
+ * Why an Organization's delivery cannot run against the deployment's checkout, or null.
+ *
+ * The deployment has one configured checkout, and the delivery names the repository it is for. An
+ * Organization owns the Task the delivery creates, so a checkout of another repository would put
+ * that repository's review where the Organization can read it. The checkout's git identity is the
+ * trusted side, as on the issue path. The deployment's own work is not held to it.
+ */
+async function organizationCheckoutMismatch(
+  owner: Exclude<WebhookOwner, { _tag: 'Refused' }>,
+  checkoutPath: string,
+  repository: { readonly owner: string; readonly repo: string },
+): Promise<string | null> {
+  if (owner._tag !== 'Organization') return null;
+  const identity = await new LocalRunner(checkoutPath).originRepository();
+  return checkoutRepositoryMismatch(identity, repository);
 }
 
 function refusedDelivery(reason: string, owner: string, repo: string): WebhookOutcome {
@@ -1006,10 +1031,10 @@ export async function publishEvidence(
  */
 function checkoutRepositoryMismatch(
   identity: { owner: string; repo: string } | null,
-  issue: IssueRef,
+  issue: { readonly owner: string; readonly repo: string },
 ): string | null {
   if (!identity)
-    return 'The checkout does not declare a single trusted origin repository, so the issue cannot be bound to it.';
+    return 'The checkout does not declare a single trusted origin repository, so the event cannot be bound to it.';
   if (
     identity.owner.toLowerCase() !== issue.owner.toLowerCase() ||
     identity.repo.toLowerCase() !== issue.repo.toLowerCase()
