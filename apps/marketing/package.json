@@ -6,7 +6,7 @@
     "build": "nuxt build",
     "clean": "nuxt cleanup && tsc -b --clean",
     "dev": "nuxt dev",
-    "generate-pwa-icons": "pwa-assets-generator",
+    "generate-pwa-icons": "pwa-assets-generator && node -e \"require('node:fs').copyFileSync('public/favicon.ico', '../docs/public/favicon.ico')\"",
     "lint": "oxlint --config ../../tooling/oxc/apps.oxlintrc.json --type-aware --type-check --ignore-pattern \"test/nuxt/components/**\" app config test",
     "lint:fix": "oxlint --fix --config ../../tooling/oxc/apps.oxlintrc.json --type-aware --type-check --ignore-pattern \"test/nuxt/components/**\" app config test",
     "preview": "nuxt preview",

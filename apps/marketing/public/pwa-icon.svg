@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Source of the PNG icons and favicon.ico (pwa-assets.config.ts). The square-cut mark with the
+       cut-outs filled, so the icons stay visible on dark surfaces. Tile: light ink #16171a,
+       oklch(0.205 0.006 271). Cut-outs: light canvas #fbfbfa, oklch(0.988 0.001 106). -->
+  <rect width="512" height="512" rx="96" fill="#16171a"/>
+  <g fill="none" stroke="#fbfbfa" stroke-linecap="square" stroke-linejoin="miter" stroke-width="52"><path d="M136 90H90v332h46"/><g transform="matrix(-1 0 0 1 512 0)"><path d="M136 90H90v332h46"/></g><rect x="198" y="166" width="116" height="180" rx="44"/></g>
+</svg>
