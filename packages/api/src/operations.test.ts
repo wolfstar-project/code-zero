@@ -18,16 +18,18 @@ import {
 } from '@code-zero/runner';
 import { renderEvidenceMarkdown, type EvidenceBundle } from '@code-zero/shared';
 import type { DeliveryScope } from '@code-zero/source-control';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { webhookRefusalEvent } from './audit.js';
 import {
+  APPROVAL_CLAIM_TIMEOUT_MS,
   MemoryTaskStore,
   PersistentDeliveryClaimStore,
   PersistentTaskStore,
   type DeliveryClaimStore,
   type KeyValueStorage,
   type StoredTask,
+  type TaskApproval,
   type TaskStore,
 } from './control-plane.js';
 import {
@@ -117,6 +119,25 @@ function sandboxProvider(): SandboxProvider {
     provision: async (request) => ({ externalId: `remote-${request.taskId}`, runner }),
     stop: async () => undefined,
   };
+}
+
+/** A store that forwards every call to `store`, except the ones `overrides` replaces. */
+function delegate(store: TaskStore, overrides: Partial<TaskStore>): TaskStore {
+  return {
+    get: (id) => store.get(id),
+    list: () => store.list(),
+    save: (task) => store.save(task),
+    claimApproval: (...args: Parameters<TaskStore['claimApproval']>) =>
+      store.claimApproval(...args),
+    settleApproval: (...args: Parameters<TaskStore['settleApproval']>) =>
+      store.settleApproval(...args),
+    ...overrides,
+  };
+}
+
+/** An approving decision by `actor`, as a claim records it. */
+function approvalBy(actor: string, at: Date): TaskApproval {
+  return { decision: 'approved', actor, comment: null, decidedAt: at.toISOString() };
 }
 
 function awaitingReview(id: string): StoredTask {
@@ -237,24 +258,63 @@ describe('server task API', () => {
     });
   });
 
-  it('releases the claim when the Approval cannot be written', async () => {
-    const store = new MemoryTaskStore();
-    await store.save(awaitingReview('cz_1'));
-    const failing: TaskStore = {
-      get: (id) => store.get(id),
-      list: () => store.list(),
-      save: () => Promise.reject(new Error('storage unavailable')),
-      claimApproval: (id, at) => store.claimApproval(id, at),
-      settleApproval: (id, token, at) => store.settleApproval(id, token, at),
-      releaseApproval: (id, token) => store.releaseApproval(id, token),
-    };
+  it('keeps a recorded decision whose Task record could not be written', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const T0 = Date.parse('2026-12-03T10:00:00.000Z');
+      vi.setSystemTime(T0);
+      const store = new MemoryTaskStore();
+      await store.save(awaitingReview('cz_1'));
+      const failing = delegate(store, {
+        save: () => Promise.reject(new Error('storage unavailable')),
+      });
 
-    await expect(decideApproval('cz_1', 'approved', 'ada', undefined, failing)).rejects.toThrow(
-      'storage unavailable',
-    );
-    await expect(
-      decideApproval('cz_1', 'approved', 'ada', undefined, store),
-    ).resolves.toMatchObject({ _tag: 'Recorded' });
+      await expect(decideApproval('cz_1', 'approved', 'ada', undefined, failing)).rejects.toThrow(
+        'storage unavailable',
+      );
+      // The claim records the decision, so it is final while its write is retried.
+      await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+        _tag: 'AlreadyDecided',
+      });
+      vi.setSystemTime(T0 + APPROVAL_CLAIM_TIMEOUT_MS + 1);
+      await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+        _tag: 'AlreadyDecided',
+      });
+      await expect(store.get('cz_1')).resolves.toMatchObject({
+        approval: { decision: 'approved', actor: 'ada' },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the first decision when its claim could not be settled', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const T0 = Date.parse('2026-12-03T10:00:00.000Z');
+      vi.setSystemTime(T0);
+      const store = new MemoryTaskStore();
+      await store.save(awaitingReview('cz_1'));
+      const before = await store.get('cz_1');
+      const unsettled = delegate(store, {
+        settleApproval: () => Promise.reject(new Error('database unavailable')),
+      });
+      await expect(decideApproval('cz_1', 'approved', 'ada', undefined, unsettled)).rejects.toThrow(
+        'could not be settled',
+      );
+
+      // An eventually consistent KV still serves the Task from before the Approval.
+      const lagging = delegate(store, { get: async () => structuredClone(before) });
+      vi.setSystemTime(T0 + APPROVAL_CLAIM_TIMEOUT_MS + 1);
+      await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, lagging)).resolves.toEqual({
+        _tag: 'AlreadyDecided',
+      });
+      await expect(store.get('cz_1')).resolves.toMatchObject({
+        approval: { decision: 'approved', actor: 'ada' },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('records exactly one Approval when two decisions reach the claim together', async () => {
@@ -281,26 +341,29 @@ describe('server task API', () => {
     });
   });
 
-  it('answers Contended while another decision holds a live claim', async () => {
+  it('answers AlreadyDecided while another decision is being written', async () => {
     const store = new MemoryTaskStore();
     await store.save(awaitingReview('cz_1'));
-    await store.claimApproval('cz_1', new Date());
+    await store.claimApproval('cz_1', approvalBy('ada', new Date()), new Date());
 
-    await expect(decideApproval('cz_1', 'approved', 'ada', undefined, store)).resolves.toEqual({
-      _tag: 'Contended',
+    await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+      _tag: 'AlreadyDecided',
     });
     await expect(store.get('cz_1')).resolves.not.toHaveProperty('approval');
   });
 
-  it('takes over a claim abandoned before its Approval was written', async () => {
+  it('writes the decision of a holder that died before writing it', async () => {
     const store = new MemoryTaskStore();
     await store.save(awaitingReview('cz_1'));
     // Claimed long ago and never settled: its holder died between the claim and the write.
-    await store.claimApproval('cz_1', new Date(0));
+    await store.claimApproval('cz_1', approvalBy('ada', new Date(0)), new Date(0));
 
-    await expect(
-      decideApproval('cz_1', 'approved', 'ada', undefined, store),
-    ).resolves.toMatchObject({ _tag: 'Recorded', task: { approval: { actor: 'ada' } } });
+    await expect(decideApproval('cz_1', 'rejected', 'bob', undefined, store)).resolves.toEqual({
+      _tag: 'AlreadyDecided',
+    });
+    await expect(store.get('cz_1')).resolves.toMatchObject({
+      approval: { decision: 'approved', actor: 'ada' },
+    });
   });
 
   it('refuses a decision where the store cannot claim an Approval atomically', async () => {

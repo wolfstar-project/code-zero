@@ -64,6 +64,13 @@
       "when": 1796314052342,
       "tag": "0008_huge_crystal",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796317878336,
+      "tag": "0009_short_marvel_boy",
+      "breakpoints": true
     }
   ]
 }

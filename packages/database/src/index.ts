@@ -40,6 +40,7 @@ export {
   databaseApprovalClaims,
   type ApprovalClaimAnswer,
   type DatabaseApprovalClaims,
+  type RecordedApproval,
 } from './approvals.js';
 export {
   organizationMemberRole,
