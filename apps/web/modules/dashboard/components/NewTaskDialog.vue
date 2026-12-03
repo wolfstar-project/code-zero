@@ -12,7 +12,7 @@
     @click.self="open = false"
   >
     <div class="section-title">
-      <h2 :id="titleId" class="m-0 text-xs font-750 tracking-[0.12em] uppercase">
+      <h2 :id="titleId" class="m-0 text-xs font-650">
         {{ $t('dashboard.newTask.title') }}
       </h2>
       <button

@@ -69,11 +69,11 @@
           <label
             v-for="mode in RUN_MODES"
             :key="mode"
-            class="h-9 inline-flex cursor-pointer items-center gap-2 text-xs text-ink"
+            class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink"
           >
             <input
               v-model="form.allowedModes"
-              class="focus-ring h-4 w-4 accent-accent"
+              class="h-4 w-4"
               type="checkbox"
               name="allowedModes"
               :value="mode"
@@ -118,10 +118,10 @@
         :issues="issues.modelSource"
       >
         <div class="flex flex-col gap-1 sm:flex-row sm:gap-5">
-          <label class="h-9 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
+          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
             <input
               v-model="form.modelSource"
-              class="focus-ring h-4 w-4 accent-accent"
+              class="h-4 w-4"
               type="radio"
               name="modelSource"
               value="repository"
@@ -129,10 +129,10 @@
             />
             {{ $t('dashboard.settings.choices.modelRepository') }}
           </label>
-          <label class="h-9 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
+          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
             <input
               v-model="form.modelSource"
-              class="focus-ring h-4 w-4 accent-accent"
+              class="h-4 w-4"
               type="radio"
               name="modelSource"
               value="deployment"
@@ -198,10 +198,10 @@
         :issues="issues.runnerSource"
       >
         <div class="flex flex-col gap-1 sm:flex-row sm:gap-5">
-          <label class="h-9 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
+          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
             <input
               v-model="form.runnerSource"
-              class="focus-ring h-4 w-4 accent-accent"
+              class="h-4 w-4"
               type="radio"
               name="runnerSource"
               value="repository"
@@ -209,10 +209,10 @@
             />
             {{ $t('dashboard.settings.choices.runnerRepository') }}
           </label>
-          <label class="h-9 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
+          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
             <input
               v-model="form.runnerSource"
-              class="focus-ring h-4 w-4 accent-accent"
+              class="h-4 w-4"
               type="radio"
               name="runnerSource"
               value="container"

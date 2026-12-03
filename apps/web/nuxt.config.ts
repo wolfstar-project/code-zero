@@ -105,7 +105,7 @@ export default defineNuxtConfig({
 
   colorMode: {
     preference: 'system',
-    fallback: 'dark',
+    fallback: 'light',
     dataValue: 'theme',
     classSuffix: '',
     storageKey: 'code-zero-color-mode',

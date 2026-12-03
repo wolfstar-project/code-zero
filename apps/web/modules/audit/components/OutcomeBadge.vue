@@ -1,9 +1,6 @@
 <template>
-  <span
-    class="inline-flex items-center gap-1.5 font-mono text-3xs font-700 uppercase"
-    :class="outcomeClass"
-  >
-    <span class="h-1.5 w-1.5 rounded-full bg-current" />
+  <span class="inline-flex items-center gap-1.5 font-mono text-3xs font-500" :class="outcomeClass">
+    <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current" />
     {{ $t(outcomeLabelKey) }}
   </span>
 </template>
@@ -17,9 +14,10 @@ const props = defineProps<{ outcome: AuditOutcome }>();
 // unverifiable dynamic key; `AuditOutcome` keeps the lookup exhaustive.
 const outcomeLabelKey = computed(() => `dashboard.audit.outcome.${props.outcome}`);
 
+// An audit entry is history: nothing waits for the reader, so no outcome is amber.
 const outcomeClass = computed(() => {
-  if (props.outcome === 'success') return 'text-accent';
-  if (props.outcome === 'denied') return 'text-warning';
+  if (props.outcome === 'success') return 'text-ok';
+  if (props.outcome === 'denied') return 'text-muted';
   return 'text-danger';
 });
 </script>

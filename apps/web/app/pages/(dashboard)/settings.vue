@@ -41,7 +41,7 @@
         />
         <SettingsProblems
           v-else
-          tone="warning"
+          tone="notice"
           :issues="view.state.warnings"
           :title="$t('dashboard.settings.warnings.title')"
         />
@@ -69,7 +69,7 @@
           </h2>
           <div class="p-4">
             <SettingsExecution v-if="view.plan" :execution="view.plan" />
-            <p v-else class="m-0 text-xs text-warning">
+            <p v-else class="m-0 text-xs text-muted">
               {{ $t('dashboard.settings.plan.unavailable') }}
             </p>
             <p class="m-0 mt-3 text-3xs text-muted">{{ $t('dashboard.settings.plan.caption') }}</p>

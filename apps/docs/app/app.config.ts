@@ -17,7 +17,10 @@ export default defineAppConfig({
   },
   ui: {
     colors: {
-      primary: 'green',
+      // `primary` is the neutral ramp, and `app.css` points `--ui-primary` at `ink`. `warning` is
+      // neutral too: amber means only that something waits for the signed-in Member.
+      primary: 'neutral',
+      warning: 'neutral',
       neutral: 'neutral',
     },
     header: {
@@ -33,20 +36,23 @@ export default defineAppConfig({
         title: 'text-4xl sm:text-5xl lg:text-6xl',
       },
     },
+    // Cards and the previous and next links take the 6 px radius of the rest of the system, and
+    // the arrow badge in those links is not a circle: full radius is for avatars and dots.
     pageCard: {
       slots: {
+        root: 'rounded-md',
         description: 'text-base leading-relaxed',
+      },
+    },
+    contentSurround: {
+      slots: {
+        link: 'rounded-md',
+        linkLeading: 'rounded-md',
       },
     },
     contentNavigation: {
       slots: {
         link: 'min-h-11 lg:min-h-0',
-      },
-    },
-    contentSurround: {
-      slots: {
-        // Square corners: `--ui-radius: 0` does not reach `rounded-full`.
-        linkLeading: 'rounded-none',
       },
     },
     prose: {

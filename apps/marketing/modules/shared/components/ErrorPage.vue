@@ -3,15 +3,18 @@
     <p class="m-0 mono text-muted">
       <span class="sr-only">{{ t('common.error') }}&nbsp;</span>{{ status }}
     </p>
-    <h1 id="error-page-title" class="m-0 mt-2 text-xl font-750 tracking-tight">{{ title }}</h1>
+    <h1 id="error-page-title" class="m-0 mt-2 text-xl font-700 tracking-tight">{{ title }}</h1>
     <p class="mb-8 mt-2 text-sm text-muted leading-relaxed">{{ description }}</p>
 
-    <p v-if="detail" class="mb-8 mono break-all border border-line bg-raised p-3 text-muted">
+    <p
+      v-if="detail"
+      class="mb-8 mono break-all rounded-md border border-line bg-raised p-3 text-muted"
+    >
       {{ detail }}
     </p>
 
     <div class="flex flex-wrap gap-3">
-      <button v-if="!isNotFound" class="btn btn-accent" type="button" @click="retry">
+      <button v-if="!isNotFound" class="btn btn-primary" type="button" @click="retry">
         {{ t('common.retry') }}
       </button>
       <button class="btn btn-subtle" type="button" @click="goHome">

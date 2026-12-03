@@ -1,29 +1,9 @@
-/* Shared tokens come from `@code-zero/ui/tokens.css`, loaded before this file. The marketing site
-   adds a single accent halo behind the hero so the fold has a focal point without an image. */
-:root:not([data-theme='light']),
-:root[data-theme='dark'] {
-  --cz-halo: color-mix(in oklch, var(--cz-accent) 12%, transparent);
-}
-
-:root[data-theme='light'] {
-  --cz-halo: color-mix(in oklch, var(--cz-accent) 10%, transparent);
-}
-
+/* Shared tokens come from `@code-zero/ui/tokens.css`, loaded before this file. The page is flat
+   `canvas`: no grid, no halo. */
 body {
   margin: 0;
   min-width: 320px;
-  /* The dashboard's grid, plus a single accent halo behind the hero so the fold has a focal
-     point without needing an image. */
-  background:
-    radial-gradient(60rem 32rem at 50% -8rem, var(--cz-halo), transparent 70%),
-    linear-gradient(var(--cz-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--cz-grid) 1px, transparent 1px), var(--cz-canvas);
-  background-size:
-    100% 100%,
-    32px 32px,
-    32px 32px,
-    100% 100%;
-  background-repeat: no-repeat, repeat, repeat, no-repeat;
+  background: var(--cz-canvas);
   color: var(--cz-ink);
   line-height: 1.5;
 }
@@ -60,8 +40,8 @@ a {
 
 .prose blockquote {
   margin-block: 1em;
-  border-inline-start: 2px solid var(--cz-warning);
-  background: color-mix(in oklch, var(--cz-warning) 8%, transparent);
+  border-inline-start: 2px solid var(--cz-line-strong);
+  background: var(--cz-panel);
   padding: 0.75rem 1rem;
   color: var(--cz-ink);
 }

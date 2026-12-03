@@ -2,7 +2,7 @@
   <section id="features" class="section-y scroll-mt-24">
     <div class="shell">
       <div class="grid gap-6 lg:grid-cols-2 lg:gap-16">
-        <h2 class="m-0 max-w-xl text-headline font-750 tracking-tight">
+        <h2 class="m-0 max-w-xl text-headline font-700 tracking-tight">
           {{ $t('marketing.features.title') }}
         </h2>
         <p class="m-0 max-w-xl lede lg:self-end">{{ $t('marketing.features.subtitle') }}</p>
@@ -21,10 +21,7 @@
                 : undefined
           "
         >
-          <h3
-            class="m-0 text-lg font-700"
-            :class="feature.layout === 'lead' ? 'text-accent' : undefined"
-          >
+          <h3 class="m-0 text-lg font-700">
             {{ $t(`marketing.features.items.${feature.id}.title`) }}
           </h3>
           <p

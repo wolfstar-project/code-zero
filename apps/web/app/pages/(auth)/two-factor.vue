@@ -22,7 +22,7 @@
       </label>
 
       <label class="flex items-center gap-2 text-xs text-muted">
-        <input v-model="trustDevice" class="accent-accent" type="checkbox" />
+        <input v-model="trustDevice" type="checkbox" />
         {{ $t('auth.twoFactor.trustDevice') }}
       </label>
 
@@ -37,7 +37,7 @@
         {{ $t('auth.twoFactor.emailSent') }}
       </p>
 
-      <button class="btn-accent" :disabled="isPending" type="submit">
+      <button class="btn-primary" :disabled="isPending" type="submit">
         {{ isPending ? $t('auth.twoFactor.submitPending') : $t('auth.twoFactor.submit') }}
       </button>
     </form>

@@ -31,7 +31,7 @@
       {{ $t('marketing.pages.contact.form.messageLabel') }}
       <textarea
         v-model.trim="message"
-        class="focus-ring min-h-32 resize-y border border-line bg-raised px-2.5 py-2 text-xs text-ink"
+        class="min-h-32 resize-y rounded-md border border-line-strong bg-raised px-3 py-2 text-sm text-ink"
         name="message"
         rows="5"
         required
@@ -44,7 +44,7 @@
     </p>
 
     <div class="mt-5 flex flex-wrap items-center gap-4">
-      <button class="btn btn-accent" type="submit">
+      <button class="btn btn-primary" type="submit">
         {{ $t('marketing.pages.contact.form.submit') }}
       </button>
       <p class="m-0 text-xs text-muted">{{ $t('marketing.pages.contact.form.hint') }}</p>

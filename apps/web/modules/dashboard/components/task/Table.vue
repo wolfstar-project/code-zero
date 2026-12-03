@@ -2,7 +2,7 @@
   <section class="panel overflow-hidden">
     <div class="section-title">
       <div class="flex items-center gap-2">
-        <h2 class="m-0 text-xs font-750 tracking-[0.12em] uppercase">
+        <h2 class="m-0 text-xs font-650">
           {{ $t('dashboard.queue.title') }}
         </h2>
         <span class="border border-line bg-raised px-1.5 py-0.5 mono text-muted">
@@ -40,7 +40,7 @@
               :aria-sort="ariaSort(header.column.getIsSorted())"
             >
               <button
-                class="focus-ring flex items-center gap-1.5 text-inherit uppercase tracking-inherit"
+                class="flex items-center gap-1.5 text-inherit"
                 type="button"
                 :aria-label="
                   $t('common.table.sortBy', { column: $t(columnLabelKey(header.column.id)) })
@@ -68,8 +68,8 @@
             v-for="row in rows"
             :key="row.original.id"
             tabindex="0"
-            class="cursor-pointer border-b border-line/70 transition last:border-b-0 hover:bg-raised/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent"
-            :class="selectedId === row.original.id ? 'bg-accent/5' : ''"
+            class="cursor-pointer border-b border-line/70 transition last:border-b-0 hover:bg-raised/70"
+            :class="selectedId === row.original.id ? 'bg-raised' : ''"
             @click="$emit('select', row.original.id)"
             @keydown.enter="$emit('select', row.original.id)"
           >

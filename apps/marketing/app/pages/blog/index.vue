@@ -2,7 +2,7 @@
   <div class="section-y">
     <div class="shell">
       <div class="max-w-2xl">
-        <h1 class="m-0 text-headline font-750 tracking-tight">
+        <h1 class="m-0 text-headline font-700 tracking-tight">
           {{ $t('marketing.pages.blog.heading') }}
         </h1>
         <p class="m-0 mt-4 lede">{{ $t('marketing.pages.blog.subtitle') }}</p>
@@ -12,11 +12,11 @@
         <button
           v-for="option in ['all', ...tags]"
           :key="option"
-          class="focus-ring h-8 border px-3 text-xs font-650 transition"
+          class="h-8 rounded-md border px-3 text-xs font-650 transition"
           :class="
             activeTag === option
-              ? 'border-accent/45 bg-accent/12 text-ink'
-              : 'border-line bg-raised text-muted hover:text-ink'
+              ? 'border-ink bg-ink text-canvas'
+              : 'border-line-strong bg-raised text-muted hover:text-ink'
           "
           type="button"
           @click="activeTag = option"

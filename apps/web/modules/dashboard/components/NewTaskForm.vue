@@ -38,7 +38,7 @@
       <span class="label-upper">{{ $t('dashboard.newTask.feedback') }}</span>
       <textarea
         v-model="feedback"
-        class="focus-ring mt-1.5 w-full border border-line bg-raised p-2.5 text-xs text-ink"
+        class="mt-1.5 w-full border border-line bg-raised p-2.5 text-xs text-ink"
         :disabled="pending"
         required
         rows="3"

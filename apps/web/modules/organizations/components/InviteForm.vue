@@ -12,7 +12,7 @@
         <input
           :id="emailId"
           v-model="email"
-          class="focus-ring mt-1 h-8 w-full border border-line bg-raised px-2 text-xs text-ink"
+          class="mt-1 w-full input-field"
           type="email"
           required
           :disabled="pending"
@@ -23,23 +23,14 @@
         <label class="m-0 label-upper" :for="roleId">
           {{ $t('organizations.invite.role') }}
         </label>
-        <select
-          :id="roleId"
-          v-model="role"
-          class="focus-ring mt-1 h-8 border border-line bg-raised px-2 text-xs text-ink"
-          :disabled="pending"
-        >
+        <select :id="roleId" v-model="role" class="mt-1 input-field" :disabled="pending">
           <option v-for="option in roleOptions" :key="option.value" :value="option.value">
             {{ option.label }}
           </option>
         </select>
       </div>
 
-      <button
-        class="focus-ring h-8 border border-line bg-raised px-3 text-xs text-ink font-650 transition hover:border-muted"
-        type="submit"
-        :disabled="pending"
-      >
+      <button class="btn-subtle px-3" type="submit" :disabled="pending">
         {{ pending ? $t('organizations.invite.submitPending') : $t('organizations.invite.submit') }}
       </button>
     </form>

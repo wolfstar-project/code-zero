@@ -7,18 +7,16 @@
 
       <p class="m-0 flex items-center gap-3 text-xs text-muted">
         <time :datetime="post.date">{{ formattedDate }}</time>
-        <span
-          class="border border-line px-2 py-0.5 text-3xs text-muted font-650 tracking-wider uppercase"
-        >
+        <span class="rounded-md border border-line px-2 py-0.5 text-xs text-muted font-650">
           {{ post.tag }}
         </span>
       </p>
 
-      <h1 class="m-0 mt-3 text-headline font-750 tracking-tight">{{ post.title }}</h1>
+      <h1 class="m-0 mt-3 text-headline font-700 tracking-tight">{{ post.title }}</h1>
 
       <div class="mt-6 flex items-center gap-3">
         <span
-          class="h-9 w-9 grid shrink-0 place-items-center border border-line bg-raised mono text-muted"
+          class="h-9 w-9 grid shrink-0 place-items-center rounded-full border border-line bg-raised mono text-muted"
           aria-hidden="true"
         >
           {{ post.authorInitials }}

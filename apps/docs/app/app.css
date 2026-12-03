@@ -1,123 +1,139 @@
-/* Code Zero brand theme, mapped from the `--cz-*` custom properties the dashboard and
-   marketing apps define in their `app/assets/css/main.css`. Those apps stay the source of
-   truth for the palette; this file restates the same oklch values on Nuxt UI's semantic
-   tokens because Docus themes through Tailwind/Nuxt UI rather than raw custom properties. */
+/* Code Zero theme for Docus. The values restate `packages/ui/tokens.css`, which owns the palette:
+   Docus themes through Nuxt UI and Tailwind 4, and switches schemes with a `.dark` class where
+   `tokens.css` uses `data-theme`, so this file maps the same `--cz-*` tokens under `:root` and
+   `.dark` and points Nuxt UI's semantic tokens at them. Keep the values equal to `tokens.css`. */
+
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+
+/* Metric-matched fallback, the same face `tokens.css` declares, so the font swap does not shift
+   layout. */
+@font-face {
+  font-family: 'Schibsted Grotesk Fallback';
+  src: local('Arial'), local('Arial Regular'), local('Arial-Regular'), local('ArialMT');
+  size-adjust: 104.4907%;
+  ascent-override: 93.4593%;
+  descent-override: 24.6733%;
+  line-gap-override: 0%;
+}
 
 @theme static {
-  --font-sans: 'Geist', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-sans:
+    'Schibsted Grotesk Variable', 'Schibsted Grotesk Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Consolas, monospace;
 
-  /* Brand green ramp anchored on the two accents: 400 is the dark-mode accent
-     oklch(0.82 0.2 136), 600 the light-mode accent oklch(0.46 0.17 140). */
-  --color-green-50: oklch(0.97 0.03 138);
-  --color-green-100: oklch(0.94 0.06 138);
-  --color-green-200: oklch(0.89 0.1 137);
-  --color-green-300: oklch(0.86 0.14 137);
-  --color-green-400: oklch(0.82 0.2 136);
-  --color-green-500: oklch(0.66 0.19 138);
-  --color-green-600: oklch(0.46 0.17 140);
-  --color-green-700: oklch(0.4 0.15 140);
-  --color-green-800: oklch(0.35 0.12 141);
-  --color-green-900: oklch(0.3 0.1 141);
-  --color-green-950: oklch(0.22 0.07 142);
-
-  /* Green-tinted neutral ramp: a stock gray reads visibly wrong beside the accent, so the
-     ramp endpoints are the exact canvas/panel/raised/line/muted values from the apps. */
-  --color-neutral-50: oklch(0.985 0.004 145);
-  --color-neutral-100: oklch(0.965 0.006 145);
-  --color-neutral-200: oklch(0.93 0.01 145);
-  --color-neutral-300: oklch(0.82 0.014 145);
-  --color-neutral-400: oklch(0.7 0.018 160);
-  --color-neutral-500: oklch(0.55 0.02 155);
-  --color-neutral-600: oklch(0.44 0.025 155);
-  --color-neutral-700: oklch(0.3 0.014 160);
-  --color-neutral-800: oklch(0.22 0.014 160);
-  --color-neutral-900: oklch(0.18 0.012 160);
-  --color-neutral-950: oklch(0.15 0.012 160);
+  /* Neutral ramp built from the token values, light end to dark end: canvas, panel, raised and line
+     of the light scheme, muted of both schemes, then line, panel and canvas of the dark scheme. */
+  --color-neutral-50: oklch(0.988 0.001 106);
+  --color-neutral-100: oklch(0.96 0.004 106);
+  --color-neutral-200: oklch(0.932 0.005 106);
+  --color-neutral-300: oklch(0.906 0.001 270);
+  --color-neutral-400: oklch(0.676 0.014 267);
+  --color-neutral-500: oklch(0.5 0.012 267);
+  --color-neutral-600: oklch(0.4 0.012 267);
+  --color-neutral-700: oklch(0.272 0.003 266);
+  --color-neutral-800: oklch(0.218 0.006 271);
+  --color-neutral-900: oklch(0.205 0.006 271);
+  --color-neutral-950: oklch(0.177 0.004 265);
 }
 
 :root {
-  /* Square corners: the brand renders no radius on panels or controls. */
-  --ui-radius: 0;
-
-  /* Light mode = the exact light `--cz-*` values. */
-  --ui-bg: oklch(0.985 0.004 145); /* canvas */
-  --ui-bg-muted: oklch(0.965 0.006 145); /* panel */
-  --ui-bg-elevated: oklch(0.93 0.01 145); /* raised */
-  --ui-bg-accented: oklch(0.9 0.012 145);
-  --ui-bg-inverted: oklch(0.15 0.012 160);
-  --ui-border: oklch(0.82 0.014 145); /* line */
-  --ui-border-muted: oklch(0.88 0.012 145);
-  --ui-border-accented: oklch(0.82 0.014 145);
-  --ui-border-inverted: oklch(0.3 0.014 160);
-  --ui-text-dimmed: oklch(0.55 0.02 150);
-  --ui-text-muted: oklch(0.44 0.025 155); /* muted */
-  --ui-text-toned: oklch(0.35 0.022 155);
-  --ui-text: oklch(0.26 0.02 155);
-  --ui-text-highlighted: oklch(0.18 0.018 155); /* ink */
-  --ui-text-inverted: oklch(0.96 0.008 145);
-  --ui-primary: oklch(0.46 0.17 140); /* accent */
-  --ui-warning: oklch(0.55 0.14 75);
-  --ui-error: oklch(0.55 0.2 25);
-  --ui-info: oklch(0.48 0.17 250);
-
-  /* The theme-aware brand SVGs in public/ read these two. */
-  --cz-accent: var(--ui-primary);
-  --cz-ink: var(--ui-text-highlighted);
-  --cz-grid: color-mix(in oklch, var(--ui-primary) 5%, transparent);
+  color-scheme: light;
+  --cz-canvas: oklch(0.988 0.001 106);
+  --cz-panel: oklch(0.96 0.004 106);
+  --cz-raised: oklch(0.932 0.005 106);
+  --cz-line: oklch(0.906 0.001 270);
+  --cz-line-strong: oklch(0.62 0.008 270);
+  --cz-ink: oklch(0.205 0.006 271);
+  --cz-muted: oklch(0.5 0.012 267);
+  --cz-accent: oklch(0.8 0.16 75);
+  --cz-on-accent: oklch(0.145 0 0);
+  --cz-accent-ink: oklch(0.52 0.115 65);
+  --cz-ok: oklch(0.5 0.11 158);
+  --cz-danger: oklch(0.541 0.192 25);
+  --cz-link: oklch(0.5 0.16 258);
 }
 
 .dark {
-  --ui-bg: oklch(0.15 0.012 160); /* canvas */
-  --ui-bg-muted: oklch(0.18 0.012 160); /* panel */
-  --ui-bg-elevated: oklch(0.22 0.014 160); /* raised */
-  --ui-bg-accented: oklch(0.25 0.014 160);
-  --ui-bg-inverted: oklch(0.985 0.004 145);
-  --ui-border: oklch(0.3 0.014 160); /* line */
-  --ui-border-muted: oklch(0.26 0.014 160);
-  --ui-border-accented: oklch(0.3 0.014 160);
-  --ui-border-inverted: oklch(0.82 0.014 145);
-  --ui-text-dimmed: oklch(0.55 0.02 160);
-  --ui-text-muted: oklch(0.7 0.018 160); /* muted */
-  --ui-text-toned: oklch(0.82 0.012 155);
-  --ui-text: oklch(0.9 0.01 150);
-  --ui-text-highlighted: oklch(0.96 0.008 145); /* ink */
-  --ui-text-inverted: oklch(0.18 0.018 155);
-  --ui-primary: oklch(0.82 0.2 136); /* accent */
-  --ui-warning: oklch(0.82 0.15 80);
-  --ui-error: oklch(0.68 0.2 25);
-  --ui-info: oklch(0.73 0.15 250);
-
-  --cz-accent: var(--ui-primary);
-  --cz-ink: var(--ui-text-highlighted);
-  --cz-grid: color-mix(in oklch, var(--ui-primary) 3%, transparent);
+  color-scheme: dark;
+  --cz-canvas: oklch(0.177 0.004 265);
+  --cz-panel: oklch(0.218 0.006 271);
+  --cz-raised: oklch(0.262 0.007 271);
+  --cz-line: oklch(0.272 0.003 266);
+  --cz-line-strong: oklch(0.53 0.01 270);
+  --cz-ink: oklch(0.946 0.001 286);
+  --cz-muted: oklch(0.676 0.014 267);
+  --cz-accent: oklch(0.82 0.167 78);
+  --cz-on-accent: oklch(0.145 0 0);
+  --cz-accent-ink: oklch(0.82 0.167 78);
+  --cz-ok: oklch(0.735 0.136 159);
+  --cz-danger: oklch(0.762 0.138 24);
+  --cz-link: oklch(0.76 0.115 252);
 }
 
-/* Signature canvas: the same 32px accent-tinted graph-paper grid the dashboard and
-   marketing sites draw on their body. */
+/* More contrast raises `line` and `muted`, per scheme, as `tokens.css` does. */
+@media (prefers-contrast: more) {
+  :root {
+    --cz-line: oklch(0.56 0.008 270);
+    --cz-muted: oklch(0.4 0.012 267);
+  }
+
+  .dark {
+    --cz-line: oklch(0.6 0.008 270);
+    --cz-muted: oklch(0.84 0.01 267);
+  }
+}
+
+/* Nuxt UI's semantic tokens. Both schemes resolve through the `--cz-*` values above, so this block
+   needs no `.dark` copy. `primary` is `ink`: the primary action is solid ink with canvas text. */
+:root,
+.dark {
+  --ui-radius: 0.25rem;
+
+  --ui-bg: var(--cz-canvas);
+  --ui-bg-muted: var(--cz-panel);
+  --ui-bg-elevated: var(--cz-raised);
+  --ui-bg-accented: var(--cz-line);
+  --ui-bg-inverted: var(--cz-ink);
+  --ui-border: var(--cz-line);
+  --ui-border-muted: var(--cz-line);
+  --ui-border-accented: var(--cz-line-strong);
+  --ui-border-inverted: var(--cz-ink);
+  --ui-text-dimmed: var(--cz-muted);
+  --ui-text-muted: var(--cz-muted);
+  --ui-text-toned: var(--cz-ink);
+  --ui-text: var(--cz-ink);
+  --ui-text-highlighted: var(--cz-ink);
+  --ui-text-inverted: var(--cz-canvas);
+  --ui-primary: var(--cz-ink);
+  --ui-success: var(--cz-ok);
+  --ui-error: var(--cz-danger);
+  --ui-info: var(--cz-link);
+}
+
 body {
-  background:
-    linear-gradient(var(--cz-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--cz-grid) 1px, transparent 1px), var(--ui-bg);
-  background-size:
-    32px 32px,
-    32px 32px,
-    100% 100%;
-  background-repeat: repeat, repeat, no-repeat;
+  background: var(--ui-bg);
 }
 
 ::selection {
-  color: var(--ui-bg);
-  background: var(--ui-primary);
+  color: var(--cz-canvas);
+  background: var(--cz-ink);
 }
 
+/* The shared focus rule from `tokens.css`: a 2 px ink outline with a 2 px offset. Two rules, never
+   one selector list, so a browser that does not know `:-moz-focusring` keeps the first. */
 :focus-visible {
-  outline: 2px solid var(--ui-primary);
-  outline-offset: 2px;
+  outline: 2px solid var(--cz-ink) !important;
+  outline-offset: 2px !important;
+}
+
+:-moz-focusring {
+  outline: 2px solid var(--cz-ink) !important;
+  outline-offset: 2px !important;
 }
 
 * {
-  scrollbar-color: var(--ui-border) var(--ui-bg);
+  scrollbar-color: var(--cz-line-strong) var(--cz-canvas);
 }
 
 /* Keep long code lines inside the article while preserving Nuxt UI's code-group borders. */

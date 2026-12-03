@@ -40,3 +40,42 @@ describe('defineCodeZeroUno', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 });
+
+describe('Instrument colours', () => {
+  it('resolves ok, line-strong and on-accent to their custom properties', async () => {
+    const generator = await createGenerator(defineCodeZeroUno({ checkers: false }));
+    const { css } = await generator.generate(
+      'text-ok bg-line-strong text-on-accent text-accent-ink',
+      {
+        preflights: false,
+      },
+    );
+    expect(css).toContain('var(--cz-ok)');
+    expect(css).toContain('var(--cz-line-strong)');
+    expect(css).toContain('var(--cz-on-accent)');
+    expect(css).toContain('var(--cz-accent-ink)');
+  });
+
+  it('no longer defines a warning colour', async () => {
+    const generator = await createGenerator(defineCodeZeroUno({ checkers: false }));
+    const { css } = await generator.generate('text-warning', { preflights: false });
+    expect(css).toBe('');
+  });
+
+  it('no longer ships the accent button', async () => {
+    const generator = await createGenerator(defineCodeZeroUno({ checkers: false }));
+    const { css } = await generator.generate('btn-accent', { preflights: false });
+    expect(css).toBe('');
+  });
+
+  it('rounds shared controls to the 6 px radius', async () => {
+    const generator = await createGenerator(
+      defineCodeZeroUno({ checkers: false, shortcuts: [['btn', 'h-9 border']] }),
+    );
+    const { css } = await generator.generate('btn-subtle btn-icon input-field panel', {
+      preflights: false,
+    });
+    expect(css.match(/border-radius/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(css).toContain('var(--cz-line-strong)');
+  });
+});

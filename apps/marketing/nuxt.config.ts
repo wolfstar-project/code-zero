@@ -59,7 +59,7 @@ export default defineNuxtConfig({
 
   colorMode: {
     preference: 'system',
-    fallback: 'dark',
+    fallback: 'light',
     dataValue: 'theme',
     classSuffix: '',
     // Deliberately distinct from the dashboard's key: the two apps are separate origins in

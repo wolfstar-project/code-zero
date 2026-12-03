@@ -2,7 +2,7 @@
   <section id="pricing" class="section-y scroll-mt-20">
     <div class="shell">
       <div class="max-w-2xl">
-        <h2 class="m-0 text-headline font-750 tracking-tight">
+        <h2 class="m-0 text-headline font-700 tracking-tight">
           {{ $t('marketing.pricing.title') }}
         </h2>
         <p class="m-0 mt-4 lede">{{ $t('marketing.pricing.subtitle') }}</p>
@@ -11,7 +11,7 @@
       <!-- A radiogroup rather than two buttons: the choice is exclusive, and arrow keys should
            move between the options the way they do in any other set of radios. -->
       <div
-        class="mt-8 inline-flex items-center border border-line bg-raised p-1"
+        class="mt-8 inline-flex items-center rounded-md border border-line-strong bg-raised p-1"
         role="radiogroup"
         :aria-label="$t('marketing.pricing.intervalLabel')"
       >
@@ -19,8 +19,8 @@
           v-for="option in intervals"
           ref="optionRefs"
           :key="option"
-          class="focus-ring h-9 px-4 text-xs font-650 transition"
-          :class="interval === option ? 'bg-accent/12 text-ink' : 'text-muted hover:text-ink'"
+          class="h-9 rounded-sm px-4 text-xs font-650 transition"
+          :class="interval === option ? 'bg-ink text-canvas' : 'text-muted hover:text-ink'"
           type="button"
           role="radio"
           :aria-checked="interval === option"
@@ -34,7 +34,7 @@
           {{ $t(`marketing.pricing.${option}`) }}
         </button>
       </div>
-      <p v-show="interval === 'yearly'" class="m-0 mt-2.5 text-xs text-accent font-650">
+      <p v-show="interval === 'yearly'" class="m-0 mt-2.5 text-xs text-ink font-650">
         {{ $t('marketing.pricing.yearlyHint') }}
       </p>
 
@@ -43,7 +43,7 @@
           v-for="plan in pricingPlans"
           :key="plan.id"
           class="panel flex h-full w-full flex-col p-6"
-          :class="plan.recommended ? 'border-accent/45 bg-accent/4' : ''"
+          :class="plan.recommended ? 'border-ink' : ''"
         >
           <div class="flex items-center justify-between gap-3">
             <h3 class="m-0 text-base font-700">
@@ -51,7 +51,7 @@
             </h3>
             <span
               v-if="plan.recommended"
-              class="border border-accent/45 bg-accent/8 px-2 py-0.5 text-3xs text-accent font-700 tracking-wider uppercase"
+              class="rounded-md border border-line-strong px-2 py-0.5 text-xs text-ink font-650"
             >
               {{ $t('marketing.pricing.recommended') }}
             </span>
@@ -62,7 +62,7 @@
           </p>
 
           <p class="m-0 mt-6 flex items-baseline gap-1.5">
-            <span class="text-3xl font-750 tracking-tight">{{ priceLabel(plan) }}</span>
+            <span class="text-3xl font-700 tracking-tight">{{ priceLabel(plan) }}</span>
             <span v-if="plan.price" class="text-xs text-muted font-600">
               {{ $t(`marketing.pricing.per${interval === 'monthly' ? 'Month' : 'Year'}`) }}
             </span>
@@ -76,7 +76,7 @@
             >
               <Icon
                 aria-hidden="true"
-                class="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                class="mt-0.5 h-4 w-4 shrink-0 text-ink"
                 name="lucide:check"
               />
               {{ $t(`marketing.pricing.plans.${plan.id}.features.${feature}`) }}
@@ -85,7 +85,7 @@
 
           <NuxtLink
             class="mt-8 w-full"
-            :class="plan.recommended ? 'btn btn-accent' : 'btn btn-subtle'"
+            :class="plan.recommended ? 'btn btn-primary' : 'btn btn-subtle'"
             :to="ctaHref(plan)"
             :external="isExternalCta(plan)"
             :target="isExternalCta(plan) ? '_blank' : undefined"

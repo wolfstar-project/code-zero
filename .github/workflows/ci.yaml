@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - redesign
   push:
     branches:
       - main

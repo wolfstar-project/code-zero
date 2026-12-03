@@ -51,10 +51,16 @@ export default defineNuxtConfig({
     },
   },
 
-  // Dark-first, like the dashboard and marketing apps.
+  // With no stored choice the scheme follows the device, like the Dashboard and the marketing site.
   colorMode: {
     preference: 'system',
-    fallback: 'dark',
+    fallback: 'light',
+  },
+
+  ui: {
+    // Fonts are self-hosted from npm and imported in `app/app.css`. `@nuxt/fonts` would fetch the
+    // font families it finds from a font host at build time.
+    fonts: false,
   },
 
   content: {

@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen flex flex-col text-ink">
-    <a class="skip-link focus-ring" :href="`#${mainContentId}`">
+    <a class="skip-link" :href="`#${mainContentId}`">
       {{ $t('common.skipToContent') }}
     </a>
     <SiteHeader />
@@ -19,7 +19,8 @@
   inset-block-start: 0.5rem;
   inset-inline-start: 0.5rem;
   padding: 0.5rem 0.875rem;
-  border: 1px solid var(--cz-line);
+  border: 1px solid var(--cz-line-strong);
+  border-radius: 0.375rem;
   background: var(--cz-raised);
   color: var(--cz-ink);
   font-size: 0.8125rem;

@@ -2,7 +2,7 @@
   <section id="faq" class="section-y scroll-mt-20">
     <div class="shell">
       <div class="max-w-2xl">
-        <h2 class="m-0 text-headline font-750 tracking-tight">{{ $t('marketing.faq.title') }}</h2>
+        <h2 class="m-0 text-headline font-700 tracking-tight">{{ $t('marketing.faq.title') }}</h2>
         <p class="m-0 mt-4 lede">{{ $t('marketing.faq.subtitle') }}</p>
       </div>
 
@@ -11,7 +11,7 @@
       <div class="mt-10 max-w-3xl border-t border-line">
         <details v-for="entry in faqEntries" :key="entry.id" class="faq-item border-b border-line">
           <summary
-            class="focus-ring flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-start text-sm font-650"
+            class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-start text-sm font-650"
           >
             {{ $t(`marketing.faq.items.${entry.id}.question`) }}
             <Icon

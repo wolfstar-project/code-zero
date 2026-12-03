@@ -22,7 +22,7 @@
       "aria": "Runner metrics",
       "activeRunners": "Active runners",
       "queuedTasks": "Queued tasks",
-      "awaitingApproval": "Awaiting approval",
+      "awaitingApproval": "needs you",
       "tokens": "Tokens",
       "recordedCost": "Recorded cost"
     },
@@ -42,7 +42,7 @@
       "queued": "queued",
       "running": "running",
       "completed": "completed",
-      "needs-human": "needs human",
+      "needs-human": "needs you",
       "failed": "failed"
     },
     "timeline": {

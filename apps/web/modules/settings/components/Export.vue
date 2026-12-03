@@ -5,7 +5,7 @@
     </h2>
     <div class="p-4">
       <p class="m-0 text-xs text-muted">{{ $t('dashboard.settings.export.body') }}</p>
-      <p v-if="!available" class="m-0 mt-2 text-xs text-warning">
+      <p v-if="!available" class="m-0 mt-2 text-xs text-muted">
         {{ $t('dashboard.settings.export.unavailable') }}
       </p>
       <div class="mt-3 flex flex-wrap gap-2">

@@ -6,7 +6,7 @@
       class="mx-auto h-5 w-5"
       :class="[
         kind === 'loading' ? 'animate-spin text-muted' : '',
-        kind === 'forbidden' ? 'text-warning' : '',
+        kind === 'forbidden' ? 'text-muted' : '',
         kind === 'error' ? 'text-danger' : '',
       ]"
       :name="ICONS[kind]"

@@ -2,19 +2,19 @@
   <header class="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur">
     <div class="shell h-16 flex items-center gap-2 sm:gap-4">
       <NuxtLink
-        class="focus-ring min-h-11 flex shrink-0 items-center gap-2.5"
+        class="min-h-11 flex shrink-0 items-center gap-2.5"
         :to="localePath({ path: '/' })"
         :aria-label="site.name"
       >
         <SiteAppLogo class="h-8 w-8 shrink-0" />
-        <span class="text-sm font-750 tracking-tight">{{ site.name }}</span>
+        <span class="text-sm font-700 tracking-tight">{{ site.name }}</span>
       </NuxtLink>
 
       <nav :aria-label="$t('marketing.nav.aria')" class="ms-4 hidden items-center gap-1 lg:flex">
         <NuxtLink
           v-for="link in navigation"
           :key="link.id"
-          class="focus-ring min-h-11 inline-flex items-center px-2.5 text-sm text-muted font-600 transition hover:text-ink"
+          class="min-h-11 inline-flex items-center px-2.5 text-sm text-muted font-600 transition hover:text-ink"
           :to="link.to"
           :external="link.external"
           :target="link.external ? '_blank' : undefined"
@@ -32,7 +32,7 @@
           </template>
         </ClientOnly>
         <LocaleSwitcher class="hidden sm:block" />
-        <a class="btn btn-accent px-3 sm:px-5" :href="dashboardUrl">
+        <a class="btn btn-primary px-3 sm:px-5" :href="dashboardUrl">
           {{ $t('marketing.nav.signIn') }}
         </a>
         <button
@@ -57,7 +57,7 @@
       <ul class="shell m-0 list-none flex flex-col gap-1 py-4">
         <li v-for="link in navigation" :key="link.id">
           <NuxtLink
-            class="focus-ring min-h-11 flex items-center px-2 text-base text-muted font-600 transition hover:text-ink"
+            class="min-h-11 flex items-center px-2 text-base text-muted font-600 transition hover:text-ink"
             :to="link.to"
             :external="link.external"
             :target="link.external ? '_blank' : undefined"

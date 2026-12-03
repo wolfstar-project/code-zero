@@ -2,7 +2,7 @@
   <section class="panel overflow-hidden">
     <div class="section-title">
       <div class="flex items-center gap-2">
-        <h2 class="m-0 text-xs font-750 tracking-[0.12em] uppercase">
+        <h2 class="m-0 text-xs font-650">
           {{ $t('dashboard.audit.table.title') }}
         </h2>
         <span class="border border-line bg-raised px-1.5 py-0.5 mono text-muted">
@@ -89,7 +89,7 @@
               :aria-sort="ariaSort(header.column.getIsSorted())"
             >
               <button
-                class="focus-ring flex items-center gap-1.5 text-inherit uppercase tracking-inherit"
+                class="flex items-center gap-1.5 text-inherit"
                 type="button"
                 :aria-label="
                   $t('common.table.sortBy', { column: $t(columnLabelKey(header.column.id)) })

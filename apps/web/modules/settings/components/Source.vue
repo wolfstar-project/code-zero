@@ -23,10 +23,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <dt class="label-upper">{{ $t('dashboard.settings.source.source') }}</dt>
           <dd class="m-0">
-            <span
-              class="chip"
-              :class="view.source === 'dashboard' ? 'border-accent/45 text-accent' : ''"
-            >
+            <span class="chip" :class="view.source === 'dashboard' ? 'border-ink' : ''">
               <Icon
                 aria-hidden="true"
                 class="h-3 w-3"

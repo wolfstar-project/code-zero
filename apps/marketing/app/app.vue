@@ -1,12 +1,14 @@
 <template>
   <NuxtRouteAnnouncer />
-  <NuxtLoadingIndicator color="var(--cz-accent)" />
+  <NuxtLoadingIndicator color="var(--cz-ink)" />
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
 </template>
 
 <script setup lang="ts">
+import sansLatin from '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url';
+
 const { t } = useI18n();
 
 // `<html lang>`, `<html dir>`, the `hreflang` alternates for every locale, and the `og:locale`
@@ -20,7 +22,13 @@ useHead(() => ({
   // title (there should be none) fall back to the bare app name rather than a dangling separator.
   titleTemplate: (title) => (title ? `${title} · ${site.name}` : site.name),
   htmlAttrs: localeHead.value.htmlAttrs,
-  link: localeHead.value.link,
+  // Every page sets the sans above the fold. Preloading it starts the download with the stylesheet,
+  // not after it, so the swap happens before first paint and shifts nothing. Vite emits the same
+  // hashed file that `tokens.css` references. The home page adds the mono preload.
+  link: [
+    { rel: 'preload', as: 'font', type: 'font/woff2', href: sansLatin, crossorigin: '' },
+    ...localeHead.value.link,
+  ],
   meta: localeHead.value.meta,
 }));
 
