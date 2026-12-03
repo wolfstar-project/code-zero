@@ -1,8 +1,6 @@
 export {
   createTask,
   decideApproval,
-  getTask,
-  getTaskEvidence,
   githubTokenFromEnvironment,
   health,
   ingestWebhook,

@@ -16,7 +16,7 @@ import {
   type SandboxProvider,
   type SandboxRequest,
 } from '@code-zero/runner';
-import type { EvidenceBundle } from '@code-zero/shared';
+import { renderEvidenceMarkdown, type EvidenceBundle } from '@code-zero/shared';
 import type { DeliveryScope } from '@code-zero/source-control';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -32,8 +32,6 @@ import {
 } from './control-plane.js';
 import {
   decideApproval,
-  getTask,
-  getTaskEvidence,
   health,
   ingestWebhook,
   openIssuePullRequest,
@@ -53,6 +51,12 @@ const secret = 'webhook-secret-value';
 const MODE_ERROR = /mode/i;
 const ISOLATION_ERROR = /isolated sandbox/;
 const MODE_REFUSED_ERROR = /not allowed by the deployment settings/;
+
+/** The rendered evidence report of a stored Task, read from the default store's records. */
+function storedEvidence(id: string): string | undefined {
+  const evidence = tasks.get(id)?.evidence;
+  return evidence ? renderEvidenceMarkdown(evidence) : undefined;
+}
 
 function sign(body: string): string {
   return `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
@@ -317,8 +321,8 @@ describe('runTask', () => {
       feedback: 'load() is wrong',
       mode: 'observe',
     });
-    await expect(getTask(result.id)).resolves.toEqual(result);
-    await expect(getTaskEvidence(result.id)).resolves.toContain('## Code Zero');
+    expect(tasks.get(result.id)?.result).toEqual(result);
+    expect(storedEvidence(result.id)).toContain('## Code Zero');
     expect(tasks.size).toBe(1);
   });
 
@@ -726,7 +730,7 @@ describe('ingestWebhook', () => {
     expect(outcome.status).toBe('accepted');
     if (outcome.status !== 'accepted') return;
     expect(outcome.result.runner.writable).toBe(false);
-    await expect(getTaskEvidence(outcome.result.id)).resolves.toContain('proactive finding');
+    expect(storedEvidence(outcome.result.id)).toContain('proactive finding');
   });
 
   it('ignores a proactive review in a mode the deployment settings do not allow', async () => {
@@ -907,7 +911,7 @@ describe('ingestWebhook issue tasks', () => {
       posted: false,
       reason: 'GITHUB_TOKEN is not configured',
     });
-    await expect(getTaskEvidence(outcome.result.id)).resolves.toContain('issue task');
+    expect(storedEvidence(outcome.result.id)).toContain('issue task');
   });
 
   it('keeps the validation comment off when repository policy disables it', async () => {

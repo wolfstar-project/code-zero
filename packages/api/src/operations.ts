@@ -22,7 +22,6 @@ import {
   evidenceFromResult,
   now,
   redactSecrets,
-  renderEvidenceMarkdown,
   secretValuesFromEnvironment,
   taskId,
   type IssueRef,
@@ -107,22 +106,6 @@ export const approvalInput = z.object({
 
 export function health() {
   return { status: 'ok' as const, service: 'code-zero', version: '0.4.0' };
-}
-
-export async function getTask(
-  id: string,
-  store: TaskStore = defaultStore,
-): Promise<TaskResult | undefined> {
-  return (await store.get(id))?.result;
-}
-
-/** The rendered evidence report for a finished run. */
-export async function getTaskEvidence(
-  id: string,
-  store: TaskStore = defaultStore,
-): Promise<string | undefined> {
-  const task = await store.get(id);
-  return task?.evidence ? renderEvidenceMarkdown(task.evidence) : undefined;
 }
 
 export async function createTask(
