@@ -4,6 +4,7 @@ import {
   APPROVAL_CLAIM_TIMEOUT_MS,
   auditLogPlugins,
   memoryApprovalClaims,
+  memoryWebhookRefusalClaims,
   PersistentAuditLogStore,
   PersistentDeliveryClaimStore,
   PersistentTaskStore,
@@ -13,8 +14,10 @@ import {
   type KeyValueStorage,
   type StoredTask,
   type TaskStore,
+  type WebhookRefusalClaims,
+  WEBHOOK_REFUSAL_WINDOW_MS,
 } from '@code-zero/api';
-import { databaseApprovalClaims } from '@code-zero/database';
+import { databaseApprovalClaims, databaseWebhookRefusalClaims } from '@code-zero/database';
 import type { EvlogPlugin } from 'evlog';
 import { kv } from 'vite-hub/kv';
 
@@ -137,6 +140,18 @@ export const deliveryClaimStore: DeliveryClaimStore = new PersistentDeliveryClai
  * opening a store of its own, so an audit record survives a restart exactly as a task does.
  */
 export const auditLogStore: AuditLogStore = new PersistentAuditLogStore(storage);
+
+/**
+ * Where the webhook route claims the one audit record a refused delivery source gets per hour.
+ *
+ * Postgres, because the KV that holds the audit trail has no atomic conditional write. The
+ * Playwright preview server (`AUTH_E2E_MEMORY`) has no database and one process, so it claims in
+ * memory, as it does for Approvals.
+ */
+export const webhookRefusalClaims: WebhookRefusalClaims =
+  process.env.AUTH_E2E_MEMORY === 'true'
+    ? memoryWebhookRefusalClaims()
+    : databaseWebhookRefusalClaims(database(), WEBHOOK_REFUSAL_WINDOW_MS);
 
 /**
  * The evlog plugins that carry `log.audit()` from a procedure to {@link auditLogStore}, handed to

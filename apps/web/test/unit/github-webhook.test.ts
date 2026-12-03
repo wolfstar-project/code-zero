@@ -54,12 +54,26 @@ const nitro = vi.hoisted(() => {
     },
   });
   vi.stubGlobal('webhookOwners', () => Promise.resolve(owners));
+  // Atomic for one process: the first claim of a key within the hour wins.
+  const refusalClaims = new Map<string, string>();
+  vi.stubGlobal('webhookRefusalClaims', {
+    claim: (key: string) => {
+      if (refusalClaims.has(key)) return Promise.resolve({ _tag: 'Held' });
+      const token = `token_${String(refusalClaims.size)}`;
+      refusalClaims.set(key, token);
+      return Promise.resolve({ _tag: 'Claimed', token });
+    },
+    release: (key: string, token: string) => {
+      if (refusalClaims.get(key) === token) refusalClaims.delete(key);
+      return Promise.resolve();
+    },
+  });
   vi.stubGlobal('errors', {
     misconfigured: (name: string) => new Error(`misconfigured ${name}`),
     unavailable: (reason: string) => new Error(reason),
     internal: (error: unknown) => error,
   });
-  return { state, audit, saved };
+  return { state, audit, saved, refusalClaims };
 });
 
 import webhook from '../../server/routes/webhooks/github.post.js';
@@ -106,6 +120,7 @@ describe('POST /webhooks/github', () => {
   beforeEach(() => {
     nitro.audit.length = 0;
     nitro.saved.length = 0;
+    nitro.refusalClaims.clear();
   });
 
   it.each<[string, DeliveryLookup, string]>([
@@ -138,5 +153,29 @@ describe('POST /webhooks/github', () => {
       reason,
       target: { type: 'repository', id: 'acme/app' },
     });
+  });
+
+  it('records one refusal per Installation, repository and reason, and answers every one', async () => {
+    nitro.state.lookup = { _tag: 'NotChosen', organizationId: 'org_a' };
+    const answers = [];
+    for (let delivery = 0; delivery < 3; delivery += 1) {
+      nitro.state.request = reviewDelivery();
+      const event = h3Event();
+      answers.push(await webhook(event));
+      expect(event.node.res.statusCode).toBe(200);
+    }
+
+    const refused = {
+      status: 'refused',
+      reason: 'The Organization did not choose this repository',
+    };
+    expect(answers).toEqual([refused, refused, refused]);
+    expect(nitro.audit).toHaveLength(1);
+
+    // Another reason for the same repository is a new record.
+    nitro.state.lookup = { _tag: 'Suspended', organizationId: 'org_a' };
+    nitro.state.request = reviewDelivery();
+    await webhook(h3Event());
+    expect(nitro.audit).toHaveLength(2);
   });
 });

@@ -451,7 +451,13 @@ export type WebhookOutcome =
   | { status: 'rejected'; reason: string }
   | { status: 'ignored'; reason: string }
   /** No Organization may own this delivery, so it created no Task. The caller audits it. */
-  | { status: 'refused'; reason: string; repository: string }
+  | {
+      status: 'refused';
+      reason: string;
+      repository: string;
+      /** The Installation the delivery names, or null when it names none. */
+      installationId: string | null;
+    }
   | {
       status: 'accepted';
       result: TaskResult;
@@ -520,16 +526,15 @@ export async function ingestWebhook(
   }
 
   // The owner is known before any claim, so a refused delivery leaves nothing standing.
-  const owner = await deliveryOwner(payload, options);
-  if (owner._tag === 'Refused')
-    return refusedDelivery(owner.reason, event.changeRequest.owner, event.changeRequest.repo);
+  const { owner, installationId } = await deliveryOwner(payload, options);
+  const delivered = { ...event.changeRequest, installationId };
+  if (owner._tag === 'Refused') return refusedDelivery(owner.reason, delivered);
   const mismatch = await organizationCheckoutMismatch(
     owner,
     options.checkoutPath,
     event.changeRequest,
   );
-  if (mismatch)
-    return refusedDelivery(mismatch, event.changeRequest.owner, event.changeRequest.repo);
+  if (mismatch) return refusedDelivery(mismatch, delivered);
   const { mode, options: owned } = ownedRun(owner, requested, options);
   const refusal = settingsRefusal(owned, mode);
   if (refusal) return refusal;
@@ -571,12 +576,18 @@ export async function ingestWebhook(
  *
  * A self-hosted delivery is the deployment's own work, so the store is never asked about it.
  */
-async function deliveryOwner(payload: unknown, options: WebhookOptions): Promise<WebhookOwner> {
+async function deliveryOwner(
+  payload: unknown,
+  options: WebhookOptions,
+): Promise<{ owner: WebhookOwner; installationId: string | null }> {
   const { owners } = options;
-  if (!owners) return { _tag: 'Deployment' };
+  if (!owners) return { owner: { _tag: 'Deployment' }, installationId: null };
   const scope = owners.edition === 'cloud' ? owners.scope(payload) : null;
   const lookup = scope ? await owners.lookup(scope) : null;
-  return webhookOwner(owners.edition, scope, lookup);
+  return {
+    owner: webhookOwner(owners.edition, scope, lookup),
+    installationId: scope?.installationId ?? null,
+  };
 }
 
 /**
@@ -622,8 +633,16 @@ async function organizationCheckoutMismatch(
   return checkoutRepositoryMismatch(identity, repository);
 }
 
-function refusedDelivery(reason: string, owner: string, repo: string): WebhookOutcome {
-  return { status: 'refused', reason, repository: `${owner}/${repo}` };
+function refusedDelivery(
+  reason: string,
+  target: { owner: string; repo: string; installationId: string | null },
+): WebhookOutcome {
+  return {
+    status: 'refused',
+    reason,
+    repository: `${target.owner}/${target.repo}`,
+    installationId: target.installationId,
+  };
 }
 
 /**
@@ -711,9 +730,9 @@ async function ingestIssueEvent(
   });
   if (!task) return { status: 'ignored', reason: 'No actionable issue task in this event' };
   // The owner is known before any claim, so a refused delivery leaves nothing standing.
-  const owner = await deliveryOwner(payload, options);
+  const { owner, installationId } = await deliveryOwner(payload, options);
   if (owner._tag === 'Refused')
-    return refusedDelivery(owner.reason, task.issue.owner, task.issue.repo);
+    return refusedDelivery(owner.reason, { ...task.issue, installationId });
   const { mode, options: owned } = ownedRun(owner, config.mode, options);
   const refusal = settingsRefusal(owned, mode);
   if (refusal) return refusal;

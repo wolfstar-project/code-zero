@@ -59,9 +59,11 @@ export {
 export {
   auditLogDrain,
   auditLogPlugins,
+  memoryWebhookRefusalClaims,
   MemoryAuditLogStore,
   PersistentAuditLogStore,
-  webhookRefusalEvent,
+  recordWebhookRefusal,
+  WEBHOOK_REFUSAL_WINDOW_MS,
   type AuditActor,
   type AuditEvent,
   type AuditLogPage,
@@ -69,6 +71,7 @@ export {
   type AuditLogQuery,
   type AuditLogStore,
   type AuditOutcome,
+  type WebhookRefusalClaims,
 } from './audit.js';
 export {
   scopedOverview,

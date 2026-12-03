@@ -1209,6 +1209,7 @@ describe('ingestWebhook owners', () => {
       status: 'refused',
       reason: 'The event claims repository acme/app, but the checkout tracks org-a/service.',
       repository: 'acme/app',
+      installationId: '42',
     });
     await expect(store.list()).resolves.toEqual([]);
   });
