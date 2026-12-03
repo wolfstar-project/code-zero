@@ -1,4 +1,5 @@
 export {
+  aggregateVerdict,
   CodeZero,
   classifyChangeRisk,
   sanitizeAcceptanceCriteria,

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-import type { AgentDecision, ReviewInput } from '@code-zero/shared';
+import type { AgentDecision, ModelFinding, ReviewInput } from '@code-zero/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -22,16 +22,19 @@ import {
   type ModelProvider,
 } from './index.js';
 
+const modelFinding: ModelFinding = {
+  title: 'Null return',
+  explanation: 'load() returns null.',
+  severity: 'high',
+  confidence: 0.9,
+  valid: true,
+  evidence: ['`return null;`'],
+  files: ['src/user.ts'],
+  location: { path: 'src/user.ts', startLine: 2, endLine: 2 },
+};
+
 const decision: AgentDecision = {
-  finding: {
-    title: 'Null return',
-    explanation: 'load() returns null.',
-    severity: 'high',
-    confidence: 0.9,
-    valid: true,
-    evidence: ['`return null;`'],
-    files: ['src/user.ts'],
-  },
+  findings: [modelFinding],
   changeRisk: 'mechanical',
   plan: ['Guard the null return'],
   changes: [{ path: 'src/user.ts', content: 'export const load = () => ({});\n', reason: 'guard' }],
@@ -218,8 +221,10 @@ describe('OpenAICompatibleProvider', () => {
 describe('UnconfiguredModelProvider', () => {
   it('reports the feedback as unvalidated instead of inventing a finding', async () => {
     const result = await new UnconfiguredModelProvider().decide(context());
-    expect(result.finding.valid).toBe(false);
-    expect(result.finding.confidence).toBe(0);
+    expect(result.findings[0]?.valid).toBe(false);
+    expect(result.findings[0]?.confidence).toBe(0);
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.location).toBeNull();
     expect(result.changes).toEqual([]);
   });
 });
@@ -426,7 +431,7 @@ describe('FallbackModelProvider', () => {
     };
     await expect(
       new FallbackModelProvider(unreachable, succeeding).decide(context()),
-    ).resolves.toMatchObject({ finding: { title: 'Null return' } });
+    ).resolves.toMatchObject({ findings: [{ title: 'Null return' }] });
   });
 
   it('never swaps transports because it disliked the answer', async () => {
@@ -444,17 +449,50 @@ describe('FallbackModelProvider', () => {
 describe('isAgentDecision', () => {
   it('accepts a well-formed decision', () => {
     expect(isAgentDecision(decision)).toBe(true);
+    expect(isAgentDecision({ ...decision, findings: [{ ...modelFinding, location: null }] })).toBe(
+      true,
+    );
+  });
+
+  it('refuses a decision with no Finding or more than ten', () => {
+    expect(isAgentDecision({ ...decision, findings: [] })).toBe(false);
+    expect(
+      isAgentDecision({
+        ...decision,
+        findings: Array.from({ length: 10 }, () => ({ ...modelFinding })),
+      }),
+    ).toBe(true);
+    expect(
+      isAgentDecision({
+        ...decision,
+        findings: Array.from({ length: 11 }, () => ({ ...modelFinding })),
+      }),
+    ).toBe(false);
+  });
+
+  it('refuses a Finding without a location or with a line below one', () => {
+    const { location: _location, ...unlocated } = modelFinding;
+    expect(isAgentDecision({ ...decision, findings: [unlocated] })).toBe(false);
+    for (const location of [
+      { path: 'src/user.ts', startLine: 0, endLine: 2 },
+      { path: 'src/user.ts', startLine: 1.5, endLine: 2 },
+      { path: 'src/user.ts', startLine: 1 },
+    ])
+      expect(isAgentDecision({ ...decision, findings: [{ ...modelFinding, location }] })).toBe(
+        false,
+      );
   });
 
   it('rejects malformed model output', () => {
     for (const candidate of [
       null,
       'text',
-      { finding: decision.finding, plan: 'not a list', changes: [] },
-      { finding: { ...decision.finding, severity: 'catastrophic' }, plan: [], changes: [] },
-      { finding: { ...decision.finding, confidence: Number.NaN }, plan: [], changes: [] },
-      { finding: decision.finding, plan: [], changes: [{ path: 'a.ts' }] },
+      { findings: [modelFinding], plan: 'not a list', changes: [] },
+      { ...decision, findings: [{ ...modelFinding, severity: 'catastrophic' }] },
+      { ...decision, findings: [{ ...modelFinding, confidence: Number.NaN }] },
+      { ...decision, changes: [{ path: 'a.ts' }] },
       { ...decision, changeRisk: 'anything-goes' },
+      { ...decision, findings: modelFinding },
     ])
       expect(isAgentDecision(candidate)).toBe(false);
   });
@@ -506,7 +544,7 @@ describe('ResumingSubscriptionProvider', () => {
     });
 
     await expect(provider.decide(context())).resolves.toMatchObject({
-      finding: { title: 'Null return' },
+      findings: [{ title: 'Null return' }],
     });
     // Ten minutes plus the grace margin, so the retry cannot race the reset instant.
     expect(harness.slept).toEqual([605_000]);

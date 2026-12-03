@@ -105,6 +105,13 @@ export interface ReviewInput {
   issue?: IssueRef;
 }
 
+/** Where a Finding sits in its file: a 1-based, inclusive line range. */
+export interface FindingLocation {
+  readonly path: string;
+  readonly startLine: number;
+  readonly endLine: number;
+}
+
 /** The part of a finding a model provider is allowed to author. */
 export interface ModelFinding {
   title: string;
@@ -116,13 +123,13 @@ export interface ModelFinding {
   valid: boolean;
   evidence: string[];
   files: string[];
+  /** The model-reported line range. The validation policy checks it against a cited file. */
+  location: FindingLocation | null;
 }
 
 /** A model finding after the runtime validated it against the repository. */
 export interface Finding extends ModelFinding {
   id: string;
-  /** Proposed change class recorded for policy and evidence. */
-  changeRisk: ChangeRisk;
   /** Decided by the runtime validation policy, never by the model or the reviewer. */
   verdict: Verdict;
   /** Why the finding was not accepted. Empty when the verdict is `accepted`. */
@@ -206,7 +213,10 @@ export interface TaskResult {
    * failed, or could not execute verification is never verified.
    */
   verified: boolean;
-  finding: Finding | null;
+  /** Every Finding of the first decision, each with its own verdict. Empty when none was made. */
+  findings: Finding[];
+  /** The proposed change class, recorded for policy and evidence. Null when no decision was made. */
+  changeRisk: ChangeRisk | null;
   plan: string[];
   /** Verifiable completion conditions recorded for an issue task. Empty for review runs. */
   acceptanceCriteria: string[];
@@ -221,7 +231,8 @@ export interface TaskResult {
 
 /** What a model provider returns for one planning step. */
 export interface AgentDecision {
-  finding: ModelFinding;
+  /** Every Finding the review produced, highest priority first. */
+  findings: ModelFinding[];
   /** Model classification; the runtime still applies a conservative repository policy gate. */
   changeRisk: ChangeRisk;
   plan: string[];
@@ -242,6 +253,11 @@ export function emptyTaskUsage(): TaskUsage {
     costUsd: 0,
     models: {},
   };
+}
+
+/** The first accepted Finding, else the first one, else null. */
+export function primaryFinding(findings: readonly Finding[]): Finding | null {
+  return findings.find((finding) => finding.verdict === 'accepted') ?? findings[0] ?? null;
 }
 
 /** True when at least one check ran and all of them succeeded. */

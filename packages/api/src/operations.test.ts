@@ -393,7 +393,7 @@ describe('runTask', () => {
       // root refuses the transport"), since exercising a real fallback provider end to end here
       // would require a live model call.
       expect(result.state).toBe('failed');
-      expect(result.finding).toBeNull();
+      expect(result.findings).toEqual([]);
       expect(result.verified).toBe(false);
     } finally {
       if (original === undefined) delete process.env.CODE_ZERO_ENABLE_CLAUDE_CODE_PROVIDER;
@@ -1280,19 +1280,22 @@ function issueEvidence(overrides: Partial<EvidenceBundle> = {}): EvidenceBundle 
     source: 'github:acme/app#12',
     issue: { owner: 'acme', repo: 'app', number: 12 },
     runner: { kind: 'container', isolated: true, writable: true, network: 'none' },
-    finding: {
-      id: 'cz_fixture_finding',
-      changeRisk: 'behavioral',
-      title: 'Guard the null return in the loader',
-      explanation: 'load() returns null but callers dereference it.',
-      severity: 'high',
-      confidence: 0.92,
-      valid: true,
-      evidence: ['`return null;` in src/user.ts'],
-      files: ['src/user.ts'],
-      verdict: 'accepted',
-      rejectionReasons: [],
-    },
+    findings: [
+      {
+        id: 'cz_fixture_finding_1',
+        title: 'Guard the null return in the loader',
+        explanation: 'load() returns null but callers dereference it.',
+        severity: 'high',
+        confidence: 0.92,
+        valid: true,
+        evidence: ['`return null;` in src/user.ts'],
+        files: ['src/user.ts'],
+        verdict: 'accepted',
+        location: null,
+        rejectionReasons: [],
+      },
+    ],
+    changeRisk: 'behavioral',
     plan: ['Guard the null return'],
     acceptanceCriteria: ['load() never returns null'],
     changedFiles: ['src/user.ts'],

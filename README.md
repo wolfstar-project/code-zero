@@ -28,7 +28,7 @@ Code Zero runs one trustworthy loop: ingest review feedback, inspect a pull-requ
 Feedback is never treated as truth merely because it came from a human or an AI reviewer.
 
 - **Evidence over assertion** &ndash; every fix carries the commands that verified it.
-- **Proactive, not speculative** &ndash; diff review reports the highest-priority finding only when checkout evidence supports it.
+- **Proactive, not speculative** &ndash; diff review reports each finding, highest priority first, only when checkout evidence supports it.
 - **Confidence and impact gates** &ndash; automatic fixes require confidence, an allowed change-risk class, repository permission, and verification.
 - **Issues become reviewable pull requests** &ndash; a labeled, repository-scoped issue can be investigated, implemented on an isolated branch, verified, and published as a pull request that carries its acceptance criteria and evidence; never as a direct commit.
 - **`observe` by default** &ndash; the safe mode inspects and reports, and never writes to a target repository.

@@ -5,6 +5,9 @@ import {
   allChecksPassed,
   checkOutcome,
   isRepositoryRelativePath,
+  primaryFinding,
+  type Finding,
+  type FindingLocation,
   type TaskResult,
 } from './types.js';
 
@@ -13,19 +16,22 @@ const result: TaskResult = {
   state: 'completed',
   verdict: 'accepted',
   verified: true,
-  finding: {
-    id: 'cz_test_finding',
-    changeRisk: 'mechanical',
-    title: 'Unhandled null dereference',
-    explanation: 'The loader returns null but the caller dereferences it.',
-    severity: 'high',
-    confidence: 0.91,
-    valid: true,
-    evidence: ['`return null;` in src/user.ts'],
-    files: ['src/user.ts'],
-    verdict: 'accepted',
-    rejectionReasons: [],
-  },
+  findings: [
+    {
+      id: 'cz_test_finding_1',
+      title: 'Unhandled null dereference',
+      explanation: 'The loader returns null but the caller dereferences it.',
+      severity: 'high',
+      confidence: 0.91,
+      valid: true,
+      evidence: ['`return null;` in src/user.ts'],
+      files: ['src/user.ts'],
+      verdict: 'accepted',
+      location: { path: 'src/user.ts', startLine: 2, endLine: 2 },
+      rejectionReasons: [],
+    },
+  ],
+  changeRisk: 'mechanical',
   plan: ['Guard the null return'],
   acceptanceCriteria: [],
   checks: [
@@ -111,16 +117,18 @@ describe('renderEvidenceMarkdown', () => {
       verified: false,
       checks: [],
       changedFiles: [],
-      finding: {
-        ...result.finding!,
-        verdict: 'rejected',
-        valid: false,
-        rejectionReasons: ['Cited file src/ghost.ts does not exist in the checkout.'],
-      },
+      findings: [
+        {
+          ...result.findings[0]!,
+          verdict: 'rejected',
+          valid: false,
+          rejectionReasons: ['Cited file src/ghost.ts does not exist in the checkout.'],
+        },
+      ],
     };
     const report = renderEvidenceMarkdown(rejected);
     expect(report).toContain('## Code Zero — feedback rejected');
-    expect(report).toContain('### Why this was not accepted');
+    expect(report).toContain('**Why this was not accepted**');
     expect(report).toContain('src/ghost.ts does not exist');
     expect(report).toContain('No repository-native checks were executed.');
   });
@@ -180,6 +188,58 @@ describe('renderEvidenceMarkdown', () => {
       ],
     };
     expect(renderEvidenceMarkdown(piped)).toContain('a \\| b');
+  });
+});
+
+const baseFinding: Finding = result.findings[0]!;
+
+function at(path: string, startLine: number, endLine: number): FindingLocation {
+  return { path, startLine, endLine };
+}
+
+function bundleWith(locations: readonly (FindingLocation | null)[]): EvidenceBundle {
+  return {
+    ...bundle,
+    findings: locations.map((location, index) => ({
+      ...baseFinding,
+      id: `cz_test_finding_${String(index + 1)}`,
+      title: `Finding ${String(index + 1)}`,
+      location,
+    })),
+  };
+}
+
+describe('renderEvidenceMarkdown with several Findings', () => {
+  it('renders each Finding with its location', () => {
+    const markdown = renderEvidenceMarkdown(bundleWith([at('src/a.ts', 3, 5), null]));
+    expect(markdown).toContain('`src/a.ts:3-5`');
+    expect(markdown).toContain('### Findings');
+    expect(markdown).toContain('Finding 1');
+    expect(markdown).toContain('Finding 2');
+  });
+
+  it('records the change risk in the property table', () => {
+    expect(renderEvidenceMarkdown(bundle)).toContain('| Change risk | `mechanical` |');
+    expect(renderEvidenceMarkdown({ ...bundle, changeRisk: null })).toContain(
+      '| Change risk | none |',
+    );
+  });
+
+  it('says so when the run produced no finding', () => {
+    expect(renderEvidenceMarkdown({ ...bundle, findings: [] })).toContain(
+      'No finding was produced.',
+    );
+  });
+});
+
+describe('primaryFinding', () => {
+  const rejected: Finding = { ...baseFinding, id: 'r', verdict: 'rejected' };
+  const accepted: Finding = { ...baseFinding, id: 'a', verdict: 'accepted' };
+
+  it('picks the first accepted Finding, else the first one, else none', () => {
+    expect(primaryFinding([rejected, accepted])?.id).toBe('a');
+    expect(primaryFinding([rejected, { ...rejected, id: 'r2' }])?.id).toBe('r');
+    expect(primaryFinding([])).toBeNull();
   });
 });
 

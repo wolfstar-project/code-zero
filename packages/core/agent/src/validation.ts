@@ -1,5 +1,10 @@
 import type { ValidationPolicy } from '@code-zero/config';
-import { isRepositoryRelativePath, type ModelFinding, type Verdict } from '@code-zero/shared';
+import {
+  isRepositoryRelativePath,
+  type FindingLocation,
+  type ModelFinding,
+  type Verdict,
+} from '@code-zero/shared';
 
 /** The repository lookups validation needs. Satisfied by the runner boundary. */
 export interface ValidationProbe {
@@ -73,6 +78,11 @@ export async function validateFinding(
         : `None of the cited files exist in the checkout: ${missing.join(', ')}.`,
     );
 
+  if (finding.location !== null) {
+    const problem = await locationProblem(finding.location, candidates, probe);
+    if (problem !== null) reasons.push(problem);
+  }
+
   if (policy.verifyQuotedEvidence && known.length > 0) {
     const quotes = quotedSpans(evidence);
     if (quotes.length > 0 && !(await anyQuoteAppears(quotes, known, probe)))
@@ -98,6 +108,42 @@ const LEADING_DOT_SLASH = /^\.\//;
 
 function normalizePath(path: string): string {
   return path.replaceAll('\\', '/').replace(LEADING_DOT_SLASH, '');
+}
+
+/**
+ * Why a model-reported location cannot be trusted, or null when it can.
+ *
+ * The location must name a file the Finding cites, hold a 1-based line range in order, and end
+ * inside that file. The file is read through the probe; a file that cannot be read cannot confirm
+ * the range, so it fails the same way as a range past the end.
+ */
+async function locationProblem(
+  location: FindingLocation,
+  cited: readonly string[],
+  probe: ValidationProbe,
+): Promise<string | null> {
+  const path = normalizePath(location.path);
+  if (!cited.some((file) => normalizePath(file) === path))
+    return `The location ${path} is not one of the cited files.`;
+  const range = `${String(location.startLine)}-${String(location.endLine)}`;
+  if (
+    !Number.isInteger(location.startLine) ||
+    !Number.isInteger(location.endLine) ||
+    location.startLine < 1 ||
+    location.endLine < location.startLine
+  )
+    return `The cited lines ${range} are not a valid line range.`;
+  const outside = `The cited lines ${range} are outside ${path}.`;
+  // An unreadable file cannot confirm the range; the caller records that as a reason.
+  const content = await probe.read(path).catch(() => null);
+  if (content === null) return outside;
+  return location.endLine > lineCount(content) ? outside : null;
+}
+
+/** Lines in a file: one per newline, plus one when the content does not end with a newline. */
+function lineCount(content: string): number {
+  const newlines = content.split('\n').length - 1;
+  return content.endsWith('\n') ? newlines : newlines + 1;
 }
 
 /** Extract backtick-quoted spans long enough to identify real repository content. */

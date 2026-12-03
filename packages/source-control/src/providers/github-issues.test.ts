@@ -1,4 +1,4 @@
-import type { EvidenceBundle } from '@code-zero/shared';
+import type { EvidenceBundle, Finding } from '@code-zero/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -158,19 +158,22 @@ const bundle: EvidenceBundle = {
   source: 'github:acme/app#12',
   issue: { owner: 'acme', repo: 'app', number: 12 },
   runner: { kind: 'container', isolated: true, writable: true, network: 'none' },
-  finding: {
-    id: 'cz_test_finding',
-    changeRisk: 'behavioral',
-    title: 'Guard the null return in the loader',
-    explanation: 'load() returns null but callers dereference it.',
-    severity: 'high',
-    confidence: 0.92,
-    valid: true,
-    evidence: ['`return null;` in src/user.ts'],
-    files: ['src/user.ts'],
-    verdict: 'accepted',
-    rejectionReasons: [],
-  },
+  findings: [
+    {
+      id: 'cz_test_finding_1',
+      title: 'Guard the null return in the loader',
+      explanation: 'load() returns null but callers dereference it.',
+      severity: 'high',
+      confidence: 0.92,
+      valid: true,
+      evidence: ['`return null;` in src/user.ts'],
+      files: ['src/user.ts'],
+      verdict: 'accepted',
+      location: null,
+      rejectionReasons: [],
+    },
+  ],
+  changeRisk: 'behavioral',
   plan: ['Guard the null return'],
   acceptanceCriteria: ['load() never returns null'],
   changedFiles: ['src/user.ts'],
@@ -182,6 +185,8 @@ const bundle: EvidenceBundle = {
   summary: 'Fixed and verified: Guard the null return in the loader',
 };
 
+const finding: Finding = bundle.findings[0]!;
+
 describe('prepareIssuePullRequest', () => {
   it('composes a review-ready pull request from a verified issue run', () => {
     const readiness = prepareIssuePullRequest(bundle);
@@ -192,6 +197,25 @@ describe('prepareIssuePullRequest', () => {
     expect(readiness.body).toContain('### Acceptance criteria');
     expect(readiness.body).toContain('load() never returns null');
     expect(readiness.body).toContain('passed (1 checks)');
+  });
+
+  it('takes its title from the first accepted Finding', () => {
+    const readiness = prepareIssuePullRequest({
+      ...bundle,
+      findings: [
+        { ...finding, id: 'r', title: 'Rejected claim', verdict: 'rejected' },
+        { ...finding, id: 'a', title: 'Accepted claim' },
+      ],
+    });
+    if (!readiness.ready) throw new Error(readiness.reason);
+    expect(readiness.title).toBe('Accepted claim');
+  });
+
+  it('refuses a run that produced no finding', () => {
+    expect(prepareIssuePullRequest({ ...bundle, findings: [] })).toMatchObject({
+      ready: false,
+      reason: 'The run produced no finding to describe.',
+    });
   });
 
   it('refuses a run that is not verified, whatever its state claims', () => {
@@ -221,7 +245,7 @@ describe('prepareIssuePullRequest', () => {
   it('re-checks the high-impact approval gate at publication', () => {
     const highImpact = prepareIssuePullRequest({
       ...bundle,
-      finding: { ...bundle.finding!, changeRisk: 'high-impact' },
+      changeRisk: 'high-impact',
     });
     expect(highImpact).toMatchObject({ ready: false });
     if (highImpact.ready) return;
@@ -263,12 +287,14 @@ describe('prepareIssueValidationComment', () => {
       verified: false,
       changedFiles: [],
       summary: 'Rejected the feedback with evidence',
-      finding: {
-        ...bundle.finding!,
-        verdict: 'rejected',
-        valid: false,
-        rejectionReasons: ['None of the cited files exist in the checkout: src/ghost.ts.'],
-      },
+      findings: [
+        {
+          ...finding,
+          verdict: 'rejected',
+          valid: false,
+          rejectionReasons: ['None of the cited files exist in the checkout: src/ghost.ts.'],
+        },
+      ],
     });
     if (!comment.ready) throw new Error('expected a ready comment');
     expect(comment.body).toContain('**Not confirmed.**');
@@ -315,7 +341,7 @@ describe('prepareIssueValidationComment', () => {
     const comment = prepareIssueValidationComment({
       ...bundle,
       verdict: 'rejected',
-      finding: { ...bundle.finding!, verdict: 'rejected', rejectionReasons: reasons },
+      findings: [{ ...finding, verdict: 'rejected', rejectionReasons: reasons }],
     });
     if (!comment.ready) throw new Error('expected a ready comment');
     expect(comment.body).toContain('- reason 0 with a second line');
