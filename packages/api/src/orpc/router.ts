@@ -26,6 +26,7 @@ import {
   createTask,
   decideApproval,
   health,
+  taskIdInput,
   taskInput,
   type ApprovalOutcome,
 } from '../operations.js';
@@ -258,7 +259,7 @@ export const rpcRouter = {
           summary: 'Get a task by id',
         }),
       )
-      .input(z.object({ id: z.string().min(1) }))
+      .input(z.object({ id: taskIdInput }))
       .handler(async ({ input, context }): Promise<TaskDetail | undefined> => {
         const target = { type: 'task', id: input.id };
         const scope = await readScope(context, 'task.get', target);

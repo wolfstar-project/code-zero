@@ -430,6 +430,13 @@ describe('rpc router', () => {
       expect(audited.events).toEqual([]);
     });
 
+    it('rejects an over-long id at the input boundary', async () => {
+      await expect(
+        instrumented(() => operator().tasks.get({ id: `cz_${'x'.repeat(126)}` })),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      expect(audited.events).toEqual([]);
+    });
+
     it('lists nothing for a session whose account left the active Organization', async () => {
       await store.save(inOrganization(awaiting('cz_gone'), 'org_gone'));
       await store.save(awaiting('cz_self'));
@@ -972,6 +979,15 @@ describe('final Approvals', () => {
       ),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(audited.events).toEqual([deniedDecision]);
+  });
+
+  it('rejects an over-long Task id before it reaches the audit trail', async () => {
+    await expect(
+      instrumented(() =>
+        operator().approvals.decide({ taskId: `cz_${'x'.repeat(126)}`, decision: 'approved' }),
+      ),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(audited.events).toEqual([]);
   });
 
   it('answers NOT_FOUND to a session whose account left the Organization', async () => {

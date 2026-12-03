@@ -92,9 +92,15 @@ export const taskInput = z
       context.addIssue({ code: 'custom', path: ['feedback'], message: 'Feedback is required' });
   });
 
+/**
+ * A Task id from the wire. Generated ids are `cz_` plus a UUID (39 characters); the bound keeps an
+ * arbitrary string out of the audit trail, which records the id of every refused or unknown Task.
+ */
+export const taskIdInput = z.string().min(1).max(128);
+
 /** The actor is never accepted from the wire; the transport derives it from the authenticated principal. */
 export const approvalInput = z.object({
-  taskId: z.string().min(1),
+  taskId: taskIdInput,
   decision: z.enum(['approved', 'rejected']),
   comment: z.string().max(2_000).optional(),
 });
