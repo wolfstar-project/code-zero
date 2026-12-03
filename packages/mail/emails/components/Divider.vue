@@ -10,7 +10,7 @@
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" class="w-full">
     <tbody>
       <tr>
-        <td height="1" class="h-px bg-[#BFC7BF] text-[1px]/[1px] dark:bg-[#28302B]">&nbsp;</td>
+        <td height="1" class="h-px bg-[#E0E0E0] text-[1px]/[1px] dark:bg-[#262728]">&nbsp;</td>
       </tr>
     </tbody>
   </table>

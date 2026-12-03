@@ -1,5 +1,5 @@
 <!--
-  Closing block: uppercase micro-label, the "safe to ignore" line, then any template-specific note.
+  Closing block: a small muted label, the "safe to ignore" line, then any template-specific note.
 
   API: no props, one default slot appended under the standard line. Attributes (including `class`)
   fall through to the root div. `Base` pairs this with a `Divider` directly above it, which supplies
@@ -7,14 +7,12 @@
 -->
 <template>
   <div
-    class="font-[Inter,-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,Helvetica,Arial,sans-serif]"
+    class="font-['Schibsted_Grotesk',-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,Helvetica,Arial,sans-serif]"
   >
-    <p
-      class="m-0 text-[10px] font-bold tracking-[0.16em] text-[#48574D] uppercase dark:text-[#95A29B]"
-    >
+    <p class="m-0 text-[12px] leading-[16px] font-semibold text-[#60636A] dark:text-[#9397A0]">
       Automated message
     </p>
-    <p class="m-0 mt-2 text-[12px] leading-[20px] text-[#48574D] dark:text-[#95A29B]">
+    <p class="m-0 mt-2 text-[12px] leading-[20px] text-[#60636A] dark:text-[#9397A0]">
       If you were not expecting this message you can safely ignore it.
     </p>
     <slot />
