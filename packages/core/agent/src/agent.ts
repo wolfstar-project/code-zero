@@ -122,15 +122,21 @@ export class CodeZero {
         'completed',
         `Rejected the feedback with evidence: ${deciding.rejectionReasons.join(' ')}`,
       );
-    if (verdict === 'inconclusive')
-      return run.finish(
-        'needs-human',
-        `Evidence is inconclusive. ${deciding.rejectionReasons.join(' ')}`,
-      );
-
     // The first validation stands: a repair decision never widens or replaces this set.
     const accepted = findings.filter((finding) => finding.verdict === 'accepted');
     const scope = accepted.flatMap((finding) => finding.files);
+
+    if (verdict === 'inconclusive') {
+      // A Member decides before any file changes. The proposed fix stays on record as evidence.
+      run.plan = [...decision.plan];
+      run.acceptanceCriteria = sanitizeAcceptanceCriteria(decision.acceptanceCriteria);
+      const proposed =
+        accepted.length === 0 ? '' : ` ${describeProposedFix(decision.changes, scope, config)}`;
+      return run.finish(
+        'needs-human',
+        `Evidence is inconclusive. ${deciding.rejectionReasons.join(' ')}${proposed}`,
+      );
+    }
 
     run.emit('planning', 'Recording an evidence-backed plan', 1);
     run.plan = [...decision.plan];
@@ -385,14 +391,30 @@ export function confidenceRefusal(
 /**
  * The verdict of a whole review, from the verdicts of its Findings.
  *
- * One accepted Finding is enough to act on. Without one, a single inconclusive Finding still needs
- * a human, and only a review whose every Finding was rejected is rejected. A review with no
- * Finding proves nothing, so it is inconclusive.
+ * A single inconclusive Finding needs a human, even beside an accepted one: the Task stops before
+ * any file changes, so a Member decides. Without an inconclusive Finding, one accepted Finding is
+ * enough to act on, and only a review whose every Finding was rejected is rejected. A review with
+ * no Finding proves nothing, so it is inconclusive.
  */
 export function aggregateVerdict(verdicts: readonly Verdict[]): Verdict {
-  if (verdicts.includes('accepted')) return 'accepted';
   if (verdicts.length === 0 || verdicts.includes('inconclusive')) return 'inconclusive';
+  if (verdicts.includes('accepted')) return 'accepted';
   return 'rejected';
+}
+
+/**
+ * Which files the proposed fix would change, or why it could not apply as proposed.
+ *
+ * Only for the record: nothing is written. The paths pass the same scope gate as a fix that runs.
+ */
+function describeProposedFix(
+  changes: readonly ProposedChange[],
+  scope: readonly string[],
+  config: CodeZeroConfig,
+): string {
+  const scoped = scopeChanges(changes, scope, config.agent.maxChangedFiles);
+  if ('reason' in scoped) return `The proposed fix cannot apply as it is: ${scoped.reason}`;
+  return `The proposed fix would change ${scoped.changes.map((change) => change.path).join(', ')}.`;
 }
 
 /**

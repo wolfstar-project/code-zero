@@ -438,6 +438,61 @@ describe('every Finding the review produced', () => {
     expect(writes).toEqual([]);
   });
 
+  it('stops before any write when an accepted Finding sits beside an inconclusive one', async () => {
+    const { agent, writes, commands } = harness({
+      decisions: [
+        decision({
+          findings: [finding(), finding({ title: 'Unsure', confidence: 0.4 })],
+          plan: ['Guard the null return'],
+          acceptanceCriteria: ['load() never returns null'],
+        }),
+      ],
+    });
+    const result = await run(agent, 'fix');
+    expect(writes).toEqual([]);
+    expect(commands).toEqual([]);
+    expect(result.state).toBe('needs-human');
+    expect(result.verdict).toBe('inconclusive');
+    expect(result.verified).toBe(false);
+    expect(result.changedFiles).toEqual([]);
+    expect(result.findings.map((f) => [f.verdict, f.files])).toEqual([
+      ['accepted', ['src/user.ts']],
+      ['inconclusive', ['src/user.ts']],
+    ]);
+    expect(result.changeRisk).toBe('behavioral');
+    expect(result.plan).toEqual(['Guard the null return']);
+    expect(result.acceptanceCriteria).toEqual(['load() never returns null']);
+    expect(result.summary).toContain('below the 0.60 required');
+    expect(result.summary).toContain('The proposed fix would change src/user.ts.');
+  });
+
+  it('records why the proposed fix could not apply when a Finding is inconclusive', async () => {
+    const { agent, writes } = harness({
+      decisions: [
+        decision({
+          findings: [finding(), finding({ title: 'Unsure', confidence: 0.4 })],
+          changes: [{ path: 'src/ghost.ts', content: 'export {};\n', reason: 'drive-by' }],
+        }),
+      ],
+    });
+    const result = await run(agent, 'fix');
+    expect(writes).toEqual([]);
+    expect(result.state).toBe('needs-human');
+    expect(result.summary).toContain('Change to src/ghost.ts is outside the validated scope');
+  });
+
+  it('never writes in observe mode when a Finding is inconclusive', async () => {
+    const { agent, writes, commands } = harness({
+      decisions: [
+        decision({ findings: [finding(), finding({ title: 'Unsure', confidence: 0.4 })] }),
+      ],
+    });
+    const result = await run(agent, 'observe');
+    expect(writes).toEqual([]);
+    expect(commands).toEqual([]);
+    expect(result.state).toBe('needs-human');
+  });
+
   it('completes with evidence when every Finding is rejected', async () => {
     const { agent, writes } = harness({
       decisions: [decision({ findings: [invented('src/ghost.ts'), invented('src/phantom.ts')] })],
@@ -529,6 +584,7 @@ describe('every Finding the review produced', () => {
 
   it('aggregates verdicts', () => {
     expect(aggregateVerdict(['rejected', 'accepted'])).toBe('accepted');
+    expect(aggregateVerdict(['accepted', 'inconclusive'])).toBe('inconclusive');
     expect(aggregateVerdict(['rejected', 'inconclusive'])).toBe('inconclusive');
     expect(aggregateVerdict(['rejected'])).toBe('rejected');
     expect(aggregateVerdict([])).toBe('inconclusive');
