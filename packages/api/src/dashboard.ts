@@ -1,4 +1,4 @@
-import { checkOutcome, primaryFinding } from '@code-zero/shared';
+import { checkOutcome, findingForVerdict } from '@code-zero/shared';
 
 import type { DecisionAccess } from './approval-access.js';
 import type { StoredTask } from './control-plane.js';
@@ -44,7 +44,8 @@ export function toDashboardTask(task: StoredTask): DashboardTask {
  * A stored Task as `tasks.get` answers it.
  *
  * The values the Task page derives are decided here, on the server, so the browser never repeats
- * the rule: each Check carries its outcome, and the detail names the primary Finding.
+ * the rule: each Check carries its outcome, and the detail names the Finding that carries the
+ * verdict.
  */
 export function toTaskDetail(
   task: StoredTask,
@@ -61,7 +62,10 @@ export function toTaskDetail(
             checks: result.checks.map((check) => ({ ...check, outcome: checkOutcome(check) })),
           },
         }),
-    primaryFindingId: primaryFinding(result?.findings ?? [])?.id ?? null,
+    primaryFindingId:
+      result === undefined
+        ? null
+        : (findingForVerdict(result.findings, result.verdict)?.id ?? null),
     decision: access.decision,
     fileChanges: access.fileChanges,
   };

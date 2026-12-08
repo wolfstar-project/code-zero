@@ -601,6 +601,35 @@ describe('rpc router', () => {
     expect(detail?.primaryFindingId).toBe('cz_a_accepted');
   });
 
+  it('answers tasks.get with the Finding that carries an inconclusive verdict', async () => {
+    await store.save({
+      ...inOrganization(awaiting('cz_a'), 'org_a'),
+      result: {
+        id: 'cz_a',
+        state: 'needs-human',
+        verdict: 'inconclusive',
+        verified: false,
+        findings: [
+          findingOf('cz_a_rejected', 'rejected'),
+          findingOf('cz_a_inconclusive', 'inconclusive'),
+        ],
+        changeRisk: null,
+        plan: [],
+        acceptanceCriteria: [],
+        checks: [],
+        changedFiles: [],
+        attempts: 0,
+        events: [],
+        usage: emptyTaskUsage(),
+        runner: { kind: 'local', isolated: false, writable: false, network: 'none' },
+        summary: '',
+      },
+    });
+    await expect(
+      instrumented(() => member('org_a').tasks.get({ id: 'cz_a' })),
+    ).resolves.toMatchObject({ primaryFindingId: 'cz_a_inconclusive' });
+  });
+
   it('answers tasks.get with no primary Finding for a Task without a result', async () => {
     await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
     await expect(

@@ -80,7 +80,10 @@ export interface TaskDetailResult extends Omit<TaskResult, 'checks'> {
 /** One Task as `tasks.get` answers it. Grows past {@link DashboardTask} as the Task page does. */
 export interface TaskDetail extends Omit<DashboardTask, 'result'> {
   result?: TaskDetailResult;
-  /** The id of the Finding that leads the Task, as `primaryFinding` picks it. Null without one. */
+  /**
+   * The id of the Finding that leads the Task: the one that carries the verdict, as
+   * `findingForVerdict` picks it. Null without one.
+   */
   primaryFindingId: string | null;
   /** Whether the caller may decide this Task now, and why not when the answer is no. */
   decision: DecisionAccess;
