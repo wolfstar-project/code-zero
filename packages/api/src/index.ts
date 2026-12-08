@@ -137,3 +137,8 @@ export { decisionAccess, type DecisionAccess, type DecisionRefusal } from './app
 export { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-owner.js';
 export { FileKeyValueStorage } from './storage.js';
 export { taskFileChanges, type TaskFileChange } from './file-changes.js';
+export {
+  type StoredTaskProblem,
+  type StoredTaskReport,
+  type StoredTaskReporter,
+} from './stored-task.js';

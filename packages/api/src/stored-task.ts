@@ -129,6 +129,14 @@ const evidenceBundle = z.preprocess(
   }),
 );
 
+/**
+ * An `https` URL. The Dashboard renders the link of a pull request or an issue, and any other
+ * scheme, such as `javascript:`, could run when someone opens it.
+ */
+const httpsUrl = z
+  .string()
+  .refine((value) => URL.canParse(value) && new URL(value).protocol === 'https:');
+
 const subject = z.discriminatedUnion('_tag', [
   z.object({
     _tag: z.literal('PullRequest'),
@@ -136,7 +144,7 @@ const subject = z.discriminatedUnion('_tag', [
     owner: z.string(),
     repo: z.string(),
     number: z.number(),
-    details: z.object({ title: z.string(), author: z.string(), url: z.string() }).nullable(),
+    details: z.object({ title: z.string(), author: z.string(), url: httpsUrl }).nullable(),
   }),
   z.object({
     _tag: z.literal('Issue'),
@@ -144,7 +152,7 @@ const subject = z.discriminatedUnion('_tag', [
     repo: z.string(),
     number: z.number(),
     title: z.string(),
-    url: z.string(),
+    url: httpsUrl,
   }),
 ]);
 
@@ -166,7 +174,8 @@ const storedTask = z.object({
     .exactOptional(),
   organizationId: z.string().exactOptional(),
   mode: runMode.exactOptional(),
-  subject: subject.exactOptional(),
+  // Display only, so it is parsed on its own: a malformed subject hides itself, not the Task.
+  subject: z.unknown().exactOptional(),
   evidence: evidenceBundle.exactOptional(),
   changedFileSnapshot: z
     .array(
@@ -186,8 +195,61 @@ const storedTask = z.object({
     .exactOptional(),
 });
 
+/** One field of a stored record that did not parse: where it is and why, never its value. */
+export interface StoredTaskProblem {
+  /** The dotted path of the field, such as `status` or `result.checks.0.exitCode`. */
+  readonly path: string;
+  /** The zod issue code, such as `invalid_value`. */
+  readonly code: string;
+}
+
+/** What one read of a stored record produced. */
+export type StoredTaskRead =
+  /** The Task, without the display-only fields listed in `dropped`. */
+  | {
+      readonly _tag: 'Read';
+      readonly task: StoredTask;
+      readonly dropped: readonly StoredTaskProblem[];
+    }
+  /** The record is not a Task this code can trust. A reader treats it as unknown. */
+  | { readonly _tag: 'Refused'; readonly problems: readonly StoredTaskProblem[] };
+
 /**
- * A persisted Task record, parsed into a {@link StoredTask}, or undefined when it is not one.
+ * A stored record a store could not read in full. It names the storage key and the failing fields,
+ * never their values: a record holds code and text of a repository that may be private.
+ */
+export type StoredTaskReport =
+  | {
+      readonly _tag: 'Refused';
+      readonly key: string;
+      readonly problems: readonly StoredTaskProblem[];
+    }
+  | {
+      readonly _tag: 'Dropped';
+      readonly key: string;
+      readonly problems: readonly StoredTaskProblem[];
+    };
+
+/** Where a store sends a {@link StoredTaskReport}. */
+export type StoredTaskReporter = (report: StoredTaskReport) => void;
+
+/** The default reporter: one warning line on the server log, with the key and the field paths. */
+export function warnStoredTask(report: StoredTaskReport): void {
+  const fields = describeProblems(report.problems);
+  console.warn(
+    report._tag === 'Refused'
+      ? `[tasks] ${report.key} is not a Task this version can read, so it is hidden: ${fields}`
+      : `[tasks] ${report.key} reads without these fields: ${fields}`,
+  );
+}
+
+/** `status (invalid_value), result.checks.0.exitCode (invalid_type)`. */
+export function describeProblems(problems: readonly StoredTaskProblem[]): string {
+  return problems.map((problem) => `${problem.path} (${problem.code})`).join(', ');
+}
+
+/**
+ * A persisted Task record, parsed into a {@link StoredTask}.
  *
  * The only reader of persisted Tasks: both stores read through it, and every write passes through
  * it before it lands. It reads every shape written since the store existed. A Task stored before
@@ -196,15 +258,35 @@ const storedTask = z.object({
  * stored before its Mode was recorded takes the Mode its evidence names. A missing pull request,
  * issue or diff base reads as absent.
  *
- * A field that is present but malformed refuses the whole record, so no reader trusts a part of
- * a record that does not parse.
+ * A malformed field refuses the whole record, so no reader trusts a part of a record that does not
+ * parse. The subject is the exception: it is only shown, so a malformed one, or one whose link is
+ * not `https`, is dropped and the Task still reads.
  */
-export function parseStoredTask(value: unknown): StoredTask | undefined {
+export function parseStoredTask(value: unknown): StoredTaskRead {
   const parsed = storedTask.safeParse(value);
-  if (!parsed.success) return undefined;
-  const task = parsed.data;
+  if (!parsed.success) return { _tag: 'Refused', problems: problemsOf(parsed.error.issues) };
+  const { subject: storedSubject, ...task } = parsed.data;
   const mode = task.mode ?? task.evidence?.mode;
-  return mode === undefined ? task : { ...task, mode };
+  const base: StoredTask = mode === undefined ? task : { ...task, mode };
+  if (storedSubject === undefined) return { _tag: 'Read', task: base, dropped: [] };
+  const recorded = subject.safeParse(storedSubject);
+  if (!recorded.success)
+    return {
+      _tag: 'Read',
+      task: base,
+      dropped: problemsOf(recorded.error.issues, ['subject']),
+    };
+  return { _tag: 'Read', task: { ...base, subject: recorded.data }, dropped: [] };
+}
+
+function problemsOf(
+  issues: readonly z.core.$ZodIssue[],
+  prefix: readonly PropertyKey[] = [],
+): StoredTaskProblem[] {
+  return issues.map((issue) => ({
+    path: [...prefix, ...issue.path].map(String).join('.') || '(record)',
+    code: issue.code,
+  }));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
