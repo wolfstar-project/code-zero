@@ -8,6 +8,7 @@ export {
   PathEscapeError,
   RepositoryBoundary,
   RunnerWriteDeniedError,
+  type BaseCommit,
   type BoundaryOptions,
   type RepositoryContextOptions,
   type Runner,

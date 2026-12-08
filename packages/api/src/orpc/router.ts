@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 
-import { redactSecrets } from '@code-zero/shared';
+import { redactSecrets, secretValuesFromEnvironment } from '@code-zero/shared';
 import { providerKinds } from '@code-zero/source-control';
 // `openapi(meta)` builds the same metadata plugin `.route()` sugars over (see
 // `@orpc/openapi/extensions/route`), but as a real import a bundler can't tree-shake away. The
@@ -19,7 +19,8 @@ import {
 } from '../approval-access.js';
 import type { AuditLogStore } from '../audit.js';
 import type { TaskStore } from '../control-plane.js';
-import { scopedOverview, toDashboardTask } from '../dashboard.js';
+import { scopedOverview, toDashboardTask, toTaskDetail } from '../dashboard.js';
+import { taskFileChanges } from '../file-changes.js';
 import type { InstallationService } from '../installations.js';
 import {
   approvalInput,
@@ -275,7 +276,10 @@ export const rpcRouter = {
           });
           return undefined;
         }
-        return { ...toDashboardTask(task), decision: decisionAccess(scope, task) };
+        return toTaskDetail(task, {
+          decision: decisionAccess(scope, task),
+          fileChanges: taskFileChanges(task.changedFileSnapshot, secretValuesFromEnvironment()),
+        });
       }),
     create: authenticated
       .meta(

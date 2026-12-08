@@ -78,6 +78,9 @@ export {
   type DashboardOverview,
   type DashboardTask,
   type TaskDetail,
+  type TaskDetailCheck,
+  type TaskDetailResult,
+  type TaskSubject,
 } from './dashboard.js';
 export {
   authMiddleware,
@@ -133,3 +136,10 @@ export {
 export { decisionAccess, type DecisionAccess, type DecisionRefusal } from './approval-access.js';
 export { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-owner.js';
 export { FileKeyValueStorage } from './storage.js';
+export { taskFileChanges, type TaskFileChange } from './file-changes.js';
+export {
+  reportOnce,
+  type StoredTaskProblem,
+  type StoredTaskReport,
+  type StoredTaskReporter,
+} from './stored-task.js';

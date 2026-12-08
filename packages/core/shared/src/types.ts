@@ -105,6 +105,13 @@ export interface ReviewInput {
   issue?: IssueRef;
 }
 
+/** Where a Finding sits in its file: a 1-based, inclusive line range. */
+export interface FindingLocation {
+  readonly path: string;
+  readonly startLine: number;
+  readonly endLine: number;
+}
+
 /** The part of a finding a model provider is allowed to author. */
 export interface ModelFinding {
   title: string;
@@ -116,13 +123,18 @@ export interface ModelFinding {
   valid: boolean;
   evidence: string[];
   files: string[];
+  /** The model-reported line range. The validation policy checks it against a cited file. */
+  location: FindingLocation | null;
 }
 
 /** A model finding after the runtime validated it against the repository. */
 export interface Finding extends ModelFinding {
+  /**
+   * Null on a rejected Finding: the runtime keeps no model-reported location it did not trust.
+   * On an accepted or inconclusive Finding, the validation policy checked it against a cited file.
+   */
+  location: FindingLocation | null;
   id: string;
-  /** Proposed change class recorded for policy and evidence. */
-  changeRisk: ChangeRisk;
   /** Decided by the runtime validation policy, never by the model or the reviewer. */
   verdict: Verdict;
   /** Why the finding was not accepted. Empty when the verdict is `accepted`. */
@@ -136,13 +148,37 @@ export interface ProposedChange {
   reason: string;
 }
 
+/**
+ * What a changed file held before the change, read from the commit `HEAD` named when the Task
+ * started.
+ *
+ * `Absent` means the path does not exist at that commit, so the change created it.
+ * `Unavailable` means the base exists, or might, but cannot be shown as text: it is binary, too
+ * large, or the checkout had no `HEAD` commit.
+ */
+export type BaseContent =
+  | { readonly _tag: 'Absent' }
+  | { readonly _tag: 'Text'; readonly content: string }
+  | { readonly _tag: 'Unavailable'; readonly reason: string };
+
+/** The repository-native Check kinds a verified Task is expected to execute. */
+export const checkKinds = ['lint', 'typecheck', 'test', 'build'] as const;
+export type CheckKind = (typeof checkKinds)[number];
+
 /** Captured evidence for one repository-native check invocation. */
 export interface CheckResult {
+  /** What the Check verifies, inferred from its script name. Null when no script name matches. */
+  kind: CheckKind | null;
   command: string;
   exitCode: number;
   stdout: string;
   stderr: string;
   durationMs: number;
+}
+
+/** Whether a Check passed. Only a zero exit code passes; a timeout or a crash fails. */
+export function checkOutcome(check: Pick<CheckResult, 'exitCode'>): 'pass' | 'fail' {
+  return check.exitCode === 0 ? 'pass' : 'fail';
 }
 
 /** One observed lifecycle transition. */
@@ -195,7 +231,10 @@ export interface TaskResult {
    * failed, or could not execute verification is never verified.
    */
   verified: boolean;
-  finding: Finding | null;
+  /** Every Finding of the first decision, each with its own verdict. Empty when none was made. */
+  findings: Finding[];
+  /** The proposed change class, recorded for policy and evidence. Null when no decision was made. */
+  changeRisk: ChangeRisk | null;
   plan: string[];
   /** Verifiable completion conditions recorded for an issue task. Empty for review runs. */
   acceptanceCriteria: string[];
@@ -210,7 +249,8 @@ export interface TaskResult {
 
 /** What a model provider returns for one planning step. */
 export interface AgentDecision {
-  finding: ModelFinding;
+  /** Every Finding the review produced, highest priority first. */
+  findings: ModelFinding[];
   /** Model classification; the runtime still applies a conservative repository policy gate. */
   changeRisk: ChangeRisk;
   plan: string[];
@@ -233,9 +273,24 @@ export function emptyTaskUsage(): TaskUsage {
   };
 }
 
+/** The first accepted Finding, else the first one, else null. */
+export function primaryFinding(findings: readonly Finding[]): Finding | null {
+  return findings.find((finding) => finding.verdict === 'accepted') ?? findings[0] ?? null;
+}
+
+/**
+ * The Finding that explains a verdict: the first one that carries it, else the primary one.
+ *
+ * Report the reasons for a verdict from this Finding, never from `primaryFinding`. With Findings
+ * [rejected, inconclusive] the review is inconclusive, but the primary Finding is the rejected one.
+ */
+export function findingForVerdict(findings: readonly Finding[], verdict: Verdict): Finding | null {
+  return findings.find((finding) => finding.verdict === verdict) ?? primaryFinding(findings);
+}
+
 /** True when at least one check ran and all of them succeeded. */
 export function allChecksPassed(checks: readonly CheckResult[]): boolean {
-  return checks.length > 0 && checks.every((check) => check.exitCode === 0);
+  return checks.length > 0 && checks.every((check) => checkOutcome(check) === 'pass');
 }
 
 /**

@@ -4,7 +4,9 @@ import {
   assertExecutableCommand,
   discoverChecks,
   detectPackageManager,
+  inferCheckKind,
   resolveChecks,
+  type RepositoryProbe,
 } from './checks.js';
 
 const packageJson = JSON.stringify({
@@ -16,6 +18,10 @@ const packageJson = JSON.stringify({
     postinstall: 'node setup.mjs',
   },
 });
+
+function probeWithScripts(scripts: Record<string, string>): RepositoryProbe {
+  return { packageJson: JSON.stringify({ scripts }), lockfiles: [] };
+}
 
 describe('detectPackageManager', () => {
   it('prefers the packageManager field over a compatible lockfile', () => {
@@ -40,24 +46,24 @@ describe('detectPackageManager', () => {
 describe('discoverChecks', () => {
   it('returns the four native checks in lifecycle order', () => {
     expect(discoverChecks({ packageJson, lockfiles: ['pnpm-lock.yaml'] })).toEqual([
-      'pnpm run lint',
-      'pnpm run typecheck',
-      'pnpm run test',
-      'pnpm run build',
+      { kind: 'lint', command: 'pnpm run lint' },
+      { kind: 'typecheck', command: 'pnpm run typecheck' },
+      { kind: 'test', command: 'pnpm run test' },
+      { kind: 'build', command: 'pnpm run build' },
     ]);
   });
 
   it('only returns checks the repository actually declares', () => {
     const partial = JSON.stringify({ scripts: { test: 'vitest run' } });
     expect(discoverChecks({ packageJson: partial, lockfiles: ['package-lock.json'] })).toEqual([
-      'npm run test',
+      { kind: 'test', command: 'npm run test' },
     ]);
   });
 
   it('accepts an alternative script name for a kind', () => {
     const alternative = JSON.stringify({ scripts: { 'type-check': 'tsc --noEmit' } });
     expect(discoverChecks({ packageJson: alternative, lockfiles: [] })).toEqual([
-      'npm run type-check',
+      { kind: 'typecheck', command: 'npm run type-check' },
     ]);
   });
 
@@ -66,7 +72,9 @@ describe('discoverChecks', () => {
       packageManager: 'deno@2.4.0',
       scripts: { test: 'deno test' },
     });
-    expect(discoverChecks({ packageJson: denoPackage, lockfiles: [] })).toEqual(['deno task test']);
+    expect(discoverChecks({ packageJson: denoPackage, lockfiles: [] })).toEqual([
+      { kind: 'test', command: 'deno task test' },
+    ]);
   });
 
   it('recognizes the workspace package manager declared by Code Zero', () => {
@@ -75,7 +83,7 @@ describe('discoverChecks', () => {
       scripts: { lint: 'aube run format:check && aube run lint' },
     });
     expect(discoverChecks({ packageJson: aubePackage, lockfiles: ['pnpm-lock.yaml'] })).toEqual([
-      'aube run lint',
+      { kind: 'lint', command: 'aube run lint' },
     ]);
   });
 
@@ -86,10 +94,32 @@ describe('discoverChecks', () => {
   });
 });
 
+describe('Check kind', () => {
+  it('records the kind of each discovered Check', () => {
+    expect(discoverChecks(probeWithScripts({ lint: 'oxlint', test: 'vitest' }))).toEqual([
+      { kind: 'lint', command: 'npm run lint' },
+      { kind: 'test', command: 'npm run test' },
+    ]);
+  });
+
+  it('infers the kind of a configured command from its script name', () => {
+    expect(inferCheckKind('aube run typecheck')).toBe('typecheck');
+    expect(inferCheckKind('pnpm test:unit')).toBe('test');
+    expect(inferCheckKind('make verify')).toBeNull();
+  });
+
+  it('records a configured command with its inferred kind', () => {
+    expect(resolveChecks(['aube run lint:ci', 'make verify'], probeWithScripts({}))).toEqual([
+      { kind: 'lint', command: 'aube run lint:ci' },
+      { kind: null, command: 'make verify' },
+    ]);
+  });
+});
+
 describe('resolveChecks', () => {
   it('prefers explicit configuration over discovery', () => {
     expect(resolveChecks(['make verify'], { packageJson, lockfiles: ['pnpm-lock.yaml'] })).toEqual([
-      'make verify',
+      { kind: null, command: 'make verify' },
     ]);
   });
 

@@ -53,11 +53,13 @@ export {
   checkKinds,
   detectPackageManager,
   discoverChecks,
+  inferCheckKind,
   knownLockfiles,
   packageManagerFromLockfiles,
   resolveChecks,
   type CheckKind,
   type PackageManager,
+  type PlannedCheck,
   type RepositoryProbe,
 } from './checks.js';
 

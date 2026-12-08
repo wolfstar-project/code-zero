@@ -4,9 +4,17 @@ import {
   now,
   redactSecrets,
   secretValuesFromEnvironment,
+  type BaseContent,
   type EvidenceBundle,
 } from '@code-zero/shared';
 
+import {
+  describeProblems,
+  parseStoredTask,
+  reportOnce,
+  warnStoredTask,
+  type StoredTaskReporter,
+} from './stored-task.js';
 import type { DashboardTask, TaskApproval } from './types.js';
 
 export type { ApprovalDecision, ControlPlaneTaskStatus, TaskApproval } from './types.js';
@@ -21,6 +29,12 @@ export type { ApprovalDecision, ControlPlaneTaskStatus, TaskApproval } from './t
 export interface ChangedFileSnapshot {
   path: string;
   contentBase64: string | null;
+  /**
+   * What the file held at the commit `HEAD` named when the Task started, read through the same
+   * boundary.
+   * Absent on a snapshot stored before the base was recorded.
+   */
+  base?: BaseContent;
 }
 
 /** Durable, deliberately narrow task history. Review input and checkout paths are never stored. */
@@ -113,29 +127,37 @@ const TASK_PREFIX = 'tasks:';
 export class PersistentTaskStore implements TaskStore {
   private readonly approvalClaims: ApprovalClaims | undefined;
 
+  /**
+   * @param report Hears of every stored record a read or a write could not take in full. Defaults
+   *   to a warning on the server log, once per record and failure.
+   */
   constructor(
     private readonly storage: KeyValueStorage,
     private readonly secrets: readonly string[] = secretValuesFromEnvironment(),
     approvalClaims?: ApprovalClaims,
+    private readonly report: StoredTaskReporter = reportOnce(warnStoredTask),
   ) {
     this.approvalClaims = approvalClaims ?? conditionalClaims(storage);
   }
 
   async get(id: string): Promise<StoredTask | undefined> {
-    const value = await this.storage.getItem(`${TASK_PREFIX}${id}`);
-    return isStoredTask(value) ? value : undefined;
+    const key = `${TASK_PREFIX}${id}`;
+    return readStoredTask(key, await this.storage.getItem(key), this.report);
   }
 
   async list(): Promise<StoredTask[]> {
     const keys = await this.storage.getKeys(TASK_PREFIX);
-    const records = await Promise.all(keys.map((key) => this.storage.getItem(key)));
+    const records = await Promise.all(
+      keys.map(async (key) => readStoredTask(key, await this.storage.getItem(key), this.report)),
+    );
     return records
-      .filter(isStoredTask)
+      .filter((task) => task !== undefined)
       .toSorted((left, right) => right.createdAt.localeCompare(left.createdAt));
   }
 
   async save(task: StoredTask): Promise<void> {
-    await this.storage.setItem(`${TASK_PREFIX}${task.id}`, sanitizeTask(task, this.secrets));
+    const key = `${TASK_PREFIX}${task.id}`;
+    await this.storage.setItem(key, sanitizeTask(key, task, this.secrets, this.report));
   }
 
   async claimApproval(taskId: string, approval: TaskApproval, at: Date): Promise<ApprovalClaim> {
@@ -382,19 +404,29 @@ function isDeliveryClaimRecord(value: unknown): value is DeliveryClaimRecord {
 export class MemoryTaskStore implements TaskStore {
   readonly records = new Map<string, StoredTask>();
 
+  /** @param report Hears of every record a read or a write could not take in full. */
+  constructor(private readonly report: StoredTaskReporter = reportOnce(warnStoredTask)) {}
+
   async get(id: string): Promise<StoredTask | undefined> {
-    const value = this.records.get(id);
-    return value ? structuredClone(value) : undefined;
+    const record = this.records.get(id);
+    return record === undefined
+      ? undefined
+      : readStoredTask(id, structuredClone(record), this.report);
   }
 
   async list(): Promise<StoredTask[]> {
-    return Array.from(this.records.values(), (task) => structuredClone(task)).toSorted(
-      (left, right) => right.createdAt.localeCompare(left.createdAt),
-    );
+    return Array.from(this.records, ([id, task]) =>
+      readStoredTask(id, structuredClone(task), this.report),
+    )
+      .filter((task) => task !== undefined)
+      .toSorted((left, right) => right.createdAt.localeCompare(left.createdAt));
   }
 
   async save(task: StoredTask): Promise<void> {
-    this.records.set(task.id, sanitizeTask(task, secretValuesFromEnvironment()));
+    this.records.set(
+      task.id,
+      sanitizeTask(task.id, task, secretValuesFromEnvironment(), this.report),
+    );
   }
 
   private approvalClaims = memoryApprovalClaims();
@@ -541,10 +573,41 @@ function decrement(counts: Map<string, number>, key: string): void {
   else counts.set(key, remaining);
 }
 
-function sanitizeTask(task: StoredTask, secrets: readonly string[]): StoredTask {
-  const value = redactDeep(task, secrets);
-  if (!isStoredTask(value)) throw new Error('Refusing to persist an invalid task record');
-  return value;
+/**
+ * The record a store keeps for `task`: redacted, then parsed by the same reader every read uses.
+ *
+ * A record that does not parse is refused with the failing fields named, never their values. A
+ * malformed subject is dropped and reported, so a display field never fails a Task.
+ */
+function sanitizeTask(
+  key: string,
+  task: StoredTask,
+  secrets: readonly string[],
+  report: StoredTaskReporter,
+): StoredTask {
+  const read = parseStoredTask(redactDeep(task, secrets));
+  if (read._tag === 'Refused')
+    throw new Error(
+      `Refusing to persist an invalid task record: ${describeProblems(read.problems)}`,
+    );
+  if (read.dropped.length > 0) report({ _tag: 'Dropped', key, problems: read.dropped });
+  return read.task;
+}
+
+/** The Task a stored record holds, or undefined. Anything it could not read is reported. */
+function readStoredTask(
+  key: string,
+  value: unknown,
+  report: StoredTaskReporter,
+): StoredTask | undefined {
+  if (value === null || value === undefined) return undefined;
+  const read = parseStoredTask(value);
+  if (read._tag === 'Refused') {
+    report({ _tag: 'Refused', key, problems: read.problems });
+    return undefined;
+  }
+  if (read.dropped.length > 0) report({ _tag: 'Dropped', key, problems: read.dropped });
+  return read.task;
 }
 
 /** Redact every string in a JSON-serialisable value before it is persisted. */
@@ -553,19 +616,6 @@ function redactDeep(value: unknown, secrets: readonly string[]): unknown {
     typeof entry === 'string' ? redactSecrets(entry, secrets) : entry,
   );
   return JSON.parse(serialized) as unknown;
-}
-
-function isStoredTask(value: unknown): value is StoredTask {
-  if (!isRecord(value)) return false;
-  const task = value;
-  return (
-    typeof task.id === 'string' &&
-    typeof task.repository === 'string' &&
-    typeof task.status === 'string' &&
-    typeof task.createdAt === 'string' &&
-    typeof task.updatedAt === 'string' &&
-    Array.isArray(task.events)
-  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

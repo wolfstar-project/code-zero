@@ -4,7 +4,7 @@ import { prepareIssuePullRequest, prepareIssueValidationComment } from './issue-
 import { issueBundle as bundle } from './test-support/evidence.js';
 
 const finding =
-  bundle.finding ??
+  bundle.findings[0] ??
   (() => {
     throw new Error('the fixture has a finding');
   })();
@@ -16,6 +16,18 @@ describe('prepareIssuePullRequest', () => {
     expect(readiness.title).toBe('Guard the null return in the loader');
     expect(readiness.body).toContain('Closes #9.');
     expect(readiness.body).toContain('load() never returns null');
+  });
+
+  it('takes its title from the first accepted Finding', () => {
+    const readiness = prepareIssuePullRequest({
+      ...bundle,
+      findings: [
+        { ...finding, id: 'r', title: 'Rejected claim', verdict: 'rejected' },
+        { ...finding, id: 'a', title: 'Accepted claim' },
+      ],
+    });
+    if (!readiness.ready) throw new Error(readiness.reason);
+    expect(readiness.title).toBe('Accepted claim');
   });
 
   it('links the issue the way the forge does', () => {
@@ -33,8 +45,8 @@ describe('prepareIssuePullRequest', () => {
       { ...bundle, verdict: 'inconclusive' as const },
       { ...bundle, trigger: 'feedback' as const },
       { ...bundle, issue: null },
-      { ...bundle, finding: null },
-      { ...bundle, finding: { ...finding, changeRisk: 'high-impact' as const } },
+      { ...bundle, findings: [] },
+      { ...bundle, changeRisk: 'high-impact' as const },
     ];
     for (const run of refused) expect(prepareIssuePullRequest(run).ready).toBe(false);
   });
@@ -64,7 +76,9 @@ describe('prepareIssueValidationComment', () => {
       verdict: 'rejected',
       verified: false,
       changedFiles: [],
-      finding: { ...finding, verdict: 'rejected', rejectionReasons: ['src/ghost.ts is missing.'] },
+      findings: [
+        { ...finding, verdict: 'rejected', rejectionReasons: ['src/ghost.ts is missing.'] },
+      ],
     });
     if (!comment.ready) throw new Error(comment.reason);
     expect(comment.body).toContain('**Not confirmed.**');
@@ -78,6 +92,33 @@ describe('prepareIssueValidationComment', () => {
     expect(comment.body).toContain('a human should take a look');
   });
 
+  it('lists the reasons of the Finding that decided an inconclusive verdict', () => {
+    const comment = prepareIssueValidationComment({
+      ...bundle,
+      state: 'needs-human',
+      verdict: 'inconclusive',
+      verified: false,
+      changedFiles: [],
+      findings: [
+        {
+          ...finding,
+          id: 'r',
+          verdict: 'rejected',
+          rejectionReasons: ['src/ghost.ts is missing.'],
+        },
+        {
+          ...finding,
+          id: 'i',
+          verdict: 'inconclusive',
+          rejectionReasons: ['Confidence 0.40 is below the 0.60 required to act.'],
+        },
+      ],
+    });
+    if (!comment.ready) throw new Error('expected a ready comment');
+    expect(comment.body).toContain('Confidence 0.40 is below the 0.60 required to act.');
+    expect(comment.body).not.toContain('src/ghost.ts is missing.');
+  });
+
   it('reports nothing for a failed run or a non-issue trigger', () => {
     expect(prepareIssueValidationComment({ ...bundle, state: 'failed' }).ready).toBe(false);
     expect(prepareIssueValidationComment({ ...bundle, trigger: 'feedback' }).ready).toBe(false);
@@ -88,7 +129,7 @@ describe('prepareIssueValidationComment', () => {
     const comment = prepareIssueValidationComment({
       ...bundle,
       verdict: 'rejected',
-      finding: { ...finding, verdict: 'rejected', rejectionReasons: reasons },
+      findings: [{ ...finding, verdict: 'rejected', rejectionReasons: reasons }],
     });
     if (!comment.ready) throw new Error(comment.reason);
     expect(comment.body).toContain('- reason 0 next');

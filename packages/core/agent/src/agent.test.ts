@@ -3,6 +3,7 @@ import type { ModelContext, ModelProvider } from '@code-zero/models';
 import type { Runner } from '@code-zero/runner';
 import type {
   AgentDecision,
+  Finding,
   ModelFinding,
   RunMode,
   RunnerDescription,
@@ -11,7 +12,13 @@ import type {
 } from '@code-zero/shared';
 import { describe, expect, it } from 'vitest';
 
-import { CodeZero, classifyChangeRisk, sanitizeAcceptanceCriteria } from './agent.js';
+import {
+  aggregateVerdict,
+  CodeZero,
+  classifyChangeRisk,
+  confidenceRefusal,
+  sanitizeAcceptanceCriteria,
+} from './agent.js';
 
 const sourceFile = 'export function load() {\n  return null;\n}\n';
 
@@ -40,13 +47,14 @@ function finding(overrides: Partial<ModelFinding> = {}): ModelFinding {
     valid: true,
     evidence: ['`return null;` in src/user.ts'],
     files: ['src/user.ts'],
+    location: null,
     ...overrides,
   };
 }
 
 function decision(overrides: Partial<AgentDecision> = {}): AgentDecision {
   return {
-    finding: finding(),
+    findings: [finding()],
     changeRisk: 'mechanical',
     plan: ['Guard the null return'],
     changes: [
@@ -130,6 +138,8 @@ function harness(options: HarnessOptions = {}): Harness {
       if (content === undefined) throw new Error(`missing ${path}`);
       return new TextEncoder().encode(content);
     },
+    resolveBase: async () => ({ _tag: 'Unavailable', reason: 'no checkout in this suite' }),
+    readBase: async () => ({ _tag: 'Unavailable', reason: 'not read in this suite' }),
     exists: async (path) => path in files,
     write: async (path, content) => {
       if (!description.writable) throw new Error('read-only runner');
@@ -143,6 +153,7 @@ function harness(options: HarnessOptions = {}): Harness {
       checkCall += 1;
       const exitCode = options.exitCodes?.[attempt]?.[index] ?? 0;
       return {
+        kind: null,
         command,
         exitCode,
         stdout: '',
@@ -275,7 +286,7 @@ describe('proactive review', () => {
       trigger: 'proactive',
     });
     expect(result.verdict).toBe('rejected');
-    expect(result.finding?.rejectionReasons).toContain(
+    expect(result.findings[0]?.rejectionReasons).toContain(
       'The finding does not cite a file changed by the proactive review diff.',
     );
     expect(writes).toEqual([]);
@@ -342,28 +353,28 @@ describe('issue tasks', () => {
 describe('rejecting unsupported feedback', () => {
   it('completes with a rejected verdict and keeps the reasons', async () => {
     const { agent, writes } = harness({
-      decisions: [decision({ finding: finding({ valid: false }) })],
+      decisions: [decision({ findings: [finding({ valid: false })] })],
     });
     const result = await run(agent, 'fix');
     expect(result.state).toBe('completed');
     expect(result.verdict).toBe('rejected');
     expect(result.verified).toBe(false);
-    expect(result.finding?.rejectionReasons.length).toBeGreaterThan(0);
+    expect(result.findings[0]?.rejectionReasons.length).toBeGreaterThan(0);
     expect(writes).toEqual([]);
   });
 
   it('rejects a claim about a file that is not in the checkout', async () => {
     const { agent } = harness({
-      decisions: [decision({ finding: finding({ files: ['src/ghost.ts'] }) })],
+      decisions: [decision({ findings: [finding({ files: ['src/ghost.ts'] })] })],
     });
     const result = await run(agent, 'fix');
     expect(result.verdict).toBe('rejected');
-    expect(result.finding?.rejectionReasons[0]).toContain('None of the cited files exist');
+    expect(result.findings[0]?.rejectionReasons[0]).toContain('None of the cited files exist');
   });
 
   it('asks for a human when the claim is supported but low confidence', async () => {
     const { agent, writes } = harness({
-      decisions: [decision({ finding: finding({ confidence: 0.4 }) })],
+      decisions: [decision({ findings: [finding({ confidence: 0.4 })] })],
     });
     const result = await run(agent, 'fix');
     expect(result.state).toBe('needs-human');
@@ -373,10 +384,237 @@ describe('rejecting unsupported feedback', () => {
   });
 });
 
+describe('every Finding the review produced', () => {
+  const supported = (path: string): ModelFinding =>
+    finding({ title: `Supported in ${path}`, files: [path] });
+  const invented = (path: string): ModelFinding =>
+    finding({ title: `Invented in ${path}`, files: [path], evidence: ['it is broken'] });
+
+  it('keeps every Finding with its own verdict', async () => {
+    const { agent } = harness({
+      decisions: [decision({ findings: [supported('src/user.ts'), invented('src/ghost.ts')] })],
+    });
+    const result = await run(agent, 'observe');
+    expect(result.findings.map((f) => f.verdict)).toEqual(['accepted', 'rejected']);
+    expect(result.findings.map((f) => f.id)).toEqual([
+      `${result.id}_finding_1`,
+      `${result.id}_finding_2`,
+    ]);
+    expect(result.verdict).toBe('accepted');
+    expect(result.changeRisk).toBe('behavioral');
+  });
+
+  it('scopes the fix to the files of accepted Findings only', async () => {
+    const { agent, writes } = harness({
+      decisions: [
+        decision({
+          findings: [supported('src/user.ts'), invented('src/ghost.ts')],
+          changes: [
+            { path: 'src/user.ts', content: 'export const load = () => ({});\n', reason: 'fix' },
+            { path: 'src/ghost.ts', content: 'export const ghost = 1;\n', reason: 'drive-by' },
+          ],
+        }),
+      ],
+    });
+    const result = await run(agent, 'fix');
+    expect(result.state).toBe('needs-human');
+    expect(result.summary).toContain('Change to src/ghost.ts is outside the validated scope');
+    expect(writes).toEqual([]);
+  });
+
+  it('needs a human when no Finding is accepted and one is inconclusive', async () => {
+    const { agent, writes } = harness({
+      decisions: [
+        decision({
+          findings: [invented('src/ghost.ts'), finding({ title: 'Unsure', confidence: 0.4 })],
+        }),
+      ],
+    });
+    const result = await run(agent, 'fix');
+    expect(result.state).toBe('needs-human');
+    expect(result.verdict).toBe('inconclusive');
+    expect(result.findings.map((f) => f.verdict)).toEqual(['rejected', 'inconclusive']);
+    expect(result.summary).toContain('below the 0.60 required');
+    expect(writes).toEqual([]);
+  });
+
+  it('stops before any write when an accepted Finding sits beside an inconclusive one', async () => {
+    const { agent, writes, commands } = harness({
+      decisions: [
+        decision({
+          findings: [finding(), finding({ title: 'Unsure', confidence: 0.4 })],
+          plan: ['Guard the null return'],
+          acceptanceCriteria: ['load() never returns null'],
+        }),
+      ],
+    });
+    const result = await run(agent, 'fix');
+    expect(writes).toEqual([]);
+    expect(commands).toEqual([]);
+    expect(result.state).toBe('needs-human');
+    expect(result.verdict).toBe('inconclusive');
+    expect(result.verified).toBe(false);
+    expect(result.changedFiles).toEqual([]);
+    expect(result.findings.map((f) => [f.verdict, f.files])).toEqual([
+      ['accepted', ['src/user.ts']],
+      ['inconclusive', ['src/user.ts']],
+    ]);
+    expect(result.changeRisk).toBe('behavioral');
+    expect(result.plan).toEqual(['Guard the null return']);
+    expect(result.acceptanceCriteria).toEqual(['load() never returns null']);
+    expect(result.summary).toContain('below the 0.60 required');
+    expect(result.summary).toContain('The proposed fix would change src/user.ts.');
+  });
+
+  it('records why the proposed fix could not apply when a Finding is inconclusive', async () => {
+    const { agent, writes } = harness({
+      decisions: [
+        decision({
+          findings: [finding(), finding({ title: 'Unsure', confidence: 0.4 })],
+          changes: [{ path: 'src/ghost.ts', content: 'export {};\n', reason: 'drive-by' }],
+        }),
+      ],
+    });
+    const result = await run(agent, 'fix');
+    expect(writes).toEqual([]);
+    expect(result.state).toBe('needs-human');
+    expect(result.summary).toContain('Change to src/ghost.ts is outside the validated scope');
+  });
+
+  it('never writes in observe mode when a Finding is inconclusive', async () => {
+    const { agent, writes, commands } = harness({
+      decisions: [
+        decision({ findings: [finding(), finding({ title: 'Unsure', confidence: 0.4 })] }),
+      ],
+    });
+    const result = await run(agent, 'observe');
+    expect(writes).toEqual([]);
+    expect(commands).toEqual([]);
+    expect(result.state).toBe('needs-human');
+  });
+
+  it('stores a location path the way the repository spells it', async () => {
+    const { agent } = harness({
+      decisions: [
+        decision({
+          findings: [
+            finding({ location: { path: './src/user.ts', startLine: 2, endLine: 2 } }),
+            finding({ location: { path: 'src\\user.ts', startLine: 1, endLine: 1 } }),
+            finding({ location: { path: '././src/user.ts', startLine: 3, endLine: 3 } }),
+          ],
+        }),
+      ],
+    });
+    const result = await run(agent, 'observe');
+    expect(result.findings.map((f) => [f.verdict, f.location?.path])).toEqual([
+      ['accepted', 'src/user.ts'],
+      ['accepted', 'src/user.ts'],
+      ['accepted', 'src/user.ts'],
+    ]);
+  });
+
+  it('completes with evidence when every Finding is rejected', async () => {
+    const { agent, writes } = harness({
+      decisions: [decision({ findings: [invented('src/ghost.ts'), invented('src/phantom.ts')] })],
+    });
+    const result = await run(agent, 'fix');
+    expect(result.state).toBe('completed');
+    expect(result.verdict).toBe('rejected');
+    expect(result.findings.every((f) => f.rejectionReasons.length > 0)).toBe(true);
+    expect(result.summary).toContain('Rejected the feedback with evidence');
+    expect(writes).toEqual([]);
+  });
+
+  it('ignores the Findings of a repair decision', async () => {
+    const { agent } = harness({
+      exitCodes: [[1], [0]],
+      decisions: [decision(), decision({ findings: [invented('src/ghost.ts')] })],
+    });
+    const result = await run(agent, 'fix');
+    expect(result.state).toBe('completed');
+    expect(result.verified).toBe(true);
+    expect(result.findings.map((f) => [f.title, f.verdict])).toEqual([
+      ['Null return is dereferenced', 'accepted'],
+    ]);
+  });
+
+  it('holds the autofix threshold against the least confident accepted Finding', async () => {
+    const { agent, writes } = harness({
+      decisions: [
+        decision({
+          findings: [finding({ confidence: 0.95 }), finding({ title: 'Less', confidence: 0.85 })],
+        }),
+      ],
+      overrides: { autofix: { ...defaultConfig.autofix, enabled: true, minConfidence: 0.9 } },
+    });
+    const result = await run(agent, 'fix');
+    expect(result.state).toBe('needs-human');
+    expect(result.summary).toContain('Confidence 0.85 is below the 0.90 required');
+    expect(writes).toEqual([]);
+  });
+
+  it('needs a human when a provider reports no Finding at all', async () => {
+    const { agent, writes } = harness({ decisions: [decision({ findings: [] })] });
+    const result = await run(agent, 'fix');
+    expect(result.state).toBe('needs-human');
+    expect(result.verdict).toBe('inconclusive');
+    expect(result.summary).toContain('The review produced no finding.');
+    expect(writes).toEqual([]);
+  });
+
+  it('refuses to change files when no Finding was accepted, whatever the threshold', () => {
+    expect(confidenceRefusal([], 0)).toBe('No finding was accepted, so no file may change.');
+  });
+
+  it('keeps the confidence gate for accepted Findings', () => {
+    const accepted: Finding = {
+      ...finding({ confidence: 0.7 }),
+      id: 'a',
+      verdict: 'accepted',
+      rejectionReasons: [],
+    };
+    expect(confidenceRefusal([accepted], 0.9)).toBe(
+      'Confidence 0.70 is below the 0.90 required to change files.',
+    );
+    expect(confidenceRefusal([accepted], 0.5)).toBeUndefined();
+  });
+
+  it('drops the location of a rejected Finding and keeps a verified one', async () => {
+    const { agent } = harness({
+      decisions: [
+        decision({
+          findings: [
+            finding({ location: { path: 'src/user.ts', startLine: 2, endLine: 2 } }),
+            finding({
+              title: 'Past the end',
+              location: { path: 'src/user.ts', startLine: 3, endLine: 9 },
+            }),
+            finding({ valid: false, location: { path: 'src/user.ts', startLine: 1, endLine: 1 } }),
+          ],
+        }),
+      ],
+    });
+    const result = await run(agent, 'observe');
+    expect(result.findings.map((f) => [f.verdict, f.location])).toEqual([
+      ['accepted', { path: 'src/user.ts', startLine: 2, endLine: 2 }],
+      ['rejected', null],
+      ['rejected', null],
+    ]);
+  });
+
+  it('aggregates verdicts', () => {
+    expect(aggregateVerdict(['rejected', 'accepted'])).toBe('accepted');
+    expect(aggregateVerdict(['accepted', 'inconclusive'])).toBe('inconclusive');
+    expect(aggregateVerdict(['rejected', 'inconclusive'])).toBe('inconclusive');
+    expect(aggregateVerdict(['rejected'])).toBe('rejected');
+    expect(aggregateVerdict([])).toBe('inconclusive');
+  });
+});
+
 describe('authorization refusals', () => {
   it('stops when confidence is below the autofix threshold', async () => {
     const { agent, writes } = harness({
-      decisions: [decision({ finding: finding({ confidence: 0.7 }) })],
+      decisions: [decision({ findings: [finding({ confidence: 0.7 })] })],
       overrides: { autofix: { ...defaultConfig.autofix, enabled: true, minConfidence: 0.9 } },
     });
     const result = await run(agent, 'fix');
@@ -595,6 +833,20 @@ describe('verification', () => {
     expect(result.verified).toBe(true);
   });
 
+  it('records the kind of each Check it ran', async () => {
+    const { agent } = harness({
+      overrides: { checks: [] },
+      checksPerAttempt: 2,
+      files: {
+        'src/user.ts': sourceFile,
+        'package.json': JSON.stringify({ scripts: { lint: 'oxlint', test: 'vitest run' } }),
+        'pnpm-lock.yaml': '',
+      },
+    });
+    const result = await run(agent, 'fix');
+    expect(result.checks.map((check) => check.kind)).toEqual(['lint', 'test']);
+  });
+
   it('repairs once and then verifies', async () => {
     const { agent, modelCalls, commands } = harness({ exitCodes: [[1], [0]] });
     const result = await run(agent, 'fix');
@@ -652,7 +904,8 @@ describe('terminal states', () => {
     const result = await run(agent, 'observe');
     expect(result.state).toBe('failed');
     expect(result.verified).toBe(false);
-    expect(result.finding).toBeNull();
+    expect(result.findings).toEqual([]);
+    expect(result.changeRisk).toBeNull();
     expect(result.events.at(-1)).toMatchObject({
       state: 'failed',
       message: 'provider unavailable',

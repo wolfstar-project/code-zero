@@ -1,8 +1,19 @@
-import type { StoredTask } from './control-plane.js';
-import { mayReadTask, type TaskScope } from './task-access.js';
-import type { DashboardOverview, DashboardTask } from './types.js';
+import { checkOutcome, findingForVerdict } from '@code-zero/shared';
 
-export type { DashboardOverview, DashboardTask, TaskDetail } from './types.js';
+import type { DecisionAccess } from './approval-access.js';
+import type { StoredTask } from './control-plane.js';
+import type { TaskFileChange } from './file-changes.js';
+import { mayReadTask, type TaskScope } from './task-access.js';
+import type { DashboardOverview, DashboardTask, TaskDetail } from './types.js';
+
+export type {
+  DashboardOverview,
+  DashboardTask,
+  TaskDetail,
+  TaskDetailCheck,
+  TaskDetailResult,
+  TaskSubject,
+} from './types.js';
 
 /**
  * A stored Task as a reader receives it.
@@ -10,7 +21,8 @@ export type { DashboardOverview, DashboardTask, TaskDetail } from './types.js';
  * Built field by field rather than by removing fields, so a field added to {@link StoredTask}
  * later stays on the server until someone decides a reader is owed it. The evidence bundle and the
  * changed-file snapshot never leave: publication reads them, the dashboard does not, and the
- * snapshot holds the verified contents of a repository that may be private.
+ * snapshot holds the verified contents of a repository that may be private. `tasks.get` sends a
+ * redacted text view of the snapshot instead (see `taskFileChanges`).
  */
 export function toDashboardTask(task: StoredTask): DashboardTask {
   return {
@@ -23,6 +35,39 @@ export function toDashboardTask(task: StoredTask): DashboardTask {
     ...(task.result === undefined ? {} : { result: task.result }),
     ...(task.approval === undefined ? {} : { approval: task.approval }),
     ...(task.organizationId === undefined ? {} : { organizationId: task.organizationId }),
+    ...(task.mode === undefined ? {} : { mode: task.mode }),
+    ...(task.subject === undefined ? {} : { subject: task.subject }),
+  };
+}
+
+/**
+ * A stored Task as `tasks.get` answers it.
+ *
+ * The values the Task page derives are decided here, on the server, so the browser never repeats
+ * the rule: each Check carries its outcome, and the detail names the Finding that carries the
+ * verdict.
+ */
+export function toTaskDetail(
+  task: StoredTask,
+  access: { decision: DecisionAccess; fileChanges: TaskFileChange[] },
+): TaskDetail {
+  const { result, ...summary } = toDashboardTask(task);
+  return {
+    ...summary,
+    ...(result === undefined
+      ? {}
+      : {
+          result: {
+            ...result,
+            checks: result.checks.map((check) => ({ ...check, outcome: checkOutcome(check) })),
+          },
+        }),
+    primaryFindingId:
+      result === undefined
+        ? null
+        : (findingForVerdict(result.findings, result.verdict)?.id ?? null),
+    decision: access.decision,
+    fileChanges: access.fileChanges,
   };
 }
 

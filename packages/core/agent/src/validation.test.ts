@@ -1,5 +1,5 @@
 import type { ValidationPolicy } from '@code-zero/config';
-import type { ModelFinding } from '@code-zero/shared';
+import type { FindingLocation, ModelFinding } from '@code-zero/shared';
 import { describe, expect, it } from 'vitest';
 
 import { quotedSpans, validateFinding, type ValidationProbe } from './validation.js';
@@ -13,11 +13,14 @@ const policy: ValidationPolicy = {
 
 const files: Record<string, string> = {
   'src/user.ts': 'export function load() {\n  return null;\n}\n',
+  'src/load.ts': 'export function load() {\n  return null;\n}\n',
+  'src/unreadable.ts': '',
 };
 
 const probe: ValidationProbe = {
   exists: async (path) => path in files,
   read: async (path) => {
+    if (path === 'src/unreadable.ts') throw new Error('permission denied');
     const content = files[path];
     if (content === undefined) throw new Error(`missing ${path}`);
     return content;
@@ -33,9 +36,16 @@ function finding(overrides: Partial<ModelFinding> = {}): ModelFinding {
     valid: true,
     evidence: ['`return null;` appears in src/user.ts'],
     files: ['src/user.ts'],
+    location: null,
     ...overrides,
   };
 }
+
+function at(path: string, startLine: number, endLine: number): FindingLocation {
+  return { path, startLine, endLine };
+}
+
+const POLICY = policy;
 
 describe('validateFinding', () => {
   it('accepts a claim backed by a real file and a real quote', async () => {
@@ -132,6 +142,65 @@ describe('validateFinding', () => {
       probe,
     );
     expect(outcome.verdict).toBe('accepted');
+  });
+});
+
+describe('validateFinding with a location', () => {
+  const cited = (location: FindingLocation | null): ModelFinding =>
+    finding({
+      files: ['src/load.ts'],
+      evidence: ['`return null;` appears in src/load.ts'],
+      location,
+    });
+
+  it('accepts a location inside a cited file', async () => {
+    expect((await validateFinding(cited(at('src/load.ts', 2, 3)), POLICY, probe)).verdict).toBe(
+      'accepted',
+    );
+  });
+
+  it('rejects lines past the end of the file', async () => {
+    const outcome = await validateFinding(cited(at('src/load.ts', 3, 9)), POLICY, probe);
+    expect(outcome).toEqual({
+      verdict: 'rejected',
+      reasons: ['The cited lines 3-9 are outside src/load.ts.'],
+    });
+  });
+
+  it('rejects a location in a file the finding does not cite', async () => {
+    const outcome = await validateFinding(cited(at('src/user.ts', 1, 2)), POLICY, probe);
+    expect(outcome).toEqual({
+      verdict: 'rejected',
+      reasons: ['The location src/user.ts is not one of the cited files.'],
+    });
+  });
+
+  it('rejects an end line before the start line', async () => {
+    const outcome = await validateFinding(cited(at('src/load.ts', 3, 2)), POLICY, probe);
+    expect(outcome).toEqual({
+      verdict: 'rejected',
+      reasons: ['The cited lines 3-2 are not a valid line range.'],
+    });
+  });
+
+  it('rejects a location in a cited file it cannot read', async () => {
+    const outcome = await validateFinding(
+      finding({
+        files: ['src/load.ts', 'src/unreadable.ts'],
+        evidence: ['`return null;` appears in src/load.ts'],
+        location: at('src/unreadable.ts', 1, 1),
+      }),
+      POLICY,
+      probe,
+    );
+    expect(outcome).toEqual({
+      verdict: 'rejected',
+      reasons: ['The cited lines 1-1 are outside src/unreadable.ts.'],
+    });
+  });
+
+  it('accepts a finding with no location', async () => {
+    expect((await validateFinding(cited(null), POLICY, probe)).verdict).toBe('accepted');
   });
 });
 

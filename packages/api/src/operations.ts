@@ -15,7 +15,6 @@ import {
   createRunner,
   LocalRunner,
   runnerOptionsFromPolicy,
-  type Runner,
   type RunnerPool,
 } from '@code-zero/runner';
 import {
@@ -63,7 +62,9 @@ import {
   type TaskStore,
 } from './control-plane.js';
 import { runExecution, scheduleLimits, type RunPolicy } from './settings.js';
+import { snapshotChangedFiles } from './snapshot.js';
 import { claudeCodeProcessSpawner, claudeCodeRefusalReason } from './subscription-isolation.js';
+import type { TaskSubject } from './types.js';
 import { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-owner.js';
 
 const TRAILING_SLASH = /\/$/u;
@@ -138,6 +139,8 @@ export interface RunTaskOptions {
    * applies alone, which is how an embedded caller with no settings has always run.
    */
   policy?: RunPolicy;
+  /** What the Task works on, recorded with it from the first write. A CLI Task has none. */
+  subject?: TaskSubject;
 }
 
 /** Why a run never started: its mode is one the deployment's settings do not allow. */
@@ -207,6 +210,8 @@ export async function runTask(
     updatedAt: timestamp,
     events: [],
     ...(policy?.organization ? { organizationId: policy.organization.id } : {}),
+    mode: input.mode,
+    ...(options.subject ? { subject: options.subject } : {}),
   };
   await store.save(record);
 
@@ -299,11 +304,13 @@ export async function runTask(
         let result: TaskResult;
         let snapshot: ChangedFileSnapshot[] | undefined;
         try {
+          // Resolved before the agent runs: a Check that commits would move HEAD under the diff.
+          const base = await runner.resolveBase();
           result = await agent.run(input);
           // Captured through the run's own boundary before the lease is released, so publication
           // later reads exactly what the run verified, never whatever the checkout holds by then.
           if (result.changedFiles.length > 0)
-            snapshot = await snapshotChangedFiles(runner, result.changedFiles);
+            snapshot = await snapshotChangedFiles(runner, result.changedFiles, base);
         } finally {
           if (lease) await options.runnerPool?.release(lease.id);
         }
@@ -685,6 +692,7 @@ async function runReviewEvent(
     ...(options.store ? { store: options.store } : {}),
     ...(options.scheduler ? { scheduler: options.scheduler } : {}),
     ...(options.policy ? { policy: options.policy } : {}),
+    subject: pullRequestSubject(event.changeRequest),
   };
   const result = await runTask(
     reviewInputFromEvent(event, { checkoutPath: options.checkoutPath, mode }),
@@ -799,6 +807,31 @@ function isRecordedWebhookOutcome(value: unknown): value is WebhookOutcome {
   );
 }
 
+/** The pull request a review Task works on, as its delivery named it. */
+function pullRequestSubject(ref: ChangeRequestRef): TaskSubject {
+  return {
+    _tag: 'PullRequest',
+    provider: ref.provider,
+    owner: ref.owner,
+    repo: ref.repo,
+    number: ref.number,
+    details: ref.details ?? null,
+  };
+}
+
+/** The GitHub issue an issue Task works on, with the link built from its own coordinates. */
+function issueSubject(task: IssueTask): TaskSubject {
+  const { owner, repo, number } = task.issue;
+  return {
+    _tag: 'Issue',
+    owner,
+    repo,
+    number,
+    title: task.title,
+    url: `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${String(number)}`,
+  };
+}
+
 async function runIssueTask(
   task: IssueTask,
   policy: { mode: ReviewInput['mode']; validationComment: boolean },
@@ -808,6 +841,7 @@ async function runIssueTask(
     ...(options.store ? { store: options.store } : {}),
     ...(options.scheduler ? { scheduler: options.scheduler } : {}),
     ...(options.policy ? { policy: options.policy } : {}),
+    subject: issueSubject(task),
   };
   const result = await runTask(
     issueInputFromTask(task, { checkoutPath: options.checkoutPath, mode: policy.mode }),
@@ -1056,28 +1090,6 @@ function checkoutRepositoryMismatch(
   )
     return `The event claims repository ${issue.owner}/${issue.repo}, but the checkout tracks ${identity.owner}/${identity.repo}.`;
   return null;
-}
-
-/**
- * Read each changed file's final content through the run's own boundary.
- *
- * The snapshot is captured the moment a run finishes, while the runner's lease is still held, so a
- * later publication reads exactly what the run verified rather than whatever the checkout holds by
- * the time someone gets around to publishing it — a window where the working tree could have been
- * mutated and the change would be published with corrupted contents.
- */
-async function snapshotChangedFiles(
-  runner: Runner,
-  paths: readonly string[],
-): Promise<ChangedFileSnapshot[]> {
-  const files: ChangedFileSnapshot[] = [];
-  for (const path of paths)
-    files.push(
-      (await runner.exists(path))
-        ? { path, contentBase64: Buffer.from(await runner.readBytes(path)).toString('base64') }
-        : { path, contentBase64: null },
-    );
-  return files;
 }
 
 function repositoryLabel(input: ReviewInput): string {

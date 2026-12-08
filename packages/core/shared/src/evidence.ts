@@ -1,7 +1,9 @@
 import { redactSecrets, truncateHead, truncateTail } from './redact.js';
 import type {
+  ChangeRisk,
   CheckResult,
   Finding,
+  FindingLocation,
   IssueRef,
   ReviewInput,
   ReviewTrigger,
@@ -30,7 +32,10 @@ export interface EvidenceBundle {
   /** The GitHub issue an issue-to-PR run worked on, kept so reports can link back to it. */
   issue: IssueRef | null;
   runner: RunnerDescription;
-  finding: Finding | null;
+  /** Every Finding the run validated, each with its own verdict. */
+  findings: Finding[];
+  /** The proposed change class. Null when the run made no decision. */
+  changeRisk: ChangeRisk | null;
   plan: string[];
   /** Verifiable completion conditions recorded for an issue task. */
   acceptanceCriteria: string[];
@@ -56,7 +61,8 @@ export function evidenceFromResult(
     source: input.source ?? null,
     issue: input.issue ? { ...input.issue } : null,
     runner: result.runner,
-    finding: result.finding,
+    findings: [...result.findings],
+    changeRisk: result.changeRisk,
     plan: [...result.plan],
     acceptanceCriteria: [...result.acceptanceCriteria],
     changedFiles: [...result.changedFiles],
@@ -107,28 +113,17 @@ export function renderEvidenceMarkdown(
     `| Trigger | \`${bundle.trigger}\` |`,
     `| Terminal state | \`${bundle.state}\` |`,
     `| Verification | ${verificationLabel(bundle)} |`,
+    `| Change risk | ${bundle.changeRisk === null ? 'none' : `\`${bundle.changeRisk}\``} |`,
     `| Repair attempts | ${String(bundle.attempts)} |`,
     `| Runner | ${runnerLabel(bundle.runner)} |`,
     `| Source | ${bundle.source === null ? 'local' : `\`${clean(bundle.source)}\``} |`,
     '',
   ];
 
-  if (bundle.finding) {
-    const finding = bundle.finding;
-    lines.push(
-      '### Finding',
-      '',
-      `**${clean(finding.title)}** — severity \`${finding.severity}\`, model confidence \`${finding.confidence.toFixed(2)}\`, change risk \`${finding.changeRisk}\``,
-      '',
-      clean(truncateHead(finding.explanation, MAX_EXPLANATION)),
-      '',
-    );
-    lines.push(...list('Evidence cited', finding.evidence.map(clean)));
-    lines.push(...list('Files cited', finding.files.map(inlineCode)));
-    lines.push(...list('Why this was not accepted', finding.rejectionReasons.map(clean)));
-  } else {
-    lines.push('### Finding', '', 'No finding was produced.', '');
-  }
+  lines.push('### Findings', '');
+  if (bundle.findings.length === 0) lines.push('No finding was produced.', '');
+  for (const [index, finding] of bundle.findings.entries())
+    lines.push(...findingLines(finding, index + 1, clean));
 
   lines.push(...list('Acceptance criteria', bundle.acceptanceCriteria.map(clean)));
   lines.push(...list('Plan', bundle.plan.map(clean)));
@@ -197,6 +192,41 @@ function runnerLabel(runner: RunnerDescription): string {
   const isolation = runner.isolated ? 'isolated' : 'not isolated';
   const access = runner.writable ? 'read-write' : 'read-only';
   return `\`${runner.kind}\` (${isolation}, ${access}, network \`${runner.network}\`)`;
+}
+
+/** One Finding under its own numbered heading, with its verdict, location, and evidence. */
+function findingLines(
+  finding: Finding,
+  ordinal: number,
+  clean: (text: string) => string,
+): string[] {
+  const location =
+    finding.location === null ? '' : `, at ${inlineCode(locationLabel(finding.location))}`;
+  return [
+    `#### ${String(ordinal)}. ${cell(clean(finding.title))}`,
+    '',
+    `Verdict \`${finding.verdict}\`, severity \`${finding.severity}\`, model confidence \`${finding.confidence.toFixed(2)}\`${location}`,
+    '',
+    clean(truncateHead(finding.explanation, MAX_EXPLANATION)),
+    '',
+    ...labelledList('Evidence cited', finding.evidence.map(clean)),
+    ...labelledList('Files cited', finding.files.map(inlineCode)),
+    ...labelledList('Why this was not accepted', finding.rejectionReasons.map(clean)),
+  ];
+}
+
+/** `path:start-end`, or `path:line` when the range is one line. */
+function locationLabel(location: FindingLocation): string {
+  const lines =
+    location.startLine === location.endLine
+      ? String(location.startLine)
+      : `${String(location.startLine)}-${String(location.endLine)}`;
+  return `${cell(location.path)}:${lines}`;
+}
+
+function labelledList(label: string, items: readonly string[]): string[] {
+  if (items.length === 0) return [];
+  return [`**${label}**`, '', ...items.map((item) => `- ${cell(item)}`), ''];
 }
 
 function list(heading: string, items: readonly string[]): string[] {

@@ -4,15 +4,19 @@ import {
   mayModifyRepository,
   resolveChecks,
   type CodeZeroConfig,
+  type PlannedCheck,
   type RepositoryProbe,
 } from '@code-zero/config';
 import type { ModelProvider } from '@code-zero/models';
 import type { Runner } from '@code-zero/runner';
 import {
   allChecksPassed,
+  checkOutcome,
   emptyTaskUsage,
   isRepositoryRelativePath,
   now,
+  findingForVerdict,
+  primaryFinding,
   taskId,
   truncateHead,
   truncateTail,
@@ -28,10 +32,11 @@ import {
   type TaskState,
   type TaskUsage,
   type TerminalState,
+  type Verdict,
 } from '@code-zero/shared';
 
 import { LifecycleMachine } from './state.js';
-import { validateFinding } from './validation.js';
+import { validateFinding, type ValidationOutcome } from './validation.js';
 
 export interface AgentDependencies {
   model: ModelProvider;
@@ -96,34 +101,48 @@ export class CodeZero {
     let decision = await model.decide({ input: effectiveInput, repositoryContext });
     run.recordUsage(decision.usage);
 
-    run.emit('validating', 'Testing the claim against repository evidence');
-    const outcome = await validateFinding(
-      decision.finding,
-      config.validation,
-      runner,
-      input.trigger === 'proactive' ? { requiredFiles: reviewFiles } : {},
-    );
+    run.emit('validating', 'Testing each finding against repository evidence');
+    const validationScope = input.trigger === 'proactive' ? { requiredFiles: reviewFiles } : {};
+    const validated: ValidatedFinding[] = [];
+    for (const reported of decision.findings)
+      validated.push({
+        reported,
+        outcome: await validateFinding(reported, config.validation, runner, validationScope),
+      });
     let changeRisk = classifyChangeRisk(decision.changeRisk, decision.changes);
-    const finding = run.recordFinding(
-      decision.finding,
-      changeRisk,
-      outcome.verdict,
-      outcome.reasons,
-    );
+    run.changeRisk = changeRisk;
+    const findings = run.recordFindings(validated);
 
-    if (outcome.verdict === 'rejected')
+    const primary = primaryFinding(findings);
+    if (primary === null) return run.finish('needs-human', 'The review produced no finding.');
+    const verdict = aggregateVerdict(findings.map((finding) => finding.verdict));
+    const deciding = findingForVerdict(findings, verdict) ?? primary;
+    if (verdict === 'rejected')
       return run.finish(
         'completed',
-        `Rejected the feedback with evidence: ${outcome.reasons.join(' ')}`,
+        `Rejected the feedback with evidence: ${deciding.rejectionReasons.join(' ')}`,
       );
-    if (outcome.verdict === 'inconclusive')
-      return run.finish('needs-human', `Evidence is inconclusive. ${outcome.reasons.join(' ')}`);
+    // The first validation stands: a repair decision never widens or replaces this set.
+    const accepted = findings.filter((finding) => finding.verdict === 'accepted');
+    const scope = accepted.flatMap((finding) => finding.files);
+
+    if (verdict === 'inconclusive') {
+      // A Member decides before any file changes. The proposed fix stays on record as evidence.
+      run.plan = [...decision.plan];
+      run.acceptanceCriteria = sanitizeAcceptanceCriteria(decision.acceptanceCriteria);
+      const proposed =
+        accepted.length === 0 ? '' : ` ${describeProposedFix(decision.changes, scope, config)}`;
+      return run.finish(
+        'needs-human',
+        `Evidence is inconclusive. ${deciding.rejectionReasons.join(' ')}${proposed}`,
+      );
+    }
 
     run.emit('planning', 'Recording an evidence-backed plan', 1);
     run.plan = [...decision.plan];
     run.acceptanceCriteria = sanitizeAcceptanceCriteria(decision.acceptanceCriteria);
 
-    const refusal = this.authorize(input, finding, changeRisk, checks);
+    const refusal = this.authorize(input, primary, accepted, changeRisk, checks);
     if (refusal) return run.finish(refusal.state, refusal.summary);
 
     let previousFailure: string | undefined;
@@ -138,14 +157,14 @@ export class CodeZero {
         });
         run.recordUsage(decision.usage);
         changeRisk = classifyChangeRisk(decision.changeRisk, decision.changes);
-        run.recordChangeRisk(changeRisk);
+        run.changeRisk = changeRisk;
         run.plan = [...decision.plan];
         run.acceptanceCriteria = sanitizeAcceptanceCriteria(decision.acceptanceCriteria);
-        const repairRefusal = this.authorize(input, finding, changeRisk, checks);
+        const repairRefusal = this.authorize(input, primary, accepted, changeRisk, checks);
         if (repairRefusal) return run.finish(repairRefusal.state, repairRefusal.summary);
       }
 
-      const scoped = scopeChanges(decision.changes, finding, config.agent.maxChangedFiles);
+      const scoped = scopeChanges(decision.changes, scope, config.agent.maxChangedFiles);
       if ('reason' in scoped) return run.finish('needs-human', scoped.reason);
 
       run.emit('executing', `Applying ${String(scoped.changes.length)} planned change(s)`, attempt);
@@ -153,10 +172,13 @@ export class CodeZero {
 
       run.emit('verifying', `Running ${String(checks.length)} repository check(s)`, attempt);
       run.checks = [];
-      for (const command of checks)
-        run.checks.push(await runner.check(command, config.agent.timeoutMs));
+      for (const planned of checks)
+        run.checks.push({
+          ...(await runner.check(planned.command, config.agent.timeoutMs)),
+          kind: planned.kind,
+        });
 
-      const failures = run.checks.filter((check) => check.exitCode !== 0);
+      const failures = run.checks.filter((check) => checkOutcome(check) === 'fail');
       if (failures.length === 0) {
         run.emit('reviewing', 'Inspecting the resulting diff');
         run.changedFiles = await runner.changedFiles();
@@ -165,7 +187,7 @@ export class CodeZero {
             'needs-human',
             'Every check passed but the checkout is unchanged, so nothing was actually fixed.',
           );
-        return run.finish('completed', `Fixed and verified: ${finding.title}`);
+        return run.finish('completed', `Fixed and verified: ${primary.title}`);
       }
       previousFailure = summarizeFailures(failures);
     }
@@ -185,9 +207,10 @@ export class CodeZero {
    */
   private authorize(
     input: ReviewInput,
-    finding: Finding,
+    primary: Finding,
+    accepted: readonly Finding[],
     changeRisk: ChangeRisk,
-    checks: readonly string[],
+    checks: readonly PlannedCheck[],
   ): { state: TerminalState; summary: string } | undefined {
     const { config, runner } = this.dependencies;
     if (!mayModifyRepository(config, input.mode))
@@ -195,14 +218,11 @@ export class CodeZero {
         state: 'completed',
         summary:
           input.mode === 'observe' || input.mode === 'suggest'
-            ? `Validated and reported without modifying files: ${finding.title}`
-            : `Repository policy disables automatic fixes, so ${finding.title} was reported only.`,
+            ? `Validated and reported without modifying files: ${primary.title}`
+            : `Repository policy disables automatic fixes, so ${primary.title} was reported only.`,
       };
-    if (finding.confidence < config.autofix.minConfidence)
-      return {
-        state: 'needs-human',
-        summary: `Confidence ${finding.confidence.toFixed(2)} is below the ${config.autofix.minConfidence.toFixed(2)} required to change files.`,
-      };
+    const lowConfidence = confidenceRefusal(accepted, config.autofix.minConfidence);
+    if (lowConfidence !== undefined) return { state: 'needs-human', summary: lowConfidence };
     if (changeRisk === 'high-impact')
       return {
         state: 'needs-human',
@@ -253,6 +273,12 @@ export class CodeZero {
   }
 }
 
+/** One model-reported Finding and what the validation policy decided about it. */
+interface ValidatedFinding {
+  reported: ModelFinding;
+  outcome: ValidationOutcome;
+}
+
 /** Mutable bookkeeping for one run, kept separate from the decisions the agent makes. */
 class Run {
   readonly id: string;
@@ -263,7 +289,8 @@ class Run {
   checks: CheckResult[] = [];
   changedFiles: string[] = [];
   attempts = 0;
-  private finding: Finding | null = null;
+  changeRisk: ChangeRisk | null = null;
+  private findings: Finding[] = [];
   private readonly usage: TaskUsage = emptyTaskUsage();
 
   constructor(
@@ -289,24 +316,21 @@ class Run {
     }
   }
 
-  recordFinding(
-    finding: ModelFinding,
-    changeRisk: ChangeRisk,
-    verdict: Finding['verdict'],
-    rejectionReasons: readonly string[],
-  ): Finding {
-    this.finding = {
-      ...finding,
-      id: `${this.id}_finding`,
-      changeRisk,
-      verdict,
-      rejectionReasons: [...rejectionReasons],
-    };
-    return this.finding;
-  }
-
-  recordChangeRisk(changeRisk: ChangeRisk): void {
-    if (this.finding) this.finding.changeRisk = changeRisk;
+  /** Record each validated Finding, numbered from 1 in the order the model reported them. */
+  recordFindings(validated: readonly ValidatedFinding[]): Finding[] {
+    this.findings = validated.map(({ reported, outcome }, index) => ({
+      ...reported,
+      // The policy rejected this Finding, so its location is model output nobody verified. A
+      // verified one is stored the way the repository spells the path, so it matches the diff.
+      location:
+        outcome.verdict === 'rejected' || reported.location === null
+          ? null
+          : { ...reported.location, path: normalizePath(reported.location.path) },
+      id: `${this.id}_finding_${String(index + 1)}`,
+      verdict: outcome.verdict,
+      rejectionReasons: [...outcome.reasons],
+    }));
+    return [...this.findings];
   }
 
   recordUsage(usage: ModelCallUsage | undefined): void {
@@ -334,9 +358,10 @@ class Run {
     return {
       id: this.id,
       state: settled,
-      verdict: this.finding?.verdict ?? 'inconclusive',
+      verdict: aggregateVerdict(this.findings.map((finding) => finding.verdict)),
       verified,
-      finding: this.finding,
+      findings: [...this.findings],
+      changeRisk: this.changeRisk,
       plan: [...this.plan],
       acceptanceCriteria: [...this.acceptanceCriteria],
       checks: [...this.checks],
@@ -351,17 +376,63 @@ class Run {
 }
 
 /**
- * Restrict a change set to the scope the validated finding established.
+ * Why the accepted Findings may not change files on confidence grounds, or undefined when they may.
+ *
+ * Every accepted Finding widens the writable scope, so the least confident one sets the bar. With
+ * no accepted Finding there is nothing to trust, so the gate fails closed whatever the threshold.
+ */
+export function confidenceRefusal(
+  accepted: readonly Finding[],
+  minConfidence: number,
+): string | undefined {
+  if (accepted.length === 0) return 'No finding was accepted, so no file may change.';
+  const confidence = Math.min(...accepted.map((finding) => finding.confidence));
+  return confidence < minConfidence
+    ? `Confidence ${confidence.toFixed(2)} is below the ${minConfidence.toFixed(2)} required to change files.`
+    : undefined;
+}
+
+/**
+ * The verdict of a whole review, from the verdicts of its Findings.
+ *
+ * A single inconclusive Finding needs a human, even beside an accepted one: the Task stops before
+ * any file changes, so a Member decides. Without an inconclusive Finding, one accepted Finding is
+ * enough to act on, and only a review whose every Finding was rejected is rejected. A review with
+ * no Finding proves nothing, so it is inconclusive.
+ */
+export function aggregateVerdict(verdicts: readonly Verdict[]): Verdict {
+  if (verdicts.length === 0 || verdicts.includes('inconclusive')) return 'inconclusive';
+  if (verdicts.includes('accepted')) return 'accepted';
+  return 'rejected';
+}
+
+/**
+ * Which files the proposed fix would change, or why it could not apply as proposed.
+ *
+ * Only for the record: nothing is written. The paths pass the same scope gate as a fix that runs.
+ */
+function describeProposedFix(
+  changes: readonly ProposedChange[],
+  scope: readonly string[],
+  config: CodeZeroConfig,
+): string {
+  const scoped = scopeChanges(changes, scope, config.agent.maxChangedFiles);
+  if ('reason' in scoped) return `The proposed fix cannot apply as it is: ${scoped.reason}`;
+  return `The proposed fix would change ${scoped.changes.map((change) => change.path).join(', ')}.`;
+}
+
+/**
+ * Restrict a change set to the scope the validated Findings established.
  *
  * A fix is only narrow if it touches the files the evidence pointed at, so only the files the
- * finding itself cites are writable. Merely appearing in the review diff is not enough: the
- * validation accepted a claim about the cited files, not about every file the diff happens to
- * touch. Anything else, including a plausible-looking refactor of an unrelated file, is refused
- * and handed to a human.
+ * accepted Findings cite are writable. Merely appearing in the review diff is not enough: the
+ * validation accepted claims about the cited files, not about every file the diff happens to
+ * touch, and a file cited only by a rejected Finding was never accepted at all. Anything else,
+ * including a plausible-looking refactor of an unrelated file, is refused and handed to a human.
  */
 export function scopeChanges(
   changes: readonly ProposedChange[],
-  finding: Finding,
+  scope: readonly string[],
   maxChangedFiles: number,
 ): { changes: ProposedChange[] } | { reason: string } {
   if (changes.length === 0)
@@ -371,17 +442,17 @@ export function scopeChanges(
       reason: `The plan changes ${String(changes.length)} files, above the ${String(maxChangedFiles)} allowed for a narrow fix.`,
     };
 
-  const scope = new Set(
-    finding.files.filter((path) => isRepositoryRelativePath(path)).map(normalizePath),
+  const writable = new Set(
+    scope.filter((path) => isRepositoryRelativePath(path)).map(normalizePath),
   );
   const accepted: ProposedChange[] = [];
   for (const change of changes) {
     if (!isRepositoryRelativePath(change.path))
       return { reason: `Change path is not inside the checkout: ${change.path}` };
     const path = normalizePath(change.path);
-    if (!scope.has(path))
+    if (!writable.has(path))
       return {
-        reason: `Change to ${change.path} is outside the validated scope (${[...scope].join(', ')}).`,
+        reason: `Change to ${change.path} is outside the validated scope (${[...writable].join(', ')}).`,
       };
     accepted.push({ ...change, path });
   }
@@ -443,7 +514,7 @@ export function sanitizeAcceptanceCriteria(criteria: readonly string[] | undefin
     .map((criterion) => truncateHead(criterion, MAX_CRITERION_LENGTH));
 }
 
-const LEADING_DOT_SLASH = /^\.\//;
+const LEADING_DOT_SLASH = /^(?:\.\/)+/u;
 
 function normalizePath(path: string): string {
   return path.replaceAll('\\', '/').replace(LEADING_DOT_SLASH, '');

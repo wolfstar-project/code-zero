@@ -1,3 +1,4 @@
+import { emptyTaskUsage, type CheckResult, type Finding } from '@code-zero/shared';
 import { createRouterClient } from '@orpc/server';
 import { createRequestLogger, initLogger, mockAudit, type MockAudit } from 'evlog';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -340,6 +341,28 @@ function organizationAdmin(activeOrganizationId: string | null) {
   return sessionOf({ id: 'usr_admin', email: 'admin@example.test' }, activeOrganizationId, ADMIN);
 }
 
+/** A Finding of `verdict`, named by its id. */
+function findingOf(id: string, verdict: Finding['verdict']): Finding {
+  return {
+    id,
+    title: id,
+    explanation: '',
+    severity: 'low',
+    confidence: 0.9,
+    valid: verdict === 'accepted',
+    evidence: [],
+    files: [],
+    location: null,
+    verdict,
+    rejectionReasons: [],
+  };
+}
+
+/** A test Check that exited with `exitCode`. */
+function checkExiting(exitCode: number): CheckResult {
+  return { kind: 'test', command: 'aube test', exitCode, stdout: '', stderr: '', durationMs: 1 };
+}
+
 function inOrganization(task: StoredTask, organizationId: string): StoredTask {
   return { ...task, organizationId };
 }
@@ -510,7 +533,8 @@ describe('rpc router', () => {
           source: null,
           issue: null,
           runner: { kind: 'local', isolated: false, writable: false, network: 'none' },
-          finding: null,
+          findings: [],
+          changeRisk: null,
           plan: [],
           acceptanceCriteria: [],
           changedFiles: ['src/a.ts'],
@@ -531,6 +555,86 @@ describe('rpc router', () => {
       expect(overview.tasks[0]).not.toHaveProperty('evidence');
       expect(overview.tasks[0]).not.toHaveProperty('changedFileSnapshot');
     });
+  });
+
+  it('answers tasks.get with the change of each file whose base was recorded', async () => {
+    await store.save({
+      ...inOrganization(awaiting('cz_a'), 'org_a'),
+      changedFileSnapshot: [
+        {
+          path: 'src/a.ts',
+          contentBase64: Buffer.from('new').toString('base64'),
+          base: { _tag: 'Text', content: 'old' },
+        },
+      ],
+    });
+    await expect(
+      instrumented(() => member('org_a').tasks.get({ id: 'cz_a' })),
+    ).resolves.toMatchObject({
+      fileChanges: [{ _tag: 'Modified', path: 'src/a.ts', before: 'old', after: 'new' }],
+    });
+  });
+
+  it('answers tasks.get with the outcome of each Check and the primary Finding', async () => {
+    await store.save({
+      ...inOrganization(awaiting('cz_a'), 'org_a'),
+      result: {
+        id: 'cz_a',
+        state: 'needs-human',
+        verdict: 'accepted',
+        verified: false,
+        findings: [findingOf('cz_a_rejected', 'rejected'), findingOf('cz_a_accepted', 'accepted')],
+        changeRisk: 'behavioral',
+        plan: [],
+        acceptanceCriteria: [],
+        checks: [checkExiting(0), checkExiting(124)],
+        changedFiles: [],
+        attempts: 1,
+        events: [],
+        usage: emptyTaskUsage(),
+        runner: { kind: 'local', isolated: false, writable: false, network: 'none' },
+        summary: '',
+      },
+    });
+    const detail = await instrumented(() => member('org_a').tasks.get({ id: 'cz_a' }));
+    expect(detail?.result?.checks.map((entry) => entry.outcome)).toEqual(['pass', 'fail']);
+    expect(detail?.primaryFindingId).toBe('cz_a_accepted');
+  });
+
+  it('answers tasks.get with the Finding that carries an inconclusive verdict', async () => {
+    await store.save({
+      ...inOrganization(awaiting('cz_a'), 'org_a'),
+      result: {
+        id: 'cz_a',
+        state: 'needs-human',
+        verdict: 'inconclusive',
+        verified: false,
+        findings: [
+          findingOf('cz_a_rejected', 'rejected'),
+          findingOf('cz_a_inconclusive', 'inconclusive'),
+        ],
+        changeRisk: null,
+        plan: [],
+        acceptanceCriteria: [],
+        checks: [],
+        changedFiles: [],
+        attempts: 0,
+        events: [],
+        usage: emptyTaskUsage(),
+        runner: { kind: 'local', isolated: false, writable: false, network: 'none' },
+        summary: '',
+      },
+    });
+    await expect(
+      instrumented(() => member('org_a').tasks.get({ id: 'cz_a' })),
+    ).resolves.toMatchObject({ primaryFindingId: 'cz_a_inconclusive' });
+  });
+
+  it('answers tasks.get with no primary Finding for a Task without a result', async () => {
+    await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+    await expect(
+      instrumented(() => member('org_a').tasks.get({ id: 'cz_a' })),
+    ).resolves.toMatchObject({ primaryFindingId: null });
   });
 
   it('resolves an unknown task as absent rather than fabricating one', async () => {

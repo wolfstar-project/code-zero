@@ -1,4 +1,6 @@
 import {
+  findingForVerdict,
+  primaryFinding,
   redactSecrets,
   renderEvidenceMarkdown,
   secretValuesFromEnvironment,
@@ -160,13 +162,14 @@ export function prepareIssuePullRequest(bundle: EvidenceBundle): PullRequestRead
     return { ready: false, reason: 'The changes were not verified by repository checks.' };
   if (bundle.changedFiles.length === 0)
     return { ready: false, reason: 'The run changed no files, so there is nothing to publish.' };
-  if (!bundle.finding) return { ready: false, reason: 'The run produced no finding to describe.' };
-  if (bundle.finding.changeRisk === 'high-impact')
+  const finding = primaryFinding(bundle.findings);
+  if (!finding) return { ready: false, reason: 'The run produced no finding to describe.' };
+  if (bundle.changeRisk === 'high-impact')
     return { ready: false, reason: 'High-impact changes always require human approval.' };
 
   const secrets = secretValuesFromEnvironment();
   const clean = (text: string): string => redactSecrets(text, secrets);
-  const title = clean(bundle.finding.title).slice(0, MAX_PR_TITLE);
+  const title = clean(finding.title).slice(0, MAX_PR_TITLE);
   const lines = [
     `Closes #${String(bundle.issue.number)}.`,
     '',
@@ -210,7 +213,8 @@ export function prepareIssueValidationComment(bundle: EvidenceBundle): IssueVali
 
   const secrets = secretValuesFromEnvironment();
   const clean = (text: string): string => redactSecrets(text, secrets);
-  const finding = bundle.finding;
+  // The comment explains the verdict, so it cites the Finding that carries that verdict.
+  const finding = findingForVerdict(bundle.findings, bundle.verdict);
   const lines: string[] = [VALIDATION_COMMENT_MARKER, `### Code Zero — issue validation`, ''];
 
   if (bundle.verdict === 'accepted') {
