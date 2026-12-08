@@ -30,12 +30,17 @@ Never copy the prototype markup.
 
 ## Global Constraints
 
-- Seven stacked pull requests into `redesign`. PR 1 `feat/dashboard-installations` onto 2A's
-  `feat/dashboard-api-filters`; PR 2 `feat/dashboard-shell`; PR 3 `feat/dashboard-inbox`; PR 4
+- Pre-flight rulings F1 to F24 (`.superpowers/sdd/2026-12-03-dashboard-ui-plan/preflight.md`) are
+  applied in place. Task numbers stay, so every reference remains valid.
+- Seven stacked pull requests. PR 1 `feat/dashboard-installations` targets `redesign`: plan 2A
+  was squash-merged into it (#95, #96, #97). Each later pull request stacks on the previous 2B
+  pull request: PR 2 `feat/dashboard-shell`; PR 3 `feat/dashboard-inbox`; PR 4
   `feat/dashboard-task-page`; PR 5 `feat/dashboard-lists`; PR 6 `feat/dashboard-organization`;
   PR 7 `feat/dashboard-onboarding`. Each branch starts on the one before it.
 - Create each branch with `wt switch --create <branch> --base origin/<parent>`. Read its `path`
   from `wt list --format=json` (called `$WT` below) and run every command there.
+- Commits are unsigned in agent sessions, because no GPG TTY exists:
+  `git -c commit.gpgsign=false commit`.
 - Use `aube` for installs, scripts and binaries (`aube exec <bin>`). Never `pnpm` or `npx`.
 - TypeScript only. Functional: no new classes. Vue: `<script setup lang="ts">`, reactive props
   destructure, array-form `defineEmits<{ name: [payload] }>()`, `defineModel`. Prefer VueUse over
@@ -45,8 +50,9 @@ Never copy the prototype markup.
   once, in the `utils` function that owns it.
 - Plan 2A's interfaces are consumed by name and shape. Never redefine `DashboardTask`,
   `TaskDetail`, `DecisionAccess` or the other 2A types in `apps/web`. Import them with
-  `import type` from `@code-zero/api` or `@code-zero/shared`. A runtime import from
-  `@code-zero/shared` is forbidden in client code: its index imports `node:crypto`.
+  `import type` from `@code-zero/api` or `@code-zero/shared`. `ChangeRequestDetails` lives in
+  `@code-zero/source-control` (`contracts.ts`), so `import type` from it is allowed too. A runtime
+  import from `@code-zero/shared` is forbidden in client code: its index imports `node:crypto`.
 - Delete `apps/web/modules/dashboard/types/dashboard.ts` in PR 2. It is a copy of the API types.
 - `packages/ui` stays presentation only. Dashboard components live in `apps/web/modules`.
 - Copy: English and Italian in `packages/i18n/locales/{en,it}/*.json` in the same task, then
@@ -69,22 +75,30 @@ Never copy the prototype markup.
   `btn-icon` live in `packages/ui/src/uno.ts`; delete them there only when `rg` over `apps/` finds
   no use.
 - Every new Dashboard route gets a `routeRules` entry in `apps/web/nuxt.config.ts` with
-  `{ appLayout: 'default', auth: { only: 'user' } }`.
+  `{ appLayout: 'default', auth: { only: 'user' } }`. The one exemption is the install callback
+  (`/onboarding/**`, Task 3): it is a transit page outside the shell, so it has no `appLayout`.
 - Tests call an exported function or mount a component and assert what a person sees or what it
   emits. No test asserts on file contents, key counts or that a symbol exists. Failing test first.
+- The e2e build: every e2e step builds only the Dashboard app with `aube -F @code-zero/web run build`.
+  The full `aube run build` fails in `wt` worktrees, because turbo hashes `.git/HEAD`. The full
+  build is CI's gate. If the Dashboard build also fails, say so in the pull request and let CI run
+  e2e. Never report e2e as passed without a run.
 - Run Nuxt tests with `(cd apps/web && aube exec vitest run --project nuxt <file>)`, unit tests with
-  `--project unit`, e2e with `(cd apps/web && aube run build && aube exec playwright test <file>)`.
+  `--project unit`, e2e with
+  `(aube -F @code-zero/web run build && cd apps/web && aube exec playwright test <file>)`.
 - Required checks before each pull request: `aube run check:repo`, `aube run lint:ci`,
-  `aube run typecheck --concurrency=1`, `aube test`, `aube run build`, and
-  `(cd apps/web && aube exec playwright test)`. The machine has 3.8 GB of RAM. If the docs build
-  runs out of memory, say so in the pull request and let CI verify it.
+  `aube run typecheck --concurrency=1`, `aube test`, the e2e build, and
+  `(cd apps/web && aube exec playwright test)`. CI runs the full `aube run build`. The machine has
+  3.8 GB of RAM. If the docs build runs out of memory, say so in the pull request and let CI verify
+  it.
 - Evidence per the `pr-evidence` skill. PR 1 adds the capture spec. Every UI pull request captures
   `before` in its Task 0 on the parent branch and `after` in its last task, same routes, same
   scenario, 1440 × 900 and 390 × 844. Files go to the session scratchpad, never into the repository,
   and are attached with the `pr` skill.
 - When a route, a shortcut or an environment variable changes, update
   `apps/docs/content/1.guide/13.frontend.md`, `4.environment-variables.md`, `16.deployment.md` and
-  `README.md` in the same task.
+  `README.md` in the same task. Each such task runs `rg` for the changed route, shortcut or
+  variable over those four files and updates every hit.
 - Commits follow Conventional Commits, subject under 70 characters, imperative, body lines at most
   100 characters.
 
@@ -96,8 +110,11 @@ Never copy the prototype markup.
 2. The Member switches the active Organization while the Inbox or a Task page is open. Rows of the
    previous Organization disappear at once, and a Task page of a Task now out of scope shows the
    not-found state. Pinned in Tasks 8 and 19.
-3. Two owners decide the same Task. The second one gets `CONFLICT`; the bar then shows the recorded
-   Approval with its Member and time, and no control stays enabled. Pinned in Task 18.
+3. Two owners decide the same Task. The second one gets `CONFLICT`, and the bar refetches the Task.
+   If the refetch shows the recorded Approval, the bar shows it with its Member and time, no error
+   shows, and no control stays enabled. If the Task is still open (the other claim did not finish),
+   the bar says "Another decision is in progress. Try again." and enables the controls again.
+   Pinned in Tasks 13 and 18.
 4. A Task stored before plan 2A (no `subject`, no `mode`, empty `fileChanges`, Findings without a
    location, Checks with `kind: null`) renders every page without an empty section, a dash
    placeholder or a throw. Pinned in Tasks 12, 14, 17 and 19.
@@ -110,24 +127,27 @@ Never copy the prototype markup.
 
 ## Dependency on plan 2A
 
-PR 1 starts only when `origin/feat/dashboard-api-filters` exists and contains 2A Tasks 14 to 16.
-2B uses these 2A surfaces and nothing else from 2A:
+Plan 2A is on `origin/redesign` (squash merges #95, #96 and #97, `34fd771`). PR 1 starts on
+`origin/redesign`. 2B uses these 2A surfaces and nothing else from 2A:
 
-| Surface (2A name)                                                                                                                                                                                                                                                                 | Used by 2B tasks |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `dashboard.overview()` → `DashboardOverview`                                                                                                                                                                                                                                      | 7, 12–14, 23, 31 |
-| `GET /api/events` (re-scoped per push)                                                                                                                                                                                                                                            | 7, 14            |
-| `tasks.get({ id })` → `TaskDetail \| undefined`                                                                                                                                                                                                                                   | 13, 17–19        |
-| `approvals.decide(...)`, errors `FORBIDDEN` `NOT_FOUND` `PRECONDITION_FAILED` `CONFLICT`                                                                                                                                                                                          | 13, 18           |
-| `tasks.list(TaskListInput)` → `TaskPage`                                                                                                                                                                                                                                          | 21               |
-| `audit.list({ limit, cursor, actor, action })` → `AuditLogPage`                                                                                                                                                                                                                   | 22               |
-| `organizationRepositories.setMode({ organizationId, id, mode })`                                                                                                                                                                                                                  | 23               |
-| `InstallationStore.setRepositoryMode` (2A Task 16)                                                                                                                                                                                                                                | 2                |
-| `organizationMemberships()` (`apps/web/server/utils/memberships.ts`)                                                                                                                                                                                                              | 2                |
-| Types `DashboardTask` (`mode?`, `subject?`, `organizationId?`), `TaskDetail`, `TaskSubject`, `ChangeRequestDetails`, `DecisionAccess`, `DecisionRefusal`, `TaskApproval`, `TaskFileChange`, `Finding`, `FindingLocation`, `CheckResult`, `CheckKind`, `TaskListInput`, `TaskPage` | all UI tasks     |
+| Surface (2A name)                                                                                                                                                                                                                                                                                        | Used by 2B tasks |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `dashboard.overview()` → `DashboardOverview`                                                                                                                                                                                                                                                             | 7, 12–14, 23, 31 |
+| `GET /api/events` (re-scoped per push)                                                                                                                                                                                                                                                                   | 7, 14            |
+| `tasks.get({ id })` → `TaskDetail \| undefined`                                                                                                                                                                                                                                                          | 13, 17–19        |
+| `approvals.decide(...)`, errors `FORBIDDEN` `NOT_FOUND` `PRECONDITION_FAILED` `NOT_IMPLEMENTED`, and `CONFLICT` for a final Approval or a lost claim (retryable)                                                                                                                                         | 13, 18           |
+| `tasks.list(TaskListWireInput)` → `TaskPage`                                                                                                                                                                                                                                                             | 21               |
+| `audit.list({ limit, cursor, actor, action })` → `AuditLogPage`                                                                                                                                                                                                                                          | 22               |
+| `organizationRepositories.setMode({ organizationId, id, mode })`                                                                                                                                                                                                                                         | 23               |
+| `InstallationStore.setRepositoryMode` (2A Task 16): 2B's Postgres store implements it                                                                                                                                                                                                                    | 2                |
+| `organizationMemberships()` (`apps/web/server/utils/memberships.ts`)                                                                                                                                                                                                                                     | 2                |
+| Types `DashboardTask` (`mode?`, `subject?`, `organizationId?`), `TaskDetail`, `TaskSubject`, `ChangeRequestDetails`, `DecisionAccess`, `DecisionRefusal`, `TaskApproval`, `TaskFileChange`, `Finding`, `FindingLocation`, `CheckResult`, `TaskDetailCheck`, `CheckKind`, `TaskListWireInput`, `TaskPage` | all UI tasks     |
 
-`checkOutcome` and `primaryFinding` are exported from `@code-zero/shared`, which the browser cannot
-import (see Global Constraints). `task-view.ts` mirrors them and pins the same values.
+`tasks.get` answers the lead Finding as `TaskDetail.primaryFindingId` (picked by
+`findingForVerdict`) and each Check with `outcome`. The inspector and the Task page use those
+values and derive neither. Overview rows (`DashboardTask`) carry Checks without an outcome, so
+`task-view.ts` mirrors `checkOutcome` once, in `checkPassed`, for those rows only. The browser
+cannot import `@code-zero/shared` (see Global Constraints).
 
 ## File Structure
 
@@ -147,7 +167,7 @@ import (see Global Constraints). `task-view.ts` mirrors them and pins the same v
 | `apps/web/modules/account/**`, `app/pages/(dashboard)/settings/[section].vue`                     | User settings overlay                                    | 2   |
 | `apps/web/modules/organizations/utils/roles.ts`                                                   | `managesOrganization`                                    | 2   |
 | `apps/web/modules/dashboard/utils/task-view.ts`                                                   | Inbox, table and inspector derivations                   | 3   |
-| `apps/web/modules/dashboard/utils/decision.ts`                                                    | `decisionView`, `decisionErrorKey`                       | 3   |
+| `apps/web/modules/dashboard/utils/decision.ts`                                                    | `decisionView`, `decisionFailure`                        | 3   |
 | `apps/web/modules/dashboard/components/inbox/*`, `task/{Table,Inspector}.vue`                     | Inbox                                                    | 3   |
 | `apps/web/modules/dashboard/utils/diff.ts`, `packages/ui/layer/components/Diff.vue`               | Hunks, line numbers                                      | 4   |
 | `apps/web/modules/dashboard/components/task/{Facts,Findings,FileDiff,Checks,Log,DecisionBar}.vue` | Task page                                                | 4   |
@@ -171,9 +191,11 @@ seeded e2e fixture the UI pull requests use.
 
 ### Task 0: Branch and baseline
 
-- [ ] **Step 1:** `git fetch origin && git rev-parse --verify origin/feat/dashboard-api-filters`.
-      Expected: a SHA. If it fails, stop and ask the owner for plan 2A's PR 3.
-- [ ] **Step 2:** `wt switch --create feat/dashboard-installations --base origin/feat/dashboard-api-filters`.
+- [ ] **Step 1: Enter the branch.** `wt switch feat/dashboard-installations` (the branch exists,
+      based on `origin/redesign`), then read `$WT` from `wt list --format=json`.
+- [ ] **Step 2: Confirm 2A is in the branch.**
+      `git fetch origin && git merge-base --is-ancestor origin/redesign HEAD && echo present`.
+      Expected: `present`. If it prints nothing, stop and ask the controller.
 - [ ] **Step 3:** `aube ci && aube test`. Expected: PASS. Record failures that exist before any change.
 
 ### Task 1: GitHub App installations in `packages/forge`
@@ -241,6 +263,7 @@ it('lists the repositories of an installation with their GitHub ids', async () =
   expect(await installations().repositories('42')).toEqual([
     { externalId: '7', owner: 'acme', name: 'app', private: true, archived: false }]);
 });
+it('skips a repository that GitHub sends without an id', ...); // forges ref with no externalId
 it('never puts the client secret or a user token into an error message', ...);
 ```
 
@@ -251,7 +274,8 @@ it('never puts the client secret or a user token into an error message', ...);
       header. An OAuth `error` body is `NotVerified`; a transport or 5xx failure throws
       `ForgeRequestError`. `repositories` uses the `forges` GitHub provider built through
       `connectionFactory` with `auth: { type: 'app', appId, privateKey }` and collects
-      `installations.repos(installationId)`; `externalId` is `ref.externalId`.
+      `installations.repos(installationId)`; `externalId` is `ref.externalId`. `externalId` is
+      optional in `forges@0.1.0`, so a ref without it is skipped.
 - [ ] **Step 4: Run them.** Same command. Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(forge): verify and list GitHub App installations`
 
@@ -265,18 +289,21 @@ it('never puts the client secret or a user token into an error message', ...);
   `apps/web/server/api/v1/[...].ts`, `apps/web/server/api/capabilities.get.ts`
 - Modify: `apps/web/modules/auth/composables/useAuthCapabilities.ts` (type and closed default)
 - Modify: `apps/web/.env.example`, `apps/web/wrangler.jsonc` (secret names only),
-  `apps/docs/content/1.guide/4.environment-variables.md`, `16.deployment.md`
+  `apps/docs/content/1.guide/4.environment-variables.md`, `16.deployment.md`, `README.md` (the
+  environment variable table)
 - Test: `packages/database/src/installations.test.ts`
 
 **Interfaces:**
 
 - Consumes: `githubAppInstallations` (Task 1); `createInstallationState`, `InstallationService`,
-  `InstallationStore`, `InstallationVerificationError` (`@code-zero/api`, #84);
-  `organizationMemberships()` and `InstallationStore.setRepositoryMode` (2A Tasks 1, 16).
+  `InstallationStore`, `InstallationVerificationError`, `RepositoryModeChange` (`@code-zero/api`,
+  #84); `organizationMemberships()`, `InstallationStore.setRepositoryMode` and
+  `setOrganizationRepositoryMode` → `OrganizationRepositoryModeChange` (2A Tasks 1, 16).
 - Produces:
 
 ```ts
-// packages/database
+// packages/database: the type is exported from src/index.ts, because the signatures below name it
+export type InstallationDatabase = PgDatabase<PgQueryResultHKT, Schema>;
 export function findInstallation(
   database: InstallationDatabase,
   organizationId: string,
@@ -300,8 +327,15 @@ export function installationSettingsFromEnvironment(
   environment: Readonly<Record<string, string | undefined>>,
 ): InstallationSettings;
 export function postgresInstallationStore(database: () => InstallationDatabase): InstallationStore;
+/** Record to view for `setRepositoryMode`: keeps `previousMode`, so the audit event can name it. */
+export function repositoryModeChangeView(
+  change: OrganizationRepositoryModeChange,
+): RepositoryModeChange;
 export function installationProvider(github: GithubAppInstallations): InstallationProvider;
-/** `undefined` for `Off`; throws `errors.misconfigured(<names>)` for `Incomplete`. */
+/**
+ * `undefined` for `Off` and for `Incomplete`: `installations.*` then answer `NOT_IMPLEMENTED`, as
+ * today, and every other procedure keeps working. `Incomplete` logs the missing names once.
+ */
 export function installationService(): InstallationService | undefined;
 // /api/capabilities answers AuthCapabilities & { installations: boolean }
 export type DashboardCapabilities = AuthCapabilities & { readonly installations: boolean };
@@ -329,6 +363,11 @@ it('turns NotVerified into InstallationVerificationError', async () => {
   await expect(installationProvider(fakeGithub({ _tag: 'NotVerified' }))
     .verify({ installationId: '42', userCode: 'c' })).rejects.toBeInstanceOf(InstallationVerificationError);
 });
+it('keeps the Mode a change replaced', () => {
+  expect(repositoryModeChangeView(modeChange({ previousMode: 'observe', mode: 'suggest' })))
+    .toMatchObject({ previousMode: 'observe', repository: { mode: 'suggest' } });
+});
+it('gives no service when the configuration is incomplete', ...); // GITHUB_APP_ID only → undefined
 ```
 
 `packages/database/src/installations.test.ts` (PGlite): `findInstallation` returns the row for its
@@ -339,9 +378,15 @@ Organization and `null` for another Organization; `removeInstallation` returns `
       and `(cd packages/database && aube exec vitest run src/installations.test.ts)`. Expected: FAIL.
 - [ ] **Step 3: Implement.** `postgresInstallationStore` maps records to `InstallationView` and
       `SelectedRepositoryView`; `membership` delegates to `organizationMemberships()`; `attach`
-      maps `InstallationAlreadyAttachedError` to `{ ok: false, reason: 'taken' }`. Both transports
-      add `installations: installationService()` beside `settings`. The capabilities route answers
-      `installations: installationSettingsFromEnvironment(process.env)._tag === 'On'`.
+      maps `InstallationAlreadyAttachedError` to `{ ok: false, reason: 'taken' }`; `find` reads
+      through `findInstallation`; `setRepositoryMode` calls `setOrganizationRepositoryMode` and
+      maps the result through `repositoryModeChangeView` (`null` stays `null`). Both transports
+      add `installations: installationService()` beside `settings`. `installationService()` never
+      throws: a partial configuration must not take down `tasks.list` or `dashboard.overview`,
+      which share the context build. The capabilities route answers
+      `installations: installationSettingsFromEnvironment(process.env)._tag === 'On'`, so
+      `Incomplete` answers `false`. Run `rg` for each new variable over the four docs files
+      (Global Constraints) and update every hit.
 - [ ] **Step 4: Run them.** Same commands, then `aube run typecheck --filter=@code-zero/web --concurrency=1`.
       Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(dashboard): connect the installation service`
@@ -352,8 +397,10 @@ Organization and `null` for another Organization; `removeInstallation` returns `
 
 - Create: `apps/web/modules/onboarding/index.ts`, `apps/web/modules/onboarding/utils/callback.ts`,
   `apps/web/modules/onboarding/utils/callback.test.ts`, `apps/web/app/pages/onboarding/github/callback.vue`
-- Modify: `apps/web/nuxt.config.ts` (`'/onboarding/**': { auth: { only: 'user' } }`),
-  `packages/i18n/locales/{en,it}/organizations.json`
+- Modify: `apps/web/nuxt.config.ts` (`'/onboarding/**': { auth: { only: 'user' } }`; no `appLayout`,
+  because the callback is a transit page outside the shell, per Global Constraints),
+  `packages/i18n/locales/{en,it}/organizations.json`, and every hit of `rg "/onboarding"` over the
+  four docs files (Global Constraints)
 
 **Interfaces:**
 
@@ -368,7 +415,7 @@ export type CallbackOutcome =
   | { readonly _tag: 'Requested' } // setup_action=request: a GitHub owner must approve first
   | { readonly _tag: 'Invalid' };
 export function callbackOutcome(query: LocationQuery): CallbackOutcome;
-/** Where the callback sends the Member after `installations.complete`. PR 5 and 7 read `installation`. */
+/** Where the callback sends the Member after `installations.complete`. PR 7 reads `installation`. */
 export function afterInstallPath(installation: { id: string }): string; // '/?installation=<id>'
 ```
 
@@ -436,7 +483,9 @@ export function installationChangeEvent(
       `CODE_ZERO_CHECKOUT_PATH` check: verify the signature, then a non-null change updates the
       store (`Suspended`/`Unsuspended` → `setInstallationSuspended`, `Deleted` →
       `removeInstallation`), appends the audit event to `auditLogStore`, and answers
-      `{ status: 'accepted' }`. A bad signature answers 400 as today.
+      `{ status: 'accepted' }`. A bad signature answers 400 as today. When
+      `installationService()` is `undefined` (the service is `Off`), the route ignores the
+      Installation event and goes on as today.
 - [ ] **Step 4: Run them.** Same commands. Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(dashboard): track suspended and deleted installations`
 
@@ -452,11 +501,18 @@ export function installationChangeEvent(
 
 ```ts
 export type DashboardScenario = 'busy' | 'empty' | 'member';
-/** busy: 23 Tasks, 3 `needs-human` without an Approval, mixed Modes, Checks, Findings, one legacy Task. */
+/**
+ * busy: 23 Tasks, 3 `needs-human` without an Approval, mixed Modes, Checks, Findings, one legacy
+ * Task. At least one waiting Task is inconclusive with no Checks and no `fileChanges`: 2A stops an
+ * inconclusive Task before any write. member: the active Member holds the `member` role.
+ */
 export function scenarioOverview(scenario: DashboardScenario, now: Date): DashboardOverview;
 export function scenarioDetail(scenario: DashboardScenario, id: string): TaskDetail | undefined;
 /** Answers `/rpc/<path>` with the oRPC body (`RPCSerializer` from '@orpc/client') and `/api/events`
- *  with one `data:` frame of the same overview. Later PRs add procedures to `answers`. */
+ *  with one `data:` frame of the same overview. Per scenario it also answers `/api/capabilities`
+ *  (`installations` included) and the Better Auth Organization reads that `useOrganizations` and
+ *  `useActiveMember` call (`organization/list`, the active Member). Later PRs add procedures to
+ *  `answers`. */
 export function seedDashboard(
   page: Page,
   scenario: DashboardScenario,
@@ -471,7 +527,8 @@ writes `<route>-<width>.png` at 1440 × 900 and 390 × 844.
 - [ ] **Step 1: Write the failing check.** In `dashboard.spec.ts` add
       `test('shows seeded Tasks', ...)`: `seedDashboard(page, 'busy')`, `goto('/')`, then
       `expect(page.getByText(BUSY_FIRST_ID)).toBeVisible()`.
-- [ ] **Step 2: Run it.** `(cd apps/web && aube run build && aube exec playwright test test/e2e/dashboard.spec.ts)`.
+- [ ] **Step 2: Run it.** The e2e build (Global Constraints), then
+      `(cd apps/web && aube exec playwright test test/e2e/dashboard.spec.ts)`.
       Expected: FAIL, fixture not found.
 - [ ] **Step 3: Implement** the fixture and the capture spec. Fixture Tasks use the 2A types, so
       the typecheck catches drift.
@@ -483,7 +540,7 @@ writes `<route>-<width>.png` at 1440 × 900 and 390 × 844.
 ### Task 6: Open pull request 1
 
 - [ ] **Step 1:** Run the required checks. Expected: all PASS.
-- [ ] **Step 2:** Ask the owner, then open the pull request onto `feat/dashboard-api-filters` with
+- [ ] **Step 2:** Ask the owner, then open the pull request onto `redesign` with
       the `pr` skill and a PR Lens diagram (it crosses `forge`, `source-control`, `database`, `api`
       and `apps/web`). Evidence: the callback error screen and the `verifyUser` snippet.
 
@@ -497,7 +554,7 @@ Create with `wt switch --create feat/dashboard-shell --base origin/feat/dashboar
 
 - [ ] **Step 1:** On the new branch, before any change:
       `EVIDENCE_DIR=<scratchpad>/pr2/before EVIDENCE_ROUTES=/,/audit,/settings,/organizations EVIDENCE_SCENARIO=busy aube exec playwright test test/e2e/evidence.spec.ts`
-      (after `aube run build` in `apps/web`). Expected: 8 PNG files.
+      (after the e2e build, Global Constraints). Expected: 8 PNG files.
 
 ### Task 7: One overview for the shell and the pages
 
@@ -507,7 +564,13 @@ Create with `wt switch --create feat/dashboard-shell --base origin/feat/dashboar
   `apps/web/modules/shared/utils/navigation.ts`, `apps/web/modules/shared/utils/navigation.test.ts`
 - Modify: `apps/web/app/pages/(dashboard)/index.vue`, `apps/web/app/layouts/default.vue`,
   `apps/web/modules/organizations/composables/useOrganizations.ts`
-- Delete: `apps/web/modules/dashboard/types/dashboard.ts` (import the 2A types instead in every user)
+- Modify (every user of `types/dashboard.ts`; type imports switch to `@code-zero/api`, and
+  `DashboardTaskStatus` becomes `ControlPlaneTaskStatus`): `apps/web/modules/dashboard/index.ts`,
+  `apps/web/modules/dashboard/components/task/{Table,Inspector,Status,Timeline}.vue`,
+  `apps/web/modules/dashboard/components/RunnerMetrics.vue`,
+  `apps/web/modules/dashboard/composables/useLiveOverview.ts`,
+  `apps/web/test/nuxt/components/{TaskInspector,TaskTable}.spec.ts`
+- Delete: `apps/web/modules/dashboard/types/dashboard.ts`
 
 **Interfaces:**
 
@@ -540,7 +603,9 @@ export function navigationEntries(input: {
 
 `pages` lists the routes that exist on the branch, so PR 2 passes `inbox` and `audit`, and PR 5
 adds `tasks` and `repositories`. `useOrganizations().setActive` also calls
-`queryClient.invalidateQueries()` after a successful switch.
+`queryClient.resetQueries()` after a successful switch. `invalidateQueries` would keep the previous
+Organization's rows on screen until the refetch answers, and the stream re-scopes only on its next
+push; Review Focus 2 asks for "at once".
 
 - [ ] **Step 1: Write the failing tests** in `navigation.test.ts`:
 
@@ -560,8 +625,9 @@ it('lists only the pages that exist', () => {
 - [ ] **Step 3: Implement.** `useDashboardOverview` holds the `useQuery` that `index.vue` holds
       today; every caller shares it through the query key. The stream opens once, in
       `app/layouts/default.vue`, through `useDashboardStream`, so a page never opens a second
-      `EventSource`. No module-scope state: it would leak between SSR requests. `live` is
-      `connecting` before the first message.
+      `EventSource`. `useDashboardStream` wraps `useLiveOverview` unchanged, so 2A's sign-out
+      probe and its `/login` redirect stay. No module-scope state: it would leak between SSR
+      requests. `live` is `connecting` before the first message.
 - [ ] **Step 4: Run them.** Same command and `aube run typecheck --filter=@code-zero/web --concurrency=1`. Expected: PASS.
 - [ ] **Step 5: Commit.** `refactor(dashboard): share one overview across the shell`
 
@@ -576,7 +642,8 @@ it('lists only the pages that exist', () => {
   `apps/web/test/nuxt/components/AccountMenu.spec.ts`
 - Delete: `apps/web/modules/auth/components/UserMenu.vue`, `apps/web/test/nuxt/components/UserMenu.spec.ts`,
   `apps/web/modules/organizations/components/Switcher.vue`
-- Modify: `packages/i18n/locales/{en,it}/{dashboard,common}.json`
+- Modify: `packages/i18n/locales/{en,it}/{dashboard,common}.json`, `apps/web/test/e2e/dashboard.spec.ts`
+  (the theme test switches the theme through the account menu, because the sidebar toggle goes)
 
 **Interfaces:**
 
@@ -585,7 +652,10 @@ it('lists only the pages that exist', () => {
 - Produces:
 
 ```ts
-/** Mirrors the server's `roleGrants(role, 'policy', 'write')`: roles are a comma list. */
+/**
+ * Asks `organizationRoles` from `@code-zero/auth/access` (browser-safe by design) whether any role
+ * in the comma list grants `policy: write`, as the server's `roleGrants` does. Never role names.
+ */
 export function managesOrganization(role: string | null): boolean;
 export function useActiveMember(): ComputedRef<{ role: string | null; manages: boolean }>;
 // AccountMenu items, in order (spec: "organization switcher, User settings, theme, language,
@@ -610,7 +680,7 @@ it('opens upward with the Organizations, User settings and Sign out', async () =
   await wrapper.find('button').trigger('click');
   expect(menuLabels()).toEqual(['Acme', 'Northwind', 'User settings', 'Dark theme', 'Italiano', 'Sign out']);
 });
-it('switches the active Organization and drops the cached Tasks', ...); // setActive('org_b') once, then invalidateQueries
+it('switches the active Organization and drops the previous rows at once', ...); // setActive('org_b') once; the org_a row is gone before the org_b answer resolves
 it('switches the language from its entry', ...); // setLocale('it')
 it('shows the role and the Organization under the name', ...); // text 'owner · Acme'
 ```
@@ -631,24 +701,29 @@ it('shows the role and the Organization under the name', ...); // text 'owner ·
 - Modify: `apps/web/modules/shared/components/app/Navbar.vue`, `apps/web/modules/shared/composables/useAppShortcuts.ts`,
   `apps/web/modules/shared/components/app/ShortcutsDialog.vue`, `apps/web/nuxt.config.ts` (`routeRules`),
   `apps/web/test/nuxt/components/ShortcutsDialog.spec.ts`, `apps/web/test/nuxt/pages/settings.spec.ts`
-  (moves to `organization-deployment.spec.ts`), `apps/docs/content/1.guide/13.frontend.md`
-- Create: `apps/web/test/e2e/shell.spec.ts`
+  (moves to `organization-deployment.spec.ts`), `apps/docs/content/1.guide/13.frontend.md`,
+  `16.deployment.md` (it names `/settings`), `README.md`, and every other hit of `rg` for the moved
+  routes over the four docs files (Global Constraints)
+- Create: `apps/web/test/e2e/shell.spec.ts`, `apps/web/test/nuxt/components/LiveIndicator.spec.ts`
 
 **Interfaces:**
 
 - Produces: routes `/organization` (redirects to `/organization/general`),
   `/organization/general`, `/organization/members` (today's Organizations page content),
-  `/organization/deployment` (today's Settings page content), `/settings` redirects to
-  `/settings/profile`. `APP_SHORTCUTS` gains `G I` → `/`, `G L` → `/audit`, `G O` → `/organization`;
-  `G C` keeps `/` and `G A` keeps `/audit`; `G S` opens `/settings/profile`. Labels use glossary
-  terms. `<AppLiveIndicator :state="live" />` shows `Live` with a dot or `Stale`.
+  `/organization/deployment` (today's Settings page content). Until Task 10, `/settings` redirects
+  to `/organization/deployment` and `G S` opens `/organization/deployment`, so `G S` keeps opening
+  the page it opens today. Task 10 creates `/settings/profile` and moves both there.
+  `APP_SHORTCUTS` gains `G I` → `/`, `G L` → `/audit`, `G O` → `/organization`; `G C` keeps `/`
+  and `G A` keeps `/audit`. Labels use glossary terms. `<AppLiveIndicator :state="live" />` shows
+  `Live` with a dot or `Stale`; `connecting` renders no label until the first message, so a page
+  load never flashes `Stale`.
 
 - [ ] **Step 1: Write the failing tests.** `ShortcutsDialog.spec.ts`: the sheet lists
       `g i Inbox`, `g l Audit log`, `g o Organization` and no `Control`. `shell.spec.ts`:
 
 ```ts
 for (const path of ['/', '/audit', '/organization/general', '/organization/members',
-  '/organization/deployment', '/settings/profile']) {
+  '/organization/deployment']) { // Task 10 adds '/settings/profile'
   test(`sends a guest from ${path} to the sign-in page`, async ({ page, goto }) => {
     await mockAuthSession(page, false);
     await goto(path, { waitUntil: 'networkidle' });
@@ -659,8 +734,11 @@ test('opens Inbox with g then i and Audit log with g then l', ...);
 test('opens the drawer on a phone and reaches every entry', ...); // 390×844, 44 px targets
 ```
 
-- [ ] **Step 2: Run them.** `--project nuxt test/nuxt/components/ShortcutsDialog.spec.ts` and the
-      e2e command for `test/e2e/shell.spec.ts`. Expected: FAIL.
+`LiveIndicator.spec.ts`: `live` shows `Live`, `stale` shows `Stale`, `connecting` shows no label.
+
+- [ ] **Step 2: Run them.** `--project nuxt test/nuxt/components/ShortcutsDialog.spec.ts`,
+      `--project nuxt test/nuxt/components/LiveIndicator.spec.ts` and the e2e command for
+      `test/e2e/shell.spec.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** The section pages wrap today's components unchanged; PR 6 rebuilds
       them. `organization.vue` holds a `CzTabs` section nav and `<NuxtPage />`.
 - [ ] **Step 4: Run them.** Same commands. Expected: PASS.
@@ -673,10 +751,14 @@ test('opens the drawer on a phone and reaches every entry', ...); // 390×844, 4
 - Create: `apps/web/modules/account/index.ts` (components prefix `Account`),
   `apps/web/modules/account/components/{Profile,Security,Sessions,Preferences}.vue`,
   `apps/web/app/pages/(dashboard)/settings/[section].vue`, `apps/web/test/nuxt/pages/user-settings.spec.ts`
-- Modify: `apps/web/modules/shared/utils/navigation.ts` (+ test), `apps/web/nuxt.config.ts`,
-  `packages/i18n/locales/{en,it}/auth.json`
-- Delete: `apps/web/modules/shared/components/{LocaleSwitcher,ColorModeToggle}.vue` and their specs
-  once Preferences replaces them
+- Modify: `apps/web/modules/shared/utils/navigation.ts` (+ test), `apps/web/nuxt.config.ts`
+  (`/settings` now redirects to `/settings/profile`; `/settings/**` rule),
+  `apps/web/modules/shared/composables/useAppShortcuts.ts` (`G S` → `/settings/profile`),
+  `apps/web/test/e2e/shell.spec.ts` (`/settings/profile` joins the guest redirect paths),
+  `packages/i18n/locales/{en,it}/auth.json`, and every hit of `rg "/settings"` over the four docs
+  files (Global Constraints)
+- Keep: `apps/web/modules/shared/components/{LocaleSwitcher,ColorModeToggle}.vue`.
+  `apps/web/app/layouts/auth.vue` uses both until Task 32, which deletes them and their specs.
 
 **Interfaces:**
 
@@ -718,9 +800,11 @@ it('revokes another session and keeps the current one', ...);  // revokeSession 
 
 ### Task 11: Copy sweep and pull request 2
 
-- [ ] **Step 1:** `rg -n -i "control plane|operator|board|piano di controllo|operatore|bacheca" packages/i18n/locales/{en,it}/{dashboard,common,auth,organizations}.json`.
-      Expected: no hit. Fix each hit with the glossary term in both locales; update
-      `test/e2e/dashboard.spec.ts` (heading `Inbox`, not `Control Plane`).
+- [ ] **Step 1:** `rg -n -i "control plane|\boperator\b|\bboard\b|piano di controllo|operatore|bacheca" packages/i18n/locales/{en,it}/{dashboard,common,auth,organizations}.json`.
+      `\bboard\b` keeps "Dashboard", the glossary product name, out of the hits. Expected: no
+      hit where a term names the Dashboard or the home. `operator` stays where it names something
+      else, such as an operator token. Fix each naming hit with the glossary term in both
+      locales; update `test/e2e/dashboard.spec.ts` (heading `Inbox`, not `Control Plane`).
 - [ ] **Step 2:** `aube run i18n:report` and `aube run i18n:check --filter=@code-zero/i18n`. Expected: clean.
 - [ ] **Step 3:** Delete the shortcuts no page uses (Global Constraints rule).
 - [ ] **Step 4:** After screenshots with the Task 0 command, routes
@@ -755,16 +839,19 @@ Create with `wt switch --create feat/dashboard-inbox --base origin/feat/dashboar
 export function inboxTasks(tasks: readonly DashboardTask[]): DashboardTask[];
 /** Newest `updatedAt` first, at most `limit` (the Inbox passes 20). */
 export function recentTasks(tasks: readonly DashboardTask[], limit: number): DashboardTask[];
-/** Mirrors `checkOutcome` from @code-zero/shared: exit code 0 passes. */
+/**
+ * Mirrors `checkOutcome` from @code-zero/shared: exit code 0 passes. Only for overview rows:
+ * `DashboardTask` Checks carry no outcome. `tasks.get` answers `TaskDetailCheck.outcome`; use that.
+ */
 export function checkPassed(check: Pick<CheckResult, 'exitCode'>): boolean;
+/** Counts `outcome` when the server sent it (`TaskDetailCheck`), else `checkPassed`. */
 export function checkTally(
-  checks: readonly CheckResult[],
+  checks: readonly (CheckResult & { readonly outcome?: 'pass' | 'fail' })[],
 ): { passed: number; failed: number } | null; // null: no Check
 export function findingTally(
   findings: readonly Finding[],
 ): Record<'accepted' | 'rejected' | 'inconclusive', number>;
-/** Mirrors `primaryFinding`: first accepted, else first, else null. */
-export function leadFinding(findings: readonly Finding[]): Finding | null;
+// No lead Finding helper: the inspector and the Task page lead with `detail.primaryFindingId`.
 /** `#482 Refresh tokens…` from a pull request, `issue #12 …` from an issue, null without a subject. */
 export function subjectLine(
   subject: TaskSubject | undefined,
@@ -788,8 +875,8 @@ it('counts passed and failed Checks and says when there is none', () => {
   expect(checkTally([check(0), check(1), check(124)])).toEqual({ passed: 1, failed: 2 });
   expect(checkTally([])).toBeNull();
 });
+it('counts the outcome the server decided when a Check carries one', ...); // exitCode 1, outcome 'pass' → passed 1
 it('tallies Findings by verdict', ...);
-it('leads with the first accepted Finding', ...);
 it('describes a pull request, an issue and no subject', ...);
 it('adds only Tasks created today', () => {
   expect(todayUsage([usedAt('2026-12-03T08:00', 1000, 0.5), usedAt('2026-12-02T23:00', 9, 9)], new Date('2026-12-03T12:00')))
@@ -814,8 +901,8 @@ it('reads a legacy Task without result, subject or mode', ...); // no throw, nul
 
 **Interfaces:**
 
-- Consumes: `TaskDetail`, `DecisionAccess`, `DecisionRefusal`, `TaskApproval` (2A), `tasks.get`,
-  `approvals.decide`.
+- Consumes: `TaskDetail` (with `primaryFindingId` and `TaskDetailCheck.outcome`), `DecisionAccess`,
+  `DecisionRefusal`, `TaskApproval` (2A), `tasks.get`, `approvals.decide`.
 - Produces:
 
 ```ts
@@ -823,9 +910,23 @@ export type DecisionView =
   | { readonly _tag: 'Open' }
   | { readonly _tag: 'Recorded'; readonly approval: TaskApproval }
   | { readonly _tag: 'Disabled'; readonly reasonKey: string } // i18n key per DecisionRefusal
-  | { readonly _tag: 'None' }; // not-awaiting-review and no approval: no bar
-export function decisionView(access: DecisionAccess): DecisionView;
-export type DecisionFailure = 'forbidden' | 'gone' | 'not-waiting' | 'already-decided' | 'unknown';
+  | { readonly _tag: 'None' }; // not awaiting review and no approval: no bar
+/**
+ * Reads the whole detail, because `decisionAccess` checks authority before the Approval: a
+ * `member` gets `Closed: role` on a decided Task, and the spec asks for the recorded Approval.
+ * Order: `approval` present → Recorded; `decision` Open → Open; `status` not `needs-human` → None;
+ * else `decision` Closed → Disabled with its reason.
+ */
+export function decisionView(
+  detail: Pick<TaskDetail, 'decision' | 'approval' | 'status'>,
+): DecisionView;
+export type DecisionFailure =
+  | 'forbidden'
+  | 'gone'
+  | 'not-waiting'
+  | 'conflict' // a final Approval, or a lost claim; the refetch tells which
+  | 'unavailable' // NOT_IMPLEMENTED: the deployment has no atomic Approval claims
+  | 'unknown';
 export function decisionFailure(error: unknown): DecisionFailure; // ORPCError code → value
 export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): {
   detail: ComputedRef<TaskDetail | undefined>;
@@ -838,25 +939,31 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): {
 ```
 
 `useTaskDecision` refetches `tasks.get` when the overview's `updatedAt` of that Task changes and
-after every `decide`, success or failure.
+after every `decide`, success or failure. After a `conflict`, the refetch decides what shows: a
+recorded Approval shows with no error; a Task still `Open` shows "Another decision is in progress.
+Try again." and enables the controls again. `unavailable` shows its own sentence. The comment
+field has `maxlength="2000"`, the server's limit.
 
 - [ ] **Step 1: Write the failing tests.** `decision.test.ts`:
 
-| `DecisionAccess`                                    | `decisionView`                               |
-| --------------------------------------------------- | -------------------------------------------- |
-| `{ _tag: 'Open' }`                                  | `{ _tag: 'Open' }`                           |
-| `{ _tag: 'Decided', approval }`                     | `{ _tag: 'Recorded', approval }`             |
-| `{ _tag: 'Closed', reason: 'role' }`                | `Disabled`, `dashboard.decision.closed.role` |
-| `{ _tag: 'Closed', reason: 'administrators-only' }` | `Disabled`, `…closed.administratorsOnly`     |
-| `{ _tag: 'Closed', reason: 'not-awaiting-review' }` | `{ _tag: 'None' }`                           |
+| `decision`                                          | `approval` | `status`      | `decisionView`                               |
+| --------------------------------------------------- | ---------- | ------------- | -------------------------------------------- |
+| `{ _tag: 'Open' }`                                  | none       | `needs-human` | `{ _tag: 'Open' }`                           |
+| `{ _tag: 'Decided', approval }`                     | present    | `needs-human` | `{ _tag: 'Recorded', approval }`             |
+| `{ _tag: 'Closed', reason: 'role' }`                | none       | `needs-human` | `Disabled`, `dashboard.decision.closed.role` |
+| `{ _tag: 'Closed', reason: 'administrators-only' }` | none       | `needs-human` | `Disabled`, `…closed.administratorsOnly`     |
+| `{ _tag: 'Closed', reason: 'not-awaiting-review' }` | none       | `completed`   | `{ _tag: 'None' }`                           |
+| `{ _tag: 'Closed', reason: 'role' }` (a member)     | present    | `needs-human` | `{ _tag: 'Recorded', approval }`             |
+| `{ _tag: 'Closed', reason: 'role' }` (a member)     | none       | `completed`   | `{ _tag: 'None' }`                           |
 
-`decisionFailure`: `CONFLICT` → `already-decided`, `PRECONDITION_FAILED` → `not-waiting`,
-`NOT_FOUND` → `gone`, `FORBIDDEN` → `forbidden`, a `TypeError` → `unknown`.
+`decisionFailure`: `CONFLICT` → `conflict`, `NOT_IMPLEMENTED` → `unavailable`,
+`PRECONDITION_FAILED` → `not-waiting`, `NOT_FOUND` → `gone`, `FORBIDDEN` → `forbidden`, a
+`TypeError` → `unknown`.
 `TaskInspector.spec.ts` (mock `$orpc.tasks.get`):
 
 ```ts
 it('shows state, title, repository, pull request, Mode and the facts grid', ...);
-it('lists each Finding with severity and verdict, and each Check with pass or fail', ...);
+it('leads with the Finding the server names and labels each Check by its outcome', ...); // primaryFindingId first; check.outcome
 it('approves with the typed comment', ...);           // approvals.decide({ taskId, decision: 'approved', comment })
 it('disables Approve and Reject for a member and says who decides', async () => {
   // tasks.get → decision { _tag: 'Closed', reason: 'role' }
@@ -865,14 +972,17 @@ it('disables Approve and Reject for a member and says who decides', async () => 
   await wrapper.find('form').trigger('submit');
   expect(decide).not.toHaveBeenCalled();
 });
-it('shows the recorded Approval after a CONFLICT', ...); // decide rejects CONFLICT, refetch → Decided
+it('shows the recorded Approval after a CONFLICT', ...); // decide rejects CONFLICT, refetch → Decided, no error
+it('asks to try again after a CONFLICT that recorded nothing', ...); // refetch → Open: sentence shows, controls enabled
 it('hides Findings, Checks and summary for a Task with no result', ...);
 ```
 
 - [ ] **Step 2: Run them.** Unit and Nuxt commands for both files. Expected: FAIL.
 - [ ] **Step 3: Implement.** Inspector layout from `v-inbox-strip.png`: 320 px column, foot holds
-      `CzTextarea` (comment), `CzButton` Reject (`secondary`) and Approve (`primary`). The
-      `Open Task page` link is added in PR 4. Never render a server error message.
+      `CzTextarea` (comment, `maxlength="2000"`), `CzButton` Reject (`secondary`) and Approve
+      (`primary`). The Findings list starts with the Finding whose id is `detail.primaryFindingId`;
+      each Check shows `check.outcome`. The `Open Task page` link is added in PR 4. Never render a
+      server error message.
 - [ ] **Step 4: Run them.** Same commands. Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(dashboard): decide from the inspector with the server's access`
 
@@ -1044,16 +1154,22 @@ the removed row; without numbers it renders no gutter.
 **Interfaces:**
 
 - Consumes: `fileDiff`, `hunkFor` (Task 16), `findingTally`, `checkTally`, `subjectLine`,
-  `useAge` (PR 3), `TaskDetail` (2A).
+  `useAge` (PR 3), `TaskDetail`, `TaskDetailCheck` (2A).
 - Produces:
 
 ```ts
 // TaskFacts: props { task: TaskDetail }  — id, repository, pull request with author, Mode,
-//   attempts, tokens, updated, `View on GitHub` (subject.details.url or the issue url)
-// TaskFindings: props { findings: readonly Finding[]; selectedId?: string }; emits { select: [id: string] }
+//   attempts, tokens, updated, `View on GitHub`: only for a `PullRequest` subject with
+//   `provider: 'github'` and `details` (details.url), and for an `Issue` subject (its url). The
+//   spec allows no Forge other than GitHub in the UI. URLs come only from the server (https by
+//   contract); the page never builds one.
+// TaskFindings: props { findings: readonly Finding[]; primaryId: string | null; selectedId?: string };
+//   emits { select: [id: string] } — the Finding whose id is `primaryId` (detail.primaryFindingId) leads
 // TaskFileDiff: props { changes: readonly TaskFileChange[]; findings: readonly Finding[]; focus: { path: string; oldLine: number } | null }
-//   one CzDiff per file with `+a -r`; a dashed note per accepted Finding whose files have no change
-// TaskChecks: props { checks: readonly CheckResult[] } — kind (hidden when null), command, pass or fail, duration
+//   one CzDiff per file with `+a -r`; a dashed note per Finding without a change, whatever its
+//   verdict (spec: "A Finding without a change says so in a dashed note")
+// TaskChecks: props { checks: readonly TaskDetailCheck[] } — kind (hidden when null), command,
+//   pass or fail from `check.outcome`, duration
 // TaskLog: props { events: readonly TaskEvent[]; limit?: number } — time, step, message
 ```
 
@@ -1061,11 +1177,13 @@ the removed row; without numbers it renders no gutter.
 
 ```ts
 it('lists each Finding with severity, title, file and line, and verdict', ...); // 'src/auth/session.ts:115'
+it('leads with the Finding the server names', ...);         // primaryId of the rejected Finding → it is first
 it('emits the Finding a Member selects', ...);
 it('scrolls the diff to the row of the focused line', ...); // scrollIntoView spy on [data-old-line="115"]
-it('says so when a Finding has no change', ...);            // dashed note text for src/config/auth.ts:9
-it('labels each Check pass or fail and hides an unknown kind', ...);
+it('says so when a Finding has no change', ...);            // dashed note for src/config/auth.ts:9, also when inconclusive
+it('labels each Check by its outcome and hides an unknown kind', ...);
 it('hides the pull request facts for a Task without a subject', ...);
+it('links to GitHub only for a GitHub pull request with details or an issue', ...); // gitlab subject → no link
 it('renders nothing for a section without data', ...);      // fileChanges [] → no 'Proposed fix' heading
 ```
 
@@ -1092,15 +1210,24 @@ it('renders nothing for a section without data', ...);      // fileChanges [] �
 Copy, from the spec: the result line ("2 Findings accepted, 1 inconclusive. 3 of 3 Checks pass."),
 "Your decision goes to the Audit log with your name.", and for `Disabled` the reason
 ("Owners and admins decide." for `role`; "Only app administrators decide a Task with no
-Organization." for `administrators-only`). Italian in the same commit.
+Organization." for `administrators-only`). Italian in the same commit. The result line drops the
+Checks sentence when no Check ran: 2A stops an inconclusive Task before any write, so a waiting
+Task often has no Checks and no `fileChanges`. Failure copy: `conflict` with a recorded Approval
+shows that Approval and no error; `conflict` with the Task still open shows "Another decision is in
+progress. Try again." and enables the controls; `unavailable` (`NOT_IMPLEMENTED`) says "This
+deployment cannot record decisions yet." The comment field has `maxlength="2000"`.
 
 - [ ] **Step 1: Write the failing tests:**
 
 ```ts
 it('restates the result before the decision', ...);  // text matches the spec sentence for 2 accepted, 1 inconclusive, 3 of 3
+it('leaves out the Checks sentence when no Check ran', ...); // inconclusive, checks [] → no 'Checks pass'
 it('approves once and shows the recorded Approval', ...);
 it('keeps the controls disabled for a member and never calls decide', ...);
-it('shows the recorded Approval when the server answers CONFLICT', ...);
+it('shows the recorded Approval to a member after another Member decided', ...); // Closed role + approval → Recorded
+it('shows the recorded Approval when the server answers CONFLICT', ...); // refetch → Decided, no error
+it('asks to try again when CONFLICT recorded nothing', ...); // refetch → Open, controls enabled
+it('says the deployment cannot record decisions on NOT_IMPLEMENTED', ...);
 it('offers no undo after a decision', ...);           // no button named Approve, Reject or Undo
 it('names the cause when the call fails', ...);       // NOT_FOUND → 'This Task is no longer visible to you.'
 ```
@@ -1125,7 +1252,9 @@ it('names the cause when the call fails', ...);       // NOT_FOUND → 'This Tas
 - Consumes: Tasks 16 to 18, `useTaskDecision`, `AppLiveIndicator`.
 - Produces: breadcrumb `Tasks › <id>` (links to `/` until PR 5 adds `/tasks`), title, `CzStateLabel`,
   `TaskFacts`; two columns from `lg` (Findings and fix left, Checks and log right); one column on a
-  phone; `TaskDecisionBar`. `tasks.get` answering `undefined` renders the Nuxt 404 page.
+  phone; `TaskDecisionBar`. `tasks.get` answering `undefined` renders the Nuxt 404 page. So does
+  `BAD_REQUEST`: `taskIdInput` takes at most 128 characters, so a longer `/tasks/<id>` is refused
+  before any read.
 
 - [ ] **Step 1: Write the failing tests** in `task-page.spec.ts`:
 
@@ -1137,6 +1266,7 @@ test('shows the not-found page for a Task the session cannot read', async ({ pag
   const response = await goto('/tasks/cz_other_org', { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
 });
+test('shows the not-found page for an id longer than 128 characters', ...); // tasks/get answers BAD_REQUEST
 test('renders a legacy Task without empty sections', ...);
 test('keeps the decision bar reachable on a phone', ...); // 390×844, bar in view, buttons 44 px tall
 test('drops the Task after the Organization switch removes it from scope', ...);
@@ -1144,7 +1274,8 @@ test('drops the Task after the Organization switch removes it from scope', ...);
 
 - [ ] **Step 2: Run them.** E2e command for `task-page.spec.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** `tasks.get` runs through `useTaskDecision(route.params.id)`; when it
-      answers `undefined`, call `showError({ statusCode: 404 })`.
+      answers `undefined` or fails with `BAD_REQUEST`, call `showError({ statusCode: 404 })`. Run
+      `rg "/tasks"` over the four docs files (Global Constraints) and update every hit.
 - [ ] **Step 4: Run them.** Same command and `inbox.spec.ts`. Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(dashboard): add the Task page`
 
@@ -1174,23 +1305,30 @@ Create with `wt switch --create feat/dashboard-lists --base origin/feat/dashboar
   `apps/web/test/e2e/tasks.spec.ts`
 - Modify: `apps/web/modules/shared/utils/navigation.ts` callers (`pages` gains `tasks`),
   `useAppShortcuts.ts` (`G T`), the Inbox table foot (link `All Tasks` to `/tasks`), the Task page
-  breadcrumb, `packages/i18n/locales/{en,it}/dashboard.json`
+  breadcrumb, `packages/i18n/locales/{en,it}/dashboard.json`, `apps/web/nuxt.config.ts` (`'/tasks'`
+  rule beside `'/tasks/**'`), and every hit of `rg "/tasks|G T"` over the four docs files (Global
+  Constraints)
 
 **Interfaces:**
 
-- Consumes: `tasks.list(TaskListInput) → TaskPage` (2A Task 14), `TaskTable`.
+- Consumes: `tasks.list(TaskListWireInput) → TaskPage` (2A Task 14), `TaskTable`.
 - Produces:
 
 ```ts
-/** URL query names: repository, state (repeatable), mode (repeatable), from, to, after. Invalid values drop out. */
-export function taskFiltersFromQuery(query: LocationQuery): Omit<TaskListInput, 'limit'>;
-export function queryFromTaskFilters(filters: Omit<TaskListInput, 'limit'>): LocationQueryRaw;
+/**
+ * URL query names: repository, state (repeatable), mode (repeatable), from, to (`YYYY-MM-DD`),
+ * after (the cursor string). Invalid values drop out. `from` and `to` become `createdFrom` and
+ * `createdTo`: the start and the end of that local day, through `toISOString()`.
+ */
+export function taskFiltersFromQuery(query: LocationQuery): Omit<TaskListWireInput, 'limit'>;
+export function queryFromTaskFilters(filters: Omit<TaskListWireInput, 'limit'>): LocationQueryRaw;
 ```
 
-Page: the same `TaskTable`, filters for repository (`CzInput`, exact name), state and Mode
-(`CzCheckbox` groups), date range (two `CzInput type="date"`, converted to the start and end of
-the local day in ISO). 50 rows per page; `Next page` sets `after` to `nextCursor`; `First page`
-clears it. A filter change clears `after`.
+Page: the same `TaskTable`, filters for repository (`CzInput`; sent as typed, because the server
+matches `owner/repo` ignoring case, else the Task's repository label), state and Mode (`CzCheckbox`
+groups; the Mode group offers `observe`, `suggest`, `fix` and `autonomous`), date range (two
+`CzInput type="date"`; the URL keeps `YYYY-MM-DD`). 50 rows per page; `Next page` sets `after` to
+`nextCursor`; `First page` clears it. A filter change clears `after`.
 
 - [ ] **Step 1: Write the failing tests.** `task-filters.test.ts`:
 
@@ -1199,9 +1337,10 @@ it('reads repeated states and Modes from the URL', () => {
   expect(taskFiltersFromQuery({ state: ['needs-human', 'failed'], mode: 'suggest' }))
     .toEqual({ status: ['needs-human', 'failed'], mode: ['suggest'] });
 });
+it('reads every Mode, fix and autonomous included', ...); // mode: ['fix', 'autonomous']
 it('drops unknown states, Modes and malformed dates', ...);
 it('drops a range whose start is after its end', ...); // the server refuses it; the page does not send it
-it('round-trips filters through the URL', ...);         // queryFromTaskFilters ∘ taskFiltersFromQuery
+it('round-trips filters through the URL', ...);         // compares URL with URL and filters with filters, never ISO strings
 ```
 
 `tasks.spec.ts`: a filtered URL calls `tasks/list` with those filters (assert the intercepted
@@ -1268,13 +1407,14 @@ existing forbidden state.
   `apps/web/app/pages/(dashboard)/repositories.vue`, `apps/web/test/nuxt/components/RepositoriesChooser.spec.ts`,
   `apps/web/test/e2e/repositories.spec.ts`
 - Modify: navigation `pages` gains `repositories` and its count, `useAppShortcuts.ts` (`G R`),
-  `apps/web/nuxt.config.ts`, `packages/i18n/locales/{en,it}/organizations.json`
+  `apps/web/nuxt.config.ts`, `packages/i18n/locales/{en,it}/organizations.json`, and every hit of
+  `rg "/repositories|G R"` over the four docs files (Global Constraints)
 
 **Interfaces:**
 
-- Consumes: `organizationRepositories.list`, `.select`, `.remove`, `.setMode` (2A Task 16),
-  `installations.list`, `installations.repositories`, `DashboardCapabilities.installations` (Task 2),
-  `useActiveMember` (Task 8), `afterInstallPath` query `installation` (Task 3).
+- Consumes: `organizationRepositories.list` (any Member), `.select`, `.remove`, `.setMode` (2A
+  Task 16), `installations.list`, `installations.repositories` (owner and admin only: it uses
+  `manager()`), `DashboardCapabilities.installations` (Task 2), `useActiveMember` (Task 8).
 - Produces:
 
 ```ts
@@ -1286,7 +1426,10 @@ export interface RepositoryRow {
   tasksThisWeek: number;
   installation: 'active' | 'suspended' | 'missing';
 }
-/** Tasks match a repository by `subject.owner/subject.repo`; a Task without a subject matches none. */
+/**
+ * Tasks match a repository by `subject.owner/subject.repo`, ignoring case as the server does; a
+ * Task without a subject matches none.
+ */
 export function repositoryRows(input: {
   repositories: readonly SelectedRepositoryView[];
   installations: readonly InstallationView[];
@@ -1295,13 +1438,18 @@ export function repositoryRows(input: {
 }): RepositoryRow[];
 // RepositoriesChooser: props { organizationId: string; installationId?: string }; v-model:open;
 //   emits { chosen: [count: number] } — lists installations.repositories, preselects the chosen ones,
-//   saves through organizationRepositories.select with Mode 'observe' for new ones
+//   saves through organizationRepositories.select with Mode 'observe' for new ones. It mounts and
+//   loads only for a manager (`useActiveMember().manages`).
 ```
 
 Page states: no installation service → `CzEmptyState` "Connect a repository through the CLI or the
 configuration." with a link to the docs page; service but no repository → `CzEmptyState` with a link
 to `/` (the checklist); rows otherwise. Mode change and remove are disabled for a non-manager, with
-the reason. Remove asks in a `CzDialog`. A `?installation=<id>` query opens the chooser for it.
+the reason. Remove asks in a `CzDialog`. A `member` sees the chosen repositories from
+`organizationRepositories.list` only; `installations.repositories` and the chooser never load for
+a member, and `Choose repositories` is disabled with the reason. The page reads no
+`?installation=` query: Organization › Installations opens the chooser directly (Task 27), and
+the onboarding checklist reads the query on `/` (Task 31).
 
 - [ ] **Step 1: Write the failing tests.** `rows.test.ts`:
 
@@ -1309,12 +1457,14 @@ the reason. Remove asks in a `CzDialog`. A `?installation=<id>` query opens the 
 it('joins each repository with its last Task and this week’s count', ...);
 it('marks a repository whose Installation is suspended or gone', ...);
 it('counts no Task without a subject', ...);
+it('matches a Task whose owner and repository differ only in case', ...); // Acme/App ↔ acme/app
 it('counts only Tasks of the last 7 days', ...);
 ```
 
 `RepositoriesChooser.spec.ts`: it lists what the Installation can see, saves the ticked ones with
 Mode `observe`, and shows `BAD_GATEWAY` as "GitHub could not be reached." `repositories.spec.ts`:
-the Mode select calls `organizationRepositories/setMode`; a member sees the controls disabled; with
+the Mode select calls `organizationRepositories/setMode`; a member sees the controls disabled and
+the page never calls `installations/repositories`; with
 `installations: false` in `/api/capabilities` the page shows the CLI path and never calls
 `organizationRepositories/list`; a guest on `/repositories` goes to the sign-in page.
 
@@ -1347,7 +1497,8 @@ Create with `wt switch --create feat/dashboard-organization --base origin/feat/d
 
 - Modify: `apps/web/config/design-route.ts`, `apps/web/test/unit/design-route.test.ts`,
   `apps/web/nuxt.config.ts` (`pages:extend` pushes the child into the `organization` route),
-  `apps/web/app/pages/(dashboard)/organization.vue`
+  `apps/web/app/pages/(dashboard)/organization.vue`, and every hit of `rg "/organization"` over the
+  four docs files (Global Constraints)
 - Create: `apps/web/dev/pages/billing.vue`, `apps/web/modules/organizations/utils/sections.ts`,
   `apps/web/modules/organizations/utils/sections.test.ts`
 
@@ -1380,8 +1531,9 @@ price, no payment control.
 - [ ] **Step 3: Implement.** `organization.vue` renders `CzTabs` from `organizationSections` with
       `import.meta.dev`, the capability and the deployment-settings admin flag the Deployment page
       reads today.
-- [ ] **Step 4: Run them.** Same commands, then `aube run build` and confirm
-      `/organization/billing` answers 404 on `aube exec nuxt preview`. Expected: PASS and 404.
+- [ ] **Step 4: Run them.** Same commands, then the e2e build (Global Constraints) and confirm
+      `/organization/billing` answers 404 on `(cd apps/web && aube exec nuxt preview)`. Expected:
+      PASS and 404.
 - [ ] **Step 5: Commit.** `feat(dashboard): add Organization sections and dev-only Billing`
 
 ### Task 26: General and Members
@@ -1421,19 +1573,25 @@ price, no payment control.
 
 **Interfaces:**
 
-- Consumes: `installations.list`, `installations.start`, `installations.repositories`,
-  `RepositoriesChooser` (Task 23), `useActiveMember`.
-- Produces: one row per Installation: account, `active` or `suspended`, the repositories it
-  grants (count, expandable list), `Choose repositories`. `Install the GitHub App` calls
-  `installations.start` and `navigateTo(url, { external: true })`.
+- Consumes: `installations.list`, `installations.start`, `installations.repositories` (owner and
+  admin only), `organizationRepositories.list` (any Member), `RepositoriesChooser` (Task 23),
+  `useActiveMember`.
+- Produces: one row per Installation: account, `active` or `suspended`, the repositories (count,
+  expandable list), `Choose repositories`. For a manager the list is what the Installation grants;
+  `Choose repositories` opens `RepositoriesChooser` for that Installation directly. For a `member`
+  the list and the count are the chosen repositories of that Installation, from
+  `organizationRepositories.list`; `Choose repositories` is disabled with the reason.
+  `Install the GitHub App` calls `installations.start` and `navigateTo(url, { external: true })`.
 
 - [ ] **Step 1: Write the failing tests.** Rows show account and status; `Install the GitHub App`
       navigates to the URL `start` returns; a member sees the button disabled with "Ask an owner or
-      admin to install the GitHub App"; without the capability the section is absent from the tabs
-      (Task 25) and the route shows the CLI path.
+      admin to install the GitHub App"; a member sees the chosen repositories and never calls
+      `installations.repositories`; `Choose repositories` opens the chooser for a manager; without
+      the capability the section is absent from the tabs (Task 25) and the route shows the CLI
+      path.
 - [ ] **Step 2: Run them.** Nuxt command. Expected: FAIL.
-- [ ] **Step 3: Implement** on `CzDataTable` and `CzButton`. The granted repositories load on
-      expand through `installations.repositories`, one query per Installation.
+- [ ] **Step 3: Implement** on `CzDataTable` and `CzButton`. For a manager the granted repositories
+      load on expand through `installations.repositories`, one query per Installation.
 - [ ] **Step 4: Run them.** Same command. Expected: PASS.
 - [ ] **Step 5: Commit.** `feat(dashboard): show Installations under Organization`
 
@@ -1549,14 +1707,22 @@ it('shows one step on a deployment without the installation service', ...); // S
 
 Copy, from the spec and `v-empty-checklist.png`: "Nothing needs you yet. Set up <Organization> in 3
 steps.", "<n> of 3 done", step titles "Install the GitHub App", "Choose repositories", "Wait for
-the first Task"; step 2 says new repositories start in Mode `observe`; step 3 says a Task appears
-when a pull request opens or updates in a chosen repository; read-only: "Ask an owner or admin to
-install the GitHub App"; self-hosted: "Connect a repository through the CLI or the configuration."
-with a link to the docs page.
+the first Task"; step 2 says new repositories start in Mode `observe`; step 3 says "Tasks start
+once a runner is connected." with a link to the deployment guide (`/guide/deployment`), and never
+promises that a Task will appear; read-only: "Ask an owner or admin to install the GitHub App";
+self-hosted: "Connect a repository through the CLI or the configuration." with a link to the docs
+page.
+
+Step 3 on the managed cloud is out of 2B's scope (pre-flight F10). The webhook refuses every
+delivery without `CODE_ZERO_CHECKOUT_PATH`, so the managed cloud runs no Task after a pull request
+today; giving it a checkout is runtime work. The anti-goal forbids a screen that claims a missing
+capability, hence the copy above. The plan opens no GitHub issue for it; the pull request 7 body
+states the gap.
 
 - [ ] **Step 1: Write the failing tests.** `InboxChecklist.spec.ts`: the current step holds the one
       `primary` button; done steps show a check and no button; a member sees no enabled button and
-      the read-only sentence; `SelfHosted` shows one step and the docs link. `onboarding.spec.ts`:
+      the read-only sentence; `SelfHosted` shows one step and the docs link; step 3 shows the
+      runner sentence and its docs link, and no text that a Task will appear. `onboarding.spec.ts`:
       scenario `empty` shows `0 of 3 done`; `?installation=42` opens the chooser; after a chosen
       repository the checklist shows `2 of 3 done`; the Dashboard navigation stays usable.
 - [ ] **Step 2: Run them.** Nuxt and e2e commands. Expected: FAIL.
@@ -1577,6 +1743,8 @@ The spec's non-goals give these pages "the new layout and copy only". They hold 
   `apps/web/test/nuxt/pages/{login,signup,two-factor,invite}.spec.ts`, `apps/web/test/e2e/auth.spec.ts`,
   `packages/i18n/locales/{en,it}/auth.json`, `apps/web/uno.config.ts`, `apps/web/test/unit/uno-shortcuts.test.ts`,
   `packages/ui/src/uno.ts` and `packages/ui/src/uno.test.ts` (only per the Global Constraints rule)
+- Delete: `apps/web/modules/shared/components/{LocaleSwitcher,ColorModeToggle}.vue` and their specs,
+  once `auth.vue` no longer uses them (Task 10 kept them for it)
 
 **Interfaces:**
 
@@ -1595,7 +1763,8 @@ The spec's non-goals give these pages "the new layout and copy only". They hold 
 
 - [ ] **Step 1:** After screenshots with the Task 0 routes, plus `/` with a member scenario.
 - [ ] **Step 2:** Run the required checks. Ask the owner, then open the pull request onto
-      `feat/dashboard-organization` with the `pr` skill.
+      `feat/dashboard-organization` with the `pr` skill. The body states the managed-cloud gap of
+      onboarding step 3 (Task 31).
 
 ---
 
@@ -1627,12 +1796,14 @@ The spec's non-goals give these pages "the new layout and copy only". They hold 
 
 Plan 2A interfaces the UI needs but 2A does not provide. 2B works around each one as stated.
 
-1. `checkOutcome` and `primaryFinding` sit in `@code-zero/shared`, whose index imports
-   `node:crypto`, so the browser cannot import them. 2B mirrors them in `task-view.ts` (Task 12).
-   A client-safe subpath export in 2A would remove the copy.
+1. `checkOutcome` sits in `@code-zero/shared`, whose index imports `node:crypto`, so the browser
+   cannot import it. `tasks.get` answers `primaryFindingId` and `checks[].outcome`, so the
+   inspector and the Task page derive neither. Overview rows (`DashboardTask`) carry Checks without
+   an outcome; for them only, `task-view.ts` mirrors `checkOutcome` in `checkPassed` (Task 12). An
+   `outcome` on overview Checks, or a client-safe subpath export, would remove the copy.
 2. A Task has no link to its `organization_repository` row. Repositories joins on
-   `subject.owner/subject.repo` (Task 23), so a Task without a subject counts for no repository.
-   `TaskListInput.repository` does not say what it matches; 2B sends an exact repository name.
+   `subject.owner/subject.repo` without case (Task 23), so a Task without a subject counts for no
+   repository.
 3. `FindingLocation` does not say whether its lines are base or changed lines. 2B assumes base
    lines (Task 16) and states it in PR 4.
 4. `DashboardOverview` carries all-time tokens and spend only. The header's "today" figures are
@@ -1652,6 +1823,8 @@ Spec gaps, with the call 2B makes:
 2. "`Choose repositories` opens the existing selection from the Installation": no selection UI
    exists. Task 23 builds `RepositoriesChooser`.
 3. "The existing `g` shortcuts stay": `g s` pointed at the Deployment settings that move under
-   Organization. Task 9 points `g s` at User settings and adds `g o` for Organization.
+   Organization. Task 9 adds `g o` for Organization and keeps `g s` on the Deployment settings at
+   their new route; Task 10 points `g s` at User settings. The shortcut stays; its target moved
+   with the page.
 4. The GitHub App callback keeps `/onboarding/github/callback` from the 2026-11-08 onboarding
    design, because the App configuration names it.

@@ -185,8 +185,9 @@ and Esc closes it; the queue is a dense table with state labels.
   `installations.complete` flow.
 - Step 2, Choose repositories, uses `organizationRepositories.select`. New repositories start in
   Mode `observe`.
-- Step 3, Wait for the first Task, explains that a Task appears when a pull request opens or
-  updates in a chosen repository.
+- Step 3, Wait for the first Task, explains that Tasks start once a runner is connected, with a
+  link to the docs. It does not promise that a Task will appear: on the managed cloud the webhook
+  runs no Task until the runtime gives it a checkout.
 - The steps derive from data (an Installation exists, a repository is chosen, a Task of the
   Organization exists), so the checklist needs no stored progress.
 - A `member` sees the steps read-only, with "Ask an owner or admin to install the GitHub App".
