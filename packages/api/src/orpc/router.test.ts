@@ -1412,6 +1412,14 @@ describe('rpc audit trail', () => {
         }).audit.list({}),
       ),
     ).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      {
+        actor: { type: 'user', id: 'dev@example.test' },
+        action: 'audit.list',
+        outcome: 'denied',
+        reason: ADMIN_ERROR,
+      },
+    ]);
   });
 
   it('filters the trail by actor and action for an administrator', async () => {
@@ -1497,6 +1505,9 @@ describe('rpc audit trail', () => {
         }).audit.list({ actor: 'dev@example.test', action: 'approval.decided' }),
       ),
     ).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      { action: 'audit.list', outcome: 'denied', reason: ADMIN_ERROR },
+    ]);
   });
 
   it('answers the first page for a bare audit.list()', async () => {
@@ -1516,6 +1527,9 @@ describe('rpc audit trail', () => {
     // A token that could read the trail could read its own use back; reading is a person's
     // surface, reached with a session.
     await expect(instrumented(() => operator().audit.list({}))).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      { action: 'audit.list', outcome: 'denied', reason: ADMIN_ERROR },
+    ]);
   });
 
   it('refuses an unauthenticated reader', async () => {
@@ -1663,10 +1677,54 @@ describe('rpc repositories', () => {
         }).repositories.list(),
       ),
     ).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      {
+        actor: { type: 'user', id: 'dev@example.test' },
+        action: 'repository.list',
+        outcome: 'denied',
+        reason: ADMIN_ERROR,
+      },
+    ]);
   });
 
-  it('refuses an operator token, which may run work but not configure what it may run against', () => {
-    return expect(instrumented(() => operator().repositories.list())).rejects.toThrow(ADMIN_ERROR);
+  it('refuses an operator token, which may run work but not configure what it may run against', async () => {
+    await expect(instrumented(() => operator().repositories.list())).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      { action: 'repository.list', outcome: 'denied', reason: ADMIN_ERROR },
+    ]);
+  });
+
+  it('records the repository a refused save or removal named', async () => {
+    await repositories.save({ checkoutPath: '/srv/checkouts/acme-app' });
+    const [saved] = await repositories.list();
+    const nonAdministrator = client({
+      auth: betterAuth({ email: 'dev@example.test', role: 'member' }),
+      reqHeaders: new Headers(),
+    });
+
+    await expect(
+      instrumented(() =>
+        nonAdministrator.repositories.save({ checkoutPath: '/srv/checkouts/other' }),
+      ),
+    ).rejects.toThrow(ADMIN_ERROR);
+    await expect(
+      instrumented(() => nonAdministrator.repositories.remove({ id: saved?.id ?? '' })),
+    ).rejects.toThrow(ADMIN_ERROR);
+
+    expect(audited.events).toMatchObject([
+      {
+        action: 'repository.save',
+        outcome: 'denied',
+        target: { type: 'repository', id: '/srv/checkouts/other' },
+      },
+      {
+        action: 'repository.remove',
+        outcome: 'denied',
+        target: { type: 'repository', id: saved?.id },
+      },
+    ]);
+    // The refusal changed nothing.
+    await expect(repositories.list()).resolves.toHaveLength(1);
   });
 
   it('refuses an unauthenticated caller', async () => {

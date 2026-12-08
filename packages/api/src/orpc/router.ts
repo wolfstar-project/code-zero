@@ -140,12 +140,26 @@ const repositoryInput = z.object({
   pollEnabled: z.boolean().optional(),
 });
 
-/** Every procedure below requires the app-wide administrator role, the same gate `audit.list` uses. */
-function requireRepositoryAdmin(context: RpcContext): RepositoryAdmin {
-  if (!context.principal?.admin)
-    throw new ORPCError('FORBIDDEN', {
-      message: 'Configuring repositories requires the admin role',
+const REPOSITORY_ADMIN_REFUSAL = 'Configuring repositories requires the admin role';
+
+/**
+ * Every procedure below requires the app-wide administrator role, the same gate `audit.list` uses.
+ * The refusal is audited under `action`, with the repository the call named as its target.
+ * A deployment with no repository store is a missing capability, not a refusal, so it is not.
+ */
+function requireRepositoryAdmin(
+  context: RpcContext & { readonly principal: Principal },
+  action: string,
+  target?: { readonly type: string; readonly id: string },
+): RepositoryAdmin {
+  if (!context.principal.admin) {
+    useLogger().audit.deny(REPOSITORY_ADMIN_REFUSAL, {
+      actor: principalActor(context.principal),
+      action,
+      ...(target === undefined ? {} : { target }),
     });
+    throw new ORPCError('FORBIDDEN', { message: REPOSITORY_ADMIN_REFUSAL });
+  }
   if (!context.repositories)
     throw new ORPCError('NOT_IMPLEMENTED', {
       message: 'This deployment keeps no repository store',
@@ -256,7 +270,9 @@ export const rpcRouter = {
             'Answers only the Tasks the caller may read; a filter narrows them and never widens ' +
             'them. `repository` matches `owner/repo` of the pull request or issue, ignoring case, ' +
             'or the label of a Task with neither. `status` and `mode` take one value or several. ' +
-            '`createdFrom` and `createdTo` are inclusive ISO timestamps. Pass `nextCursor` back as ' +
+            '`mode` is `observe`, `suggest`, `fix` or `autonomous`. `createdFrom` and `createdTo` ' +
+            'are inclusive ISO 8601 dates and times with `Z` or an offset, such as ' +
+            '`2026-08-09T00:00:00Z`; a date alone is refused. Pass `nextCursor` back as ' +
             '`cursor` for the next page. `limit` is 1 to 100, 50 by default.',
         }),
       )
@@ -379,7 +395,7 @@ export const rpcRouter = {
           summary: 'List configured repositories',
         }),
       )
-      .handler(({ context }) => requireRepositoryAdmin(context).list()),
+      .handler(({ context }) => requireRepositoryAdmin(context, 'repository.list').list()),
     /**
      * Add a repository, or update the one already claiming this checkout path.
      *
@@ -398,7 +414,11 @@ export const rpcRouter = {
       )
       .input(repositoryInput)
       .handler(async ({ input, context }) => {
-        const repositories = requireRepositoryAdmin(context);
+        // The raw path, as the caller sent it: resolving happens only once the caller may save.
+        const repositories = requireRepositoryAdmin(context, 'repository.save', {
+          type: 'repository',
+          id: input.checkoutPath,
+        });
         // Resolved the same way `mayTargetRepository` resolves a future `tasks.create` request
         // (`context.ts`), so `/srv/app` and `/srv/app/../app` are the same stored path rather than
         // an allow-list miss or a duplicate row for the same checkout.
@@ -425,7 +445,10 @@ export const rpcRouter = {
       )
       .input(z.object({ id: z.string().min(1) }))
       .handler(async ({ input, context }) => {
-        const repositories = requireRepositoryAdmin(context);
+        const repositories = requireRepositoryAdmin(context, 'repository.remove', {
+          type: 'repository',
+          id: input.id,
+        });
         const removed = await repositories.remove(input.id);
         useLogger().audit({
           actor: principalActor(context.principal),
@@ -465,10 +488,14 @@ export const rpcRouter = {
       )
       .input(auditListInput)
       .handler(async ({ input, context }) => {
-        if (!context.principal.admin)
-          throw new ORPCError('FORBIDDEN', {
-            message: 'Reading the audit log requires the admin role',
+        if (!context.principal.admin) {
+          const reason = 'Reading the audit log requires the admin role';
+          useLogger().audit.deny(reason, {
+            actor: principalActor(context.principal),
+            action: 'audit.list',
           });
+          throw new ORPCError('FORBIDDEN', { message: reason });
+        }
         if (!context.auditLog)
           throw new ORPCError('NOT_IMPLEMENTED', {
             message: 'This deployment keeps no audit log',
