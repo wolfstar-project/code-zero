@@ -110,7 +110,14 @@ export const taskListInput = z
   })
   .prefault({});
 
+/** `tasks.list`'s input after parsing: `cursor` decoded, `limit` defaulted. */
 export type TaskListInput = z.infer<typeof taskListInput>;
+
+/**
+ * `tasks.list`'s input as a caller sends it: `cursor` is the `nextCursor` string of the
+ * previous page and `limit` is optional. Type a page's query state with this one.
+ */
+export type TaskListWireInput = z.input<typeof taskListInput>;
 
 /** One page of `tasks.list`. */
 export interface TaskPage {

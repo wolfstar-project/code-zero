@@ -139,6 +139,7 @@ export {
   taskListInput,
   type TaskCursor,
   type TaskListInput,
+  type TaskListWireInput,
   type TaskPage,
 } from './task-query.js';
 export { decisionAccess, type DecisionAccess, type DecisionRefusal } from './approval-access.js';

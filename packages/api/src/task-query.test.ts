@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pageTasks, taskListInput } from './task-query.js';
+import { pageTasks, taskListInput, type TaskListWireInput } from './task-query.js';
 import type { DashboardTask, TaskSubject } from './types.js';
 
 const T1 = '2026-08-09T10:00:00.000Z';
@@ -167,6 +167,21 @@ describe('pageTasks', () => {
 });
 
 describe('taskListInput', () => {
+  it("takes the previous page's nextCursor as the caller sends it", () => {
+    const tasks = [task('cz_1', { createdAt: T1 }), task('cz_2', { createdAt: T2 })];
+    const first = pageTasks(tasks, taskListInput.parse({ limit: 1 }));
+    // The string a client holds from the previous answer, with no decoding on its side.
+    const wire: TaskListWireInput = {
+      limit: 1,
+      ...(first.nextCursor ? { cursor: first.nextCursor } : {}),
+    };
+
+    const second = pageTasks(tasks, taskListInput.parse(wire));
+
+    expect(second.tasks.map((entry) => entry.id)).toEqual(['cz_1']);
+    expect(second.nextCursor).toBeNull();
+  });
+
   it('refuses a range whose start is after its end', () => {
     expect(taskListInput.safeParse({ createdFrom: T2, createdTo: T1 }).success).toBe(false);
   });
