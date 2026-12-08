@@ -233,7 +233,10 @@ export type StoredTaskReport =
 /** Where a store sends a {@link StoredTaskReport}. */
 export type StoredTaskReporter = (report: StoredTaskReport) => void;
 
-/** The default reporter: one warning line on the server log, with the key and the field paths. */
+/**
+ * One warning line on the server log, with the key and the field paths. The stores use it through
+ * {@link reportOnce}, so a record is not reported again on every list.
+ */
 export function warnStoredTask(report: StoredTaskReport): void {
   const fields = describeProblems(report.problems);
   console.warn(
@@ -241,6 +244,38 @@ export function warnStoredTask(report: StoredTaskReport): void {
       ? `[tasks] ${report.key} is not a Task this version can read, so it is hidden: ${fields}`
       : `[tasks] ${report.key} reads without these fields: ${fields}`,
   );
+}
+
+/** How many reported records {@link reportOnce} remembers by default. */
+const REPORTED_RECORDS = 4_096;
+
+/**
+ * A reporter that passes each report on once.
+ *
+ * A store lists every record each time the event stream pushes, so without this one unreadable
+ * record would fill the log. A report repeats only when the same key fails on other fields, for
+ * example after the record changed shape. The memory is bounded: past `capacity` records it
+ * forgets the one reported least recently, which may then be reported again.
+ */
+export function reportOnce(
+  report: StoredTaskReporter,
+  options: { capacity?: number } = {},
+): StoredTaskReporter {
+  const capacity = options.capacity ?? REPORTED_RECORDS;
+  const reported = new Set<string>();
+  return (entry) => {
+    const fingerprint = [entry._tag, entry.key, describeProblems(entry.problems)].join('\n');
+    if (reported.delete(fingerprint)) {
+      reported.add(fingerprint);
+      return;
+    }
+    reported.add(fingerprint);
+    if (reported.size > capacity) {
+      const oldest = reported.values().next().value;
+      if (oldest !== undefined) reported.delete(oldest);
+    }
+    report(entry);
+  };
 }
 
 /** `status (invalid_value), result.checks.0.exitCode (invalid_type)`. */

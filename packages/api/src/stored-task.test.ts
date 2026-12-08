@@ -6,7 +6,12 @@ import {
   type KeyValueStorage,
   type StoredTask,
 } from './control-plane.js';
-import { parseStoredTask, type StoredTaskRead, type StoredTaskReport } from './stored-task.js';
+import {
+  parseStoredTask,
+  reportOnce,
+  type StoredTaskRead,
+  type StoredTaskReport,
+} from './stored-task.js';
 
 const TIMESTAMP = '2026-11-20T10:00:00.000Z';
 
@@ -201,7 +206,7 @@ describe('parseStoredTask', () => {
     expect(read._tag).toBe('Read');
     expect(taskOf(read)?.id).toBe('cz_legacy');
     expect(taskOf(read)).not.toHaveProperty('subject');
-    expect(read._tag === 'Read' && read.dropped.map((problem) => problem.path)).toEqual([
+    expect(read._tag === 'Read' && read.dropped.map((entry) => entry.path)).toEqual([
       'subject._tag',
     ]);
   });
@@ -305,5 +310,54 @@ describe('a store that reads a record it cannot parse', () => {
     expect(failure).toBeInstanceOf(Error);
     expect(String(failure)).toContain('status (invalid_value)');
     expect(String(failure)).not.toContain('archived-by-a-newer-version');
+  });
+});
+
+/** A problem with the field at `path`. */
+function problem(path: string) {
+  return { path, code: 'invalid_value' };
+}
+
+/** A refusal of the record at `key` for its status. */
+function refusal(key: string): StoredTaskReport {
+  return { _tag: 'Refused', key, problems: [problem('status')] };
+}
+
+describe('reportOnce', () => {
+  const refusedAs = (status: string) => ({ ...LEGACY_RECORD, id: 'cz_refused', status });
+
+  it('reports a refused record once, however often the store lists it', async () => {
+    const reports: StoredTaskReport[] = [];
+    const store = new PersistentTaskStore(
+      storageWith({ 'tasks:cz_refused': refusedAs('archived') }),
+      [],
+      undefined,
+      reportOnce((report) => reports.push(report)),
+    );
+    await store.list();
+    await store.list();
+    await store.get('cz_refused');
+    expect(reports).toHaveLength(1);
+  });
+
+  it('reports a record again when it fails on other fields', () => {
+    const reports: StoredTaskReport[] = [];
+    const report = reportOnce((entry) => reports.push(entry));
+    report({ _tag: 'Refused', key: 'tasks:a', problems: [problem('status')] });
+    report({ _tag: 'Refused', key: 'tasks:a', problems: [problem('status')] });
+    report({ _tag: 'Refused', key: 'tasks:a', problems: [problem('mode')] });
+    report({ _tag: 'Dropped', key: 'tasks:a', problems: [problem('mode')] });
+    expect(reports.map((entry) => [entry._tag, entry.problems[0]?.path])).toEqual([
+      ['Refused', 'status'],
+      ['Refused', 'mode'],
+      ['Dropped', 'mode'],
+    ]);
+  });
+
+  it('remembers at most `capacity` records, forgetting the oldest first', () => {
+    const reports: StoredTaskReport[] = [];
+    const report = reportOnce((entry) => reports.push(entry), { capacity: 2 });
+    for (const key of ['tasks:a', 'tasks:b', 'tasks:c', 'tasks:c', 'tasks:a']) report(refusal(key));
+    expect(reports.map((entry) => entry.key)).toEqual(['tasks:a', 'tasks:b', 'tasks:c', 'tasks:a']);
   });
 });

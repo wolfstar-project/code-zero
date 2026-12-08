@@ -138,6 +138,7 @@ export { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-
 export { FileKeyValueStorage } from './storage.js';
 export { taskFileChanges, type TaskFileChange } from './file-changes.js';
 export {
+  reportOnce,
   type StoredTaskProblem,
   type StoredTaskReport,
   type StoredTaskReporter,

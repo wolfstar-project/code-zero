@@ -11,6 +11,7 @@ import {
 import {
   describeProblems,
   parseStoredTask,
+  reportOnce,
   warnStoredTask,
   type StoredTaskReporter,
 } from './stored-task.js';
@@ -128,13 +129,13 @@ export class PersistentTaskStore implements TaskStore {
 
   /**
    * @param report Hears of every stored record a read or a write could not take in full. Defaults
-   *   to a warning on the server log.
+   *   to a warning on the server log, once per record and failure.
    */
   constructor(
     private readonly storage: KeyValueStorage,
     private readonly secrets: readonly string[] = secretValuesFromEnvironment(),
     approvalClaims?: ApprovalClaims,
-    private readonly report: StoredTaskReporter = warnStoredTask,
+    private readonly report: StoredTaskReporter = reportOnce(warnStoredTask),
   ) {
     this.approvalClaims = approvalClaims ?? conditionalClaims(storage);
   }
@@ -404,7 +405,7 @@ export class MemoryTaskStore implements TaskStore {
   readonly records = new Map<string, StoredTask>();
 
   /** @param report Hears of every record a read or a write could not take in full. */
-  constructor(private readonly report: StoredTaskReporter = warnStoredTask) {}
+  constructor(private readonly report: StoredTaskReporter = reportOnce(warnStoredTask)) {}
 
   async get(id: string): Promise<StoredTask | undefined> {
     const record = this.records.get(id);
