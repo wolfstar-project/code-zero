@@ -1414,6 +1414,104 @@ describe('rpc audit trail', () => {
     ).rejects.toThrow(ADMIN_ERROR);
   });
 
+  it('filters the trail by actor and action for an administrator', async () => {
+    await auditLog.append(auditRecord('audit_1', '2026-08-09T10:00:00.000Z'));
+    await auditLog.append({
+      ...auditRecord('audit_2', '2026-08-09T10:00:01.000Z'),
+      actor: { type: 'user', id: 'dev@example.test' },
+    });
+    await auditLog.append({
+      ...auditRecord('audit_3', '2026-08-09T10:00:02.000Z'),
+      action: 'repository.saved',
+    });
+    await auditLog.append(auditRecord('audit_4', '2026-08-09T10:00:03.000Z'));
+    const administrator = client({
+      auth: betterAuth({ email: 'ops@example.test', role: 'admin' }),
+      reqHeaders: new Headers(),
+    });
+
+    const first = await instrumented(() =>
+      administrator.audit.list({
+        actor: 'ops@example.test',
+        action: 'approval.decided',
+        limit: 1,
+      }),
+    );
+    const second = await instrumented(() =>
+      administrator.audit.list({
+        actor: 'ops@example.test',
+        action: 'approval.decided',
+        limit: 1,
+        cursor: first.nextCursor!,
+      }),
+    );
+
+    expect(first.events.map((entry) => entry.id)).toEqual(['audit_4']);
+    expect(second).toMatchObject({ events: [{ id: 'audit_1' }], nextCursor: null });
+  });
+
+  it('reads the filters and the page size from query parameters over the REST transport', async () => {
+    await auditLog.append(auditRecord('audit_1', '2026-08-09T10:00:00.000Z'));
+    await auditLog.append({
+      ...auditRecord('audit_2', '2026-08-09T10:00:01.000Z'),
+      actor: { type: 'user', id: 'dev@example.test' },
+    });
+    await auditLog.append(auditRecord('audit_3', '2026-08-09T10:00:02.000Z'));
+    const handler = new OpenAPIHandler(rpcRouter);
+    const context = {
+      store,
+      auditLog,
+      principal: { name: 'ops@example.test', kind: 'session', modes: [], admin: true },
+    } as const;
+    const query = 'actor=ops%40example.test&action=approval.decided&limit=1';
+
+    const { response } = await instrumented(() =>
+      handler.handle(new Request(`http://localhost/audit-logs?${query}`), { context }),
+    );
+    expect(response?.status).toBe(200);
+    const page = z
+      .object({ events: z.array(z.object({ id: z.string() })), nextCursor: z.string() })
+      .parse(await response?.json());
+    const cursor = encodeURIComponent(page.nextCursor);
+    const { response: next } = await instrumented(() =>
+      handler.handle(new Request(`http://localhost/audit-logs?${query}&cursor=${cursor}`), {
+        context,
+      }),
+    );
+
+    expect(page.events.map((entry) => entry.id)).toEqual(['audit_3']);
+    await expect(next?.json()).resolves.toMatchObject({
+      events: [{ id: 'audit_1' }],
+      nextCursor: null,
+    });
+  });
+
+  it('refuses a signed-in reader who is not an administrator, whatever the filters', async () => {
+    await auditLog.append(auditRecord('audit_1', '2026-08-09T10:00:00.000Z'));
+
+    await expect(
+      instrumented(() =>
+        client({
+          auth: betterAuth({ email: 'dev@example.test', role: 'member' }),
+          reqHeaders: new Headers(),
+        }).audit.list({ actor: 'dev@example.test', action: 'approval.decided' }),
+      ),
+    ).rejects.toThrow(ADMIN_ERROR);
+  });
+
+  it('answers the first page for a bare audit.list()', async () => {
+    await auditLog.append(auditRecord('audit_1', '2026-08-09T10:00:00.000Z'));
+
+    await expect(
+      instrumented(() =>
+        client({
+          auth: betterAuth({ email: 'ops@example.test', role: 'admin' }),
+          reqHeaders: new Headers(),
+        }).audit.list(),
+      ),
+    ).resolves.toMatchObject({ events: [{ id: 'audit_1' }], nextCursor: null });
+  });
+
   it('refuses an operator token, which the trail records rather than serves', async () => {
     // A token that could read the trail could read its own use back; reading is a person's
     // surface, reached with a session.

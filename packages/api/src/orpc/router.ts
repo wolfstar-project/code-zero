@@ -17,7 +17,7 @@ import {
   DECISION_REFUSAL_MESSAGES,
   decisionAccess,
 } from '../approval-access.js';
-import type { AuditLogStore } from '../audit.js';
+import { auditListInput, type AuditLogStore } from '../audit.js';
 import type { TaskStore } from '../control-plane.js';
 import { scopedOverview, toDashboardTask, toTaskDetail } from '../dashboard.js';
 import { taskFileChanges } from '../file-changes.js';
@@ -453,16 +453,15 @@ export const rpcRouter = {
           method: 'GET',
           path: '/audit-logs',
           tags: ['Audit'],
-          summary: 'Read the append-only audit trail, newest first',
+          summary: 'Read the append-only audit trail, newest first, one page at a time',
+          description:
+            'Requires the admin role. `actor` matches the `actor.id` of a record exactly, and ' +
+            '`action` matches its `action` exactly. Filters combine with AND. Pass `nextCursor` ' +
+            'back as `cursor`, with the same filters, for the next page. `limit` is 1 to 200, ' +
+            '50 by default. Sign-in records are not in this trail, so no filter reaches them.',
         }),
       )
-      .input(
-        z.object({
-          limit: z.number().int().positive().optional(),
-          /** The storage key of the last record read; the next page starts strictly after it. */
-          cursor: z.string().min(1).optional(),
-        }),
-      )
+      .input(auditListInput)
       .handler(async ({ input, context }) => {
         if (!context.principal.admin)
           throw new ORPCError('FORBIDDEN', {
@@ -477,6 +476,8 @@ export const rpcRouter = {
         return context.auditLog.list({
           ...(input.limit === undefined ? {} : { limit: input.limit }),
           ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+          ...(input.actor === undefined ? {} : { actor: input.actor }),
+          ...(input.action === undefined ? {} : { action: input.action }),
         });
       }),
   },

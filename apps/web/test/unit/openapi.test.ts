@@ -50,3 +50,19 @@ describe('the generated spec', () => {
     ]);
   });
 });
+
+describe('the generated audit-logs path', () => {
+  it('documents the audit.list filters as query parameters', async () => {
+    const generator = new OpenAPIGenerator({ converters: [new ZodToJsonSchemaConverter()] });
+    const spec = await generator.generate(rpcRouter, {
+      base: { info: { title: 'Code Zero control plane', version: '0.3.0' } },
+    });
+    const list = spec.paths?.['/audit-logs']?.get;
+    expect(list?.parameters?.map((parameter) => 'name' in parameter && parameter.name)).toEqual([
+      'actor',
+      'action',
+      'cursor',
+      'limit',
+    ]);
+  });
+});

@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { now, redactSecrets, secretValuesFromEnvironment } from '@code-zero/shared';
 import { auditOnly, drainPlugin, enricherPlugin, auditEnricher } from 'evlog';
 import type { AuditFields, DrainFn, EvlogPlugin } from 'evlog';
+import { z } from 'zod';
 
 import type { KeyValueStorage } from './control-plane.js';
 
@@ -58,11 +59,53 @@ export interface AuditLogStore {
 export interface AuditLogQuery {
   limit?: number;
   cursor?: string;
+  /** Only the records whose `actor.id` is exactly this. */
+  actor?: string;
+  /** Only the records whose `action` is exactly this. */
+  action?: string;
 }
 
 const AUDIT_PREFIX = 'audit:';
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
+/** Longer than an email address, a token name or a system actor id. */
+const MAX_ACTOR_LENGTH = 256;
+/** Longer than any dotted action name the procedures record. */
+const MAX_ACTION_LENGTH = 128;
+/** The prefix, an ISO instant with an offset, the separator and a long minted or derived id. */
+const MAX_CURSOR_LENGTH = 512;
+/**
+ * A page size as the REST transport sends it, 1 to 200: every query parameter arrives as text.
+ * Kept in step with {@link MAX_PAGE_SIZE}.
+ */
+const PAGE_SIZE_TEXT = /^(?:[1-9]\d?|1\d\d|200)$/u;
+
+/**
+ * The input of `audit.list`.
+ *
+ * - `actor` matches the `actor.id` of a record exactly: an email address for a session, a token
+ *   name for an operator token, `github-webhook` for a refused delivery.
+ * - `action` matches the `action` of a record exactly, for example `approval.decided`.
+ * - `cursor` is the `nextCursor` of the previous page, read with the same filters.
+ * - `limit` is the page size, 1 to 200, 50 by default.
+ *
+ * Filters combine with AND. A bare call, with no input at all, answers the first page with no
+ * filter. The filters apply to the records this trail holds; sign-in records are not among them.
+ */
+export const auditListInput = z
+  .object({
+    actor: z.string().min(1).max(MAX_ACTOR_LENGTH).optional(),
+    action: z.string().min(1).max(MAX_ACTION_LENGTH).optional(),
+    /** The storage key of the last record read; the next page starts strictly after it. */
+    cursor: z.string().min(1).max(MAX_CURSOR_LENGTH).optional(),
+    limit: z
+      .union([
+        z.number().int().min(1).max(MAX_PAGE_SIZE),
+        z.string().regex(PAGE_SIZE_TEXT).transform(Number),
+      ])
+      .optional(),
+  })
+  .prefault({});
 
 /**
  * Audit records persisted through the same provider-neutral storage layer as task history.
@@ -98,21 +141,14 @@ export class PersistentAuditLogStore implements AuditLogStore {
   }
 
   async list(options: AuditLogQuery = {}): Promise<AuditLogPage> {
-    const limit = pageSize(options.limit);
     // `getKeys` still enumerates every audit key, which is the honest limit of a KV backend with
-    // no range scan. Only the requested page is hydrated, so the expensive part stays bounded;
-    // if the log ever outgrows key enumeration, an indexed store is the answer, not a bigger page.
+    // no range scan. Records are hydrated one batch at a time and only until the page is full, so
+    // the expensive part stays bounded; if the log ever outgrows key enumeration, an indexed
+    // store is the answer, not a bigger page.
     const keys = (await this.storage.getKeys(AUDIT_PREFIX)).toSorted().toReversed();
-    // The cursor is the storage key of the last record served, so the next page starts strictly
-    // after it. An unknown cursor yields -1 + 1 = 0, restarting from the newest record rather
-    // than failing: a stale cursor is a client that fell behind, not an error worth a 4xx.
-    const start = options.cursor ? keys.indexOf(options.cursor) + 1 : 0;
-    const page = keys.slice(start, start + limit);
-    const records = await Promise.all(page.map((key) => this.storage.getItem(key)));
-    return {
-      events: records.map(migrateLegacyActor).filter(isAuditEvent),
-      nextCursor: start + limit < keys.length ? (page.at(-1) ?? null) : null,
-    };
+    return scanPage(keys, options, (batch) =>
+      Promise.all(batch.map((key) => this.storage.getItem(key))),
+    );
   }
 }
 
@@ -129,19 +165,62 @@ export class MemoryAuditLogStore implements AuditLogStore {
   }
 
   async list(options: AuditLogQuery = {}): Promise<AuditLogPage> {
-    const limit = pageSize(options.limit);
-    const ordered = this.records
-      .map((event) => ({ key: auditStorageKey(event), event }))
-      .toSorted((left, right) => right.key.localeCompare(left.key));
-    const start = options.cursor
-      ? ordered.findIndex((entry) => entry.key === options.cursor) + 1
-      : 0;
-    const page = ordered.slice(start, start + limit);
-    return {
-      events: page.map((entry) => structuredClone(entry.event)),
-      nextCursor: start + limit < ordered.length ? (page.at(-1)?.key ?? null) : null,
-    };
+    const byKey = new Map(this.records.map((event) => [auditStorageKey(event), event]));
+    // Plain code-unit order, the order the persistent store sorts its keys in.
+    const keys = [...byKey.keys()].toSorted().toReversed();
+    return scanPage(keys, options, async (batch) =>
+      batch.map((key) => structuredClone(byKey.get(key))),
+    );
   }
+}
+
+/**
+ * One page of the trail: the records after `query.cursor` that match its filters, newest first.
+ *
+ * Both stores page through this one function, so a test against the memory adapter says something
+ * about the one production runs. `keys` are storage keys, newest first. `hydrate` loads the
+ * records of a batch of them, in the same order.
+ *
+ * The scan stops as soon as the page is full. `nextCursor` is the key of the last record served,
+ * so the next page starts strictly after it, and is null once no key is left to scan. A page with
+ * a filter can therefore be shorter than `limit` only on the last page, and a cursor never skips or
+ * repeats a match. A record that fails {@link isAuditEvent} matches no query.
+ */
+async function scanPage(
+  keys: readonly string[],
+  query: AuditLogQuery,
+  hydrate: (batch: readonly string[]) => Promise<readonly unknown[]>,
+): Promise<AuditLogPage> {
+  const limit = pageSize(query.limit);
+  const filtered = query.actor !== undefined || query.action !== undefined;
+  // Without a filter every valid record is served, so a batch of `limit` keys fills the page. A
+  // filter may skip most of them, so it reads larger batches rather than one round trip per key.
+  const batchSize = filtered ? MAX_PAGE_SIZE : limit;
+  // The cursor is the storage key of the last record served. An unknown cursor yields -1 + 1 = 0,
+  // restarting from the newest record rather than failing: a stale cursor is a client that fell
+  // behind, not an error worth a 4xx.
+  const start = query.cursor ? keys.indexOf(query.cursor) + 1 : 0;
+  const events: AuditEvent[] = [];
+  let lastServed = -1;
+  for (let offset = start; offset < keys.length && events.length < limit; offset += batchSize) {
+    const records = await hydrate(keys.slice(offset, offset + batchSize));
+    for (const [index, record] of records.entries()) {
+      const event = migrateLegacyActor(record);
+      if (!isAuditEvent(event) || !matchesQuery(event, query)) continue;
+      events.push(event);
+      lastServed = offset + index;
+      if (events.length === limit) break;
+    }
+  }
+  const unscanned = events.length === limit && lastServed < keys.length - 1;
+  return { events, nextCursor: unscanned ? (keys[lastServed] ?? null) : null };
+}
+
+function matchesQuery(event: AuditEvent, query: AuditLogQuery): boolean {
+  return (
+    (query.actor === undefined || event.actor.id === query.actor) &&
+    (query.action === undefined || event.action === query.action)
+  );
 }
 
 export interface AuditLogPipelineOptions {

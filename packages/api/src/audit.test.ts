@@ -2,6 +2,7 @@ import type { AuditFields, DrainContext } from 'evlog';
 import { describe, expect, it } from 'vitest';
 
 import {
+  auditListInput,
   auditLogDrain,
   MemoryAuditLogStore,
   memoryWebhookRefusalClaims,
@@ -50,6 +51,11 @@ function event(id: string, occurredAt: string, overrides: Partial<AuditEvent> = 
 /** `exactOptionalPropertyTypes` rejects an explicit `undefined`, so an absent cursor is omitted. */
 function cursorOf(cursor: string | null): { cursor?: string } {
   return cursor ? { cursor } : {};
+}
+
+/** The fields of an approval decision by `actor`. */
+function decided(actor: AuditEvent['actor']): Partial<AuditEvent> {
+  return { actor, action: 'approval.decided' };
 }
 
 /** Fixed instants, never a wall clock: the ordering assertions below are the point of the test. */
@@ -121,6 +127,114 @@ describe.each([
     const page = await store.list();
 
     expect(page.events.map((entry) => entry.id).toSorted()).toEqual(['audit_1', 'audit_2']);
+  });
+
+  describe('filters', () => {
+    const OPS = { type: 'user', id: 'ops@example.test' } as const;
+    const DEV = { type: 'user', id: 'dev@example.test' } as const;
+
+    /** Three records by `ops@example.test` and two by `dev@example.test`, appended out of order. */
+    async function seeded(): Promise<AuditLogStore> {
+      const store: AuditLogStore = create();
+      await store.append(event('audit_4', '2026-08-09T10:00:03.000Z', decided(DEV)));
+      await store.append(event('audit_1', FIRST, decided(OPS)));
+      await store.append(event('audit_5', '2026-08-09T10:00:04.000Z', { actor: OPS }));
+      await store.append(event('audit_2', SECOND, { actor: DEV }));
+      await store.append(event('audit_3', THIRD, decided(OPS)));
+      return store;
+    }
+
+    it('lists only the records of one actor, newest first', async () => {
+      const store = await seeded();
+
+      const page = await store.list({ actor: 'dev@example.test' });
+
+      expect(page.events.map((entry) => entry.id)).toEqual(['audit_4', 'audit_2']);
+      expect(page.nextCursor).toBeNull();
+    });
+
+    it('pages through the records of one action without skipping or repeating one', async () => {
+      const store = await seeded();
+
+      const first = await store.list({ action: 'approval.decided', limit: 1 });
+      const second = await store.list({
+        action: 'approval.decided',
+        limit: 1,
+        ...cursorOf(first.nextCursor),
+      });
+      const third = await store.list({
+        action: 'approval.decided',
+        limit: 1,
+        ...cursorOf(second.nextCursor),
+      });
+
+      expect(first.events.map((entry) => entry.id)).toEqual(['audit_4']);
+      expect(first.nextCursor).not.toBeNull();
+      expect(second.events.map((entry) => entry.id)).toEqual(['audit_3']);
+      expect(third.events.map((entry) => entry.id)).toEqual(['audit_1']);
+      // `audit_1` is the oldest record, so no key is left to scan.
+      expect(third.nextCursor).toBeNull();
+    });
+
+    it('combines the actor and the action', async () => {
+      const store = await seeded();
+
+      const page = await store.list({ actor: 'ops@example.test', action: 'approval.decided' });
+
+      expect(page.events.map((entry) => entry.id)).toEqual(['audit_3', 'audit_1']);
+    });
+
+    it('answers an empty last page for a filter that matches nothing', async () => {
+      const store = await seeded();
+
+      await expect(store.list({ actor: 'nobody@example.test' })).resolves.toEqual({
+        events: [],
+        nextCursor: null,
+      });
+      await expect(store.list({ action: 'repository.removed', limit: 1 })).resolves.toEqual({
+        events: [],
+        nextCursor: null,
+      });
+    });
+
+    it('matches the actor id exactly, not a part of it or another case', async () => {
+      const store = await seeded();
+
+      await expect(store.list({ actor: 'dev' })).resolves.toEqual({ events: [], nextCursor: null });
+      await expect(store.list({ actor: 'DEV@example.test' })).resolves.toEqual({
+        events: [],
+        nextCursor: null,
+      });
+    });
+  });
+});
+
+describe('auditListInput', () => {
+  it('accepts a bare call', () => {
+    expect(auditListInput.parse(undefined)).toEqual({});
+  });
+
+  it('accepts the filters and the page size as REST query text', () => {
+    expect(
+      auditListInput.parse({ actor: 'ops@example.test', action: 'approval.decided', limit: '20' }),
+    ).toEqual({ actor: 'ops@example.test', action: 'approval.decided', limit: 20 });
+  });
+
+  it.each([
+    { limit: 0 },
+    { limit: 201 },
+    { limit: 2.5 },
+    { limit: 'ten' },
+    { limit: '0' },
+    { limit: '201' },
+    { actor: '' },
+    { actor: 'x'.repeat(257) },
+    { action: '' },
+    { action: 'x'.repeat(129) },
+    { cursor: '' },
+    { cursor: 'x'.repeat(513) },
+  ])('refuses a page size, a filter or a cursor outside its bounds: %j', (input) => {
+    expect(auditListInput.safeParse(input).success).toBe(false);
   });
 });
 
