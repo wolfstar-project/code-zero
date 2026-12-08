@@ -70,6 +70,12 @@ export interface SelectedRepositoryView {
   mode: 'observe' | 'suggest';
 }
 
+/** A Mode change on a selected repository: the repository as written, and the Mode it replaced. */
+export interface RepositoryModeChange {
+  previousMode: 'observe' | 'suggest';
+  repository: SelectedRepositoryView;
+}
+
 /** One repository to select, named by the provider's id and nothing else. */
 export interface RepositoryChoice {
   externalId: string;
@@ -107,12 +113,15 @@ export interface InstallationStore {
   }): Promise<SelectedRepositoryView[]>;
   listRepositories(organizationId: string): Promise<SelectedRepositoryView[]>;
   removeRepository(organizationId: string, id: string): Promise<boolean>;
-  /** The repository with its new Mode, or null when this organization holds no such repository. */
+  /**
+   * The repository with its new Mode and the Mode the write replaced, read in the same atomic
+   * step. Null when this organization holds no such repository.
+   */
   setRepositoryMode(
     organizationId: string,
     id: string,
     mode: 'observe' | 'suggest',
-  ): Promise<SelectedRepositoryView | null>;
+  ): Promise<RepositoryModeChange | null>;
 }
 
 /** Everything the installation procedures need, handed over by the composition root. */

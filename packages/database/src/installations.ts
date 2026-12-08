@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 
 import type { Schema } from './schema/index.js';
@@ -346,32 +346,56 @@ export async function removeOrganizationRepository(
   return rows.length > 0;
 }
 
+/** A Mode change: the repository as written, and the Mode the row held when it was written. */
+export interface OrganizationRepositoryModeChange {
+  previousMode: OrganizationRepositoryMode;
+  repository: OrganizationRepositoryRecord;
+}
+
 /**
  * Change the Mode of a selected repository, only in the organization that holds it.
  *
  * Null for an id that does not exist and for one another organization holds alike, so the answer
  * does not reveal which repositories exist. Only the two modes that cannot write are accepted.
+ *
+ * One statement reads the old Mode and writes the new one. The `old` CTE locks the row, so a
+ * concurrent change waits, and the Mode it answers is the one this write replaced.
  */
 export async function setOrganizationRepositoryMode(
   database: InstallationDatabase,
   organizationId: string,
   id: string,
   mode: OrganizationRepositoryMode,
-): Promise<OrganizationRepositoryRecord | null> {
+): Promise<OrganizationRepositoryModeChange | null> {
   if (!isMode(mode)) {
     throw new Error('Unsupported repository mode: only observe and suggest are accepted');
   }
+  const old = database.$with('old').as(
+    database
+      .select({ id: organizationRepository.id, previousMode: organizationRepository.mode })
+      .from(organizationRepository)
+      .where(
+        and(
+          eq(organizationRepository.id, id),
+          eq(organizationRepository.organizationId, organizationId),
+        ),
+      )
+      .for('update'),
+  );
   const [row] = await database
+    .with(old)
     .update(organizationRepository)
     .set({ mode, updatedAt: new Date() })
-    .where(
-      and(
-        eq(organizationRepository.id, id),
-        eq(organizationRepository.organizationId, organizationId),
-      ),
-    )
-    .returning();
-  return row ? toRepository(row) : null;
+    .from(old)
+    .where(eq(organizationRepository.id, old.id))
+    .returning({ ...getTableColumns(organizationRepository), previousMode: old.previousMode });
+  if (!row) return null;
+  const { previousMode, ...repository } = row;
+  return {
+    // A hand-edited value reads as the mode that cannot write, as `toRepository` reads it.
+    previousMode: isMode(previousMode) ? previousMode : 'observe',
+    repository: toRepository(repository),
+  };
 }
 
 function toInstallation(row: typeof forgeInstallation.$inferSelect): InstallationRecord {

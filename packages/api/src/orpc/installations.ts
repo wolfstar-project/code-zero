@@ -244,8 +244,8 @@ export async function removeOrganizationRepository(
  * `organizationRepositories.setMode`: change how un-requested work may run on a selected repository.
  *
  * An id the organization does not hold answers `NOT_FOUND`, whether it exists elsewhere or not, so
- * the answer does not reveal another organization's selection. The Mode it replaces is read first,
- * so the trail records the change and not only its result.
+ * the answer does not reveal another organization's selection. The store answers the Mode the
+ * write replaced in the same atomic step, so the trail records the change and not only its result.
  */
 export async function setOrganizationRepositoryMode(
   context: InstallationContext,
@@ -253,14 +253,8 @@ export async function setOrganizationRepositoryMode(
 ): Promise<SelectedRepositoryView> {
   const { service } = await manager(context, 'repository.mode', input.organizationId);
   const actor = principalActor(context.principal);
-  // The Mode as a value, read before the write: a store may hand back the record it then changes.
-  const previousMode = (await service.store.listRepositories(input.organizationId)).find(
-    (repository) => repository.id === input.id,
-  )?.mode;
-  const updated = previousMode
-    ? await service.store.setRepositoryMode(input.organizationId, input.id, input.mode)
-    : null;
-  if (!previousMode || !updated) {
+  const change = await service.store.setRepositoryMode(input.organizationId, input.id, input.mode);
+  if (!change) {
     useLogger().audit({
       actor,
       action: 'repository.mode.changed',
@@ -273,9 +267,14 @@ export async function setOrganizationRepositoryMode(
     actor,
     action: 'repository.mode.changed',
     outcome: 'success',
-    target: { type: 'repository', id: input.id, mode: updated.mode, previousMode },
+    target: {
+      type: 'repository',
+      id: input.id,
+      mode: change.repository.mode,
+      previousMode: change.previousMode,
+    },
   });
-  return updated;
+  return change.repository;
 }
 
 async function visibleRepositories(

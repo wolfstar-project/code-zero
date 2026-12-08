@@ -108,6 +108,7 @@ export {
   type InstallationView,
   type InstalledAccount,
   type RepositoryChoice,
+  type RepositoryModeChange,
   type SelectedRepositoryView,
   type VisibleRepository,
 } from './installations.js';

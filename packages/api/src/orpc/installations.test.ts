@@ -161,8 +161,9 @@ function memoryStore(members: Map<string, Map<string, OrganizationMembership>>) 
         (candidate) => candidate.id === id && candidate.organizationId === organizationId,
       );
       if (!row) return Promise.resolve(null);
+      const previousMode = row.mode;
       row.mode = mode;
-      return Promise.resolve(row);
+      return Promise.resolve({ previousMode, repository: { ...row } });
     },
   };
   return { store, installations, repositories };
@@ -629,6 +630,11 @@ describe('organizationRepositories.setMode', () => {
       ),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(result.memory.repositories[0]?.mode).toBe('observe');
+    expect(audited.events.at(-1)).toMatchObject({
+      action: 'repository.mode.changed',
+      outcome: 'failure',
+      target: { type: 'repository', id: repository.id },
+    });
   });
 
   it('refuses a writable mode at the wire', async () => {

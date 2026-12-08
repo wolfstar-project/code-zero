@@ -329,9 +329,29 @@ describe('setOrganizationRepositoryMode', () => {
 
     await expect(
       setOrganizationRepositoryMode(database, 'org-a', repository.id, 'suggest'),
-    ).resolves.toMatchObject({ id: repository.id, externalId: '701', mode: 'suggest' });
+    ).resolves.toMatchObject({
+      previousMode: 'observe',
+      repository: { id: repository.id, externalId: '701', mode: 'suggest' },
+    });
     const listed = await listOrganizationRepositories(database, 'org-a');
     expect(listed.find((r) => r.id === repository.id)?.mode).toBe('suggest');
+  });
+
+  it('answers as the previous Mode the value the row holds when the write happens', async () => {
+    const repository = await chosen('704');
+    // Another writer changes the row after this caller last read it.
+    await database
+      .update(organizationRepository)
+      .set({ mode: 'suggest' })
+      .where(eq(organizationRepository.id, repository.id));
+
+    const change = await setOrganizationRepositoryMode(database, 'org-a', repository.id, 'observe');
+
+    expect(change?.previousMode).toBe('suggest');
+    expect(change?.repository.mode).toBe('observe');
+    await expect(
+      setOrganizationRepositoryMode(database, 'org-a', repository.id, 'suggest'),
+    ).resolves.toMatchObject({ previousMode: 'observe', repository: { mode: 'suggest' } });
   });
 
   it("answers null for another Organization's repository and leaves it unchanged", async () => {
