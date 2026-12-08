@@ -2,6 +2,7 @@ import { checkKinds } from '@code-zero/shared';
 import { z } from 'zod';
 
 import type { StoredTask } from './control-plane.js';
+import type { TaskSubject } from './types.js';
 
 const runMode = z.enum(['observe', 'suggest', 'fix', 'autonomous']);
 const verdict = z.enum(['accepted', 'rejected', 'inconclusive']);
@@ -194,6 +195,26 @@ const storedTask = z.object({
     )
     .exactOptional(),
 });
+
+/** `T` without `readonly` at any depth, so two types compare by their keys and values only. */
+type Writable<T> = T extends readonly (infer Item)[]
+  ? Writable<Item>[]
+  : T extends object
+    ? { -readonly [Key in keyof T]: Writable<T[Key]> }
+    : T;
+
+/** `true` only when `A` and `B` hold the same keys, optional ones included, at every depth. */
+type Same<A, B> =
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the identity check needs it
+  (<T>() => T extends Writable<A> ? 1 : 2) extends <T>() => T extends Writable<B> ? 1 : 2
+    ? true
+    : false;
+
+// Every save passes through `storedTask`, and `z.object` drops each key it does not name. A field
+// added to `StoredTask`, `TaskResult` or `EvidenceBundle` but not to the schema would vanish on
+// the next save. These two lines fail the type check when the schema and the types drift apart.
+true satisfies Same<Omit<z.output<typeof storedTask>, 'subject'>, Omit<StoredTask, 'subject'>>;
+true satisfies Same<z.output<typeof subject>, TaskSubject>;
 
 /** One field of a stored record that did not parse: where it is and why, never its value. */
 export interface StoredTaskProblem {
