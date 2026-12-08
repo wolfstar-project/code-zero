@@ -52,11 +52,18 @@ describe('taskFileChanges', () => {
         {
           path: 'a.ts',
           contentBase64: b64('new'),
-          base: { _tag: 'Unavailable', reason: 'The file is larger than 512 KiB at HEAD.' },
+          base: {
+            _tag: 'Unavailable',
+            reason: 'The file is larger than 512 KiB at the base commit.',
+          },
         },
       ]),
     ).toEqual([
-      { _tag: 'Unavailable', path: 'a.ts', reason: 'The file is larger than 512 KiB at HEAD.' },
+      {
+        _tag: 'Unavailable',
+        path: 'a.ts',
+        reason: 'The file is larger than 512 KiB at the base commit.',
+      },
     ]);
   });
 

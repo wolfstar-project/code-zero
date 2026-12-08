@@ -536,6 +536,13 @@ async function gitIn(directory: string, ...args: string[]): Promise<void> {
   if (outcome.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${outcome.stderr}`);
 }
 
+/** The commit `resolveBase` captured, failing the test when it captured none. */
+async function capturedCommit(runner: LocalRunner): Promise<string> {
+  const base = await runner.resolveBase();
+  if (base._tag !== 'Commit') throw new Error(`no base commit: ${base.reason}`);
+  return base.id;
+}
+
 describe('readBase', () => {
   beforeEach(async () => {
     await gitIn(root, 'init', '--quiet');
@@ -545,48 +552,75 @@ describe('readBase', () => {
   });
 
   it('reads the committed content of a file the change modified', async () => {
+    const runner = new LocalRunner(root);
+    const commit = await capturedCommit(runner);
     await writeFile(join(root, 'src', 'user.ts'), 'export const user = 1;\n', 'utf8');
-    await expect(new LocalRunner(root).readBase('src/user.ts')).resolves.toEqual({
+    await expect(runner.readBase('src/user.ts', commit)).resolves.toEqual({
+      _tag: 'Text',
+      content: 'export const user = null;\n',
+    });
+  });
+
+  it('keeps the captured commit when a later commit moves HEAD', async () => {
+    const runner = new LocalRunner(root);
+    const commit = await capturedCommit(runner);
+    await writeFile(join(root, 'src', 'user.ts'), 'export const user = 1;\n', 'utf8');
+    await gitIn(root, 'commit', '--quiet', '-am', 'a Check that commits');
+    await expect(runner.readBase('src/user.ts', commit)).resolves.toEqual({
       _tag: 'Text',
       content: 'export const user = null;\n',
     });
   });
 
   it('reports a file the change created as absent', async () => {
+    const runner = new LocalRunner(root);
+    const commit = await capturedCommit(runner);
     await writeFile(join(root, 'src', 'new.ts'), 'export {};\n', 'utf8');
-    await expect(new LocalRunner(root).readBase('src/new.ts')).resolves.toEqual({
-      _tag: 'Absent',
-    });
+    await expect(runner.readBase('src/new.ts', commit)).resolves.toEqual({ _tag: 'Absent' });
   });
 
   it('reports a binary file as unavailable', async () => {
-    await expect(new LocalRunner(root).readBase('src/image.bin')).resolves.toMatchObject({
-      _tag: 'Unavailable',
-    });
+    const runner = new LocalRunner(root);
+    await expect(
+      runner.readBase('src/image.bin', await capturedCommit(runner)),
+    ).resolves.toMatchObject({ _tag: 'Unavailable' });
   });
 
   it('reports a file above 512 KiB as unavailable', async () => {
     await writeFile(join(root, 'src', 'large.txt'), 'a'.repeat(512 * 1024 + 1), 'utf8');
     await gitIn(root, 'add', '.');
     await gitIn(root, 'commit', '--quiet', '-m', 'large');
-    await expect(new LocalRunner(root).readBase('src/large.txt')).resolves.toMatchObject({
-      _tag: 'Unavailable',
-    });
+    const runner = new LocalRunner(root);
+    await expect(
+      runner.readBase('src/large.txt', await capturedCommit(runner)),
+    ).resolves.toMatchObject({ _tag: 'Unavailable' });
   });
 
-  it('reports every file as unavailable in a checkout without a commit', async () => {
+  it('captures no base commit in a checkout without a commit', async () => {
     const unborn = await mkdtemp(join(tmpdir(), 'code-zero-runner-unborn-'));
-    await gitIn(unborn, 'init', '--quiet');
-    await writeFile(join(unborn, 'a.ts'), 'export {};\n', 'utf8');
-    await expect(new LocalRunner(unborn).readBase('a.ts')).resolves.toMatchObject({
-      _tag: 'Unavailable',
-    });
+    try {
+      await gitIn(unborn, 'init', '--quiet');
+      await expect(new LocalRunner(unborn).resolveBase()).resolves.toMatchObject({
+        _tag: 'Unavailable',
+      });
+    } finally {
+      await rm(unborn, { recursive: true, force: true });
+    }
   });
 
   it('refuses paths outside the checkout and inside git metadata', async () => {
     const runner = new LocalRunner(root);
-    await expect(runner.readBase('../x')).rejects.toThrow('Path escapes repository');
-    await expect(runner.readBase('.git/config')).rejects.toThrow('Path escapes repository');
+    const commit = await capturedCommit(runner);
+    await expect(runner.readBase('../x', commit)).rejects.toThrow('Path escapes repository');
+    await expect(runner.readBase('.git/config', commit)).rejects.toThrow('Path escapes repository');
+  });
+
+  it('refuses a base that is not a full commit id before invoking git', async () => {
+    const { runner: process, calls } = recordingProcess();
+    await expect(
+      new LocalRunner(root, { process }).readBase('src/user.ts', 'HEAD'),
+    ).rejects.toThrow('commit id');
+    expect(calls).toEqual([]);
   });
 });
 

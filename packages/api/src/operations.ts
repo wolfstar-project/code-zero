@@ -15,7 +15,6 @@ import {
   createRunner,
   LocalRunner,
   runnerOptionsFromPolicy,
-  type Runner,
   type RunnerPool,
 } from '@code-zero/runner';
 import {
@@ -63,6 +62,7 @@ import {
   type TaskStore,
 } from './control-plane.js';
 import { runExecution, scheduleLimits, type RunPolicy } from './settings.js';
+import { snapshotChangedFiles } from './snapshot.js';
 import { claudeCodeProcessSpawner, claudeCodeRefusalReason } from './subscription-isolation.js';
 import { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-owner.js';
 
@@ -299,11 +299,13 @@ export async function runTask(
         let result: TaskResult;
         let snapshot: ChangedFileSnapshot[] | undefined;
         try {
+          // Resolved before the agent runs: a Check that commits would move HEAD under the diff.
+          const base = await runner.resolveBase();
           result = await agent.run(input);
           // Captured through the run's own boundary before the lease is released, so publication
           // later reads exactly what the run verified, never whatever the checkout holds by then.
           if (result.changedFiles.length > 0)
-            snapshot = await snapshotChangedFiles(runner, result.changedFiles);
+            snapshot = await snapshotChangedFiles(runner, result.changedFiles, base);
         } finally {
           if (lease) await options.runnerPool?.release(lease.id);
         }
@@ -1056,30 +1058,6 @@ function checkoutRepositoryMismatch(
   )
     return `The event claims repository ${issue.owner}/${issue.repo}, but the checkout tracks ${identity.owner}/${identity.repo}.`;
   return null;
-}
-
-/**
- * Read each changed file's final content, and its content at `HEAD`, through the run's own boundary.
- *
- * The snapshot is captured the moment a run finishes, while the runner's lease is still held, so a
- * later publication reads exactly what the run verified rather than whatever the checkout holds by
- * the time someone gets around to publishing it — a window where the working tree could have been
- * mutated and the change would be published with corrupted contents.
- */
-async function snapshotChangedFiles(
-  runner: Runner,
-  paths: readonly string[],
-): Promise<ChangedFileSnapshot[]> {
-  const files: ChangedFileSnapshot[] = [];
-  for (const path of paths) {
-    const contentBase64 = (await runner.exists(path))
-      ? Buffer.from(await runner.readBytes(path)).toString('base64')
-      : null;
-    // The base is `HEAD`: the pull-request head for a webhook Task. A CLI Task over uncommitted
-    // edits shows those edits inside its diff.
-    files.push({ path, contentBase64, base: await runner.readBase(path) });
-  }
-  return files;
 }
 
 function repositoryLabel(input: ReviewInput): string {

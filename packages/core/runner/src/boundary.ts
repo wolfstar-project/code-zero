@@ -62,17 +62,27 @@ export interface Runner {
   readBytes(path: string): Promise<Uint8Array>;
   exists(path: string): Promise<boolean>;
   /**
-   * What the file held at the checkout's `HEAD` commit, before the change under way.
-   *
-   * Reads the git object, never the working tree. Text above 512 KiB, binary content, and a
-   * checkout without a `HEAD` commit answer `Unavailable`. A path outside the checkout or inside
-   * `.git` rejects with {@link PathEscapeError}.
+   * The commit the checkout's `HEAD` names now. Resolve it once, when a Task starts, and read every
+   * base from it: a Check that commits moves `HEAD`, and the base must not move with it.
    */
-  readBase(path: string): Promise<BaseContent>;
+  resolveBase(): Promise<BaseCommit>;
+  /**
+   * What the file held at `commit`, a full id from {@link resolveBase}.
+   *
+   * Reads the git object, never the working tree. Text above 512 KiB and binary content answer
+   * `Unavailable`. A path outside the checkout or inside `.git` rejects with
+   * {@link PathEscapeError}, and a `commit` that is not a full commit id rejects too.
+   */
+  readBase(path: string, commit: string): Promise<BaseContent>;
   write(path: string, content: string): Promise<void>;
   check(command: string, timeoutMs: number): Promise<CheckResult>;
   changedFiles(): Promise<string[]>;
 }
+
+/** The commit a Task's bases are read from, or why the checkout has none. */
+export type BaseCommit =
+  | { readonly _tag: 'Commit'; readonly id: string }
+  | { readonly _tag: 'Unavailable'; readonly reason: string };
 
 /** Selects a committed pull-request diff instead of the default working-tree diff. */
 export interface RepositoryContextOptions {
@@ -100,6 +110,8 @@ const MAX_BASE_BYTES = 512 * 1024;
 const TREE_ENTRY =
   /^(?<mode>\d{6}) (?<type>[a-z]+) (?<object>[0-9a-f]{40,64}) +(?<size>\d+|-)\t(?<path>.*)$/su;
 const COMMIT_SHA = /^[0-9a-f]{7,64}$/i;
+// A full object id: SHA-1 (40) or SHA-256 (64), as `rev-parse --verify` prints it.
+const FULL_COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 // `diff --git` headers only ever start a line at column zero; every content line carries a
 // one-character prefix, so this boundary cannot fire inside a patch body.
 const FILE_PATCH_BOUNDARY = /\n(?=diff --git )/;
@@ -168,26 +180,33 @@ export abstract class RepositoryBoundary implements Runner {
     }
   }
 
-  async readBase(path: string): Promise<BaseContent> {
+  async resolveBase(): Promise<BaseCommit> {
+    const head = await this.git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
+    const id = head.stdout.trim();
+    if (head.exitCode !== 0 || !FULL_COMMIT_ID.test(id))
+      return { _tag: 'Unavailable', reason: 'git could not resolve HEAD.' };
+    return { _tag: 'Commit', id };
+  }
+
+  async readBase(path: string, commit: string): Promise<BaseContent> {
+    if (!FULL_COMMIT_ID.test(commit))
+      throw new Error('A base must be read from a full commit id resolved by resolveBase');
     if (!isRepositoryRelativePath(path))
       throw new PathEscapeError(path, 'not a repository-relative path');
     const root = await this.rootRealPath();
     assertInside(root, resolve(root, path), path);
-    const head = await this.git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
-    if (head.exitCode !== 0)
-      return { _tag: 'Unavailable', reason: 'The checkout has no HEAD commit.' };
     // Literal pathspecs: a path such as `*.ts` names one file, never a pattern of files.
     const listing = await this.git([
       '--literal-pathspecs',
       'ls-tree',
       '-l',
       '-z',
-      'HEAD',
+      commit,
       '--',
       path,
     ]);
     if (listing.exitCode !== 0)
-      return { _tag: 'Unavailable', reason: 'git could not list the file at HEAD.' };
+      return { _tag: 'Unavailable', reason: 'git could not list the file at the base commit.' };
     const entry = listing.stdout
       .split('\0')
       .map((line) => TREE_ENTRY.exec(line)?.groups)
@@ -195,10 +214,10 @@ export abstract class RepositoryBoundary implements Runner {
     if (entry === undefined) return { _tag: 'Absent' };
     const { type, object, size } = entry;
     if (type !== 'blob' || object === undefined || size === undefined)
-      return { _tag: 'Unavailable', reason: 'The path is not a file at HEAD.' };
+      return { _tag: 'Unavailable', reason: 'The path is not a file at the base commit.' };
     const bytes = Number(size);
     if (bytes > MAX_BASE_BYTES)
-      return { _tag: 'Unavailable', reason: 'The file is larger than 512 KiB at HEAD.' };
+      return { _tag: 'Unavailable', reason: 'The file is larger than 512 KiB at the base commit.' };
     // `cat-file blob` prints the stored bytes: no textconv, no filters, no working-tree read.
     const blob = await this.process('git', ['cat-file', 'blob', object], {
       cwd: this.root,
@@ -206,14 +225,14 @@ export abstract class RepositoryBoundary implements Runner {
       maxOutputBytes: MAX_BASE_BYTES + 1,
     });
     if (blob.exitCode !== 0)
-      return { _tag: 'Unavailable', reason: 'git could not read the file at HEAD.' };
+      return { _tag: 'Unavailable', reason: 'git could not read the file at the base commit.' };
     const content = blob.stdout;
     if (content.includes('\0'))
-      return { _tag: 'Unavailable', reason: 'The file is binary at HEAD.' };
+      return { _tag: 'Unavailable', reason: 'The file is binary at the base commit.' };
     // Decoding replaces an invalid UTF-8 sequence with U+FFFD, which changes the byte count. A
     // replacement character the file really holds is refused too: the two cannot be told apart.
     if (Buffer.byteLength(content, 'utf8') !== bytes || content.includes('\uFFFD'))
-      return { _tag: 'Unavailable', reason: 'The file is not UTF-8 text at HEAD.' };
+      return { _tag: 'Unavailable', reason: 'The file is not UTF-8 text at the base commit.' };
     return { _tag: 'Text', content };
   }
 

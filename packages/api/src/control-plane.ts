@@ -23,7 +23,8 @@ export interface ChangedFileSnapshot {
   path: string;
   contentBase64: string | null;
   /**
-   * What the file held at the checkout's `HEAD` before the change, read through the same boundary.
+   * What the file held at the commit `HEAD` named when the Task started, read through the same
+   * boundary.
    * Absent on a snapshot stored before the base was recorded.
    */
   base?: BaseContent;

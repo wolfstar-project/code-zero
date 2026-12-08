@@ -149,11 +149,12 @@ export interface ProposedChange {
 }
 
 /**
- * What a changed file held before the change, read from the checkout's `HEAD` commit.
+ * What a changed file held before the change, read from the commit `HEAD` named when the Task
+ * started.
  *
- * `Absent` means the path does not exist at `HEAD`, so the change created it. `Unavailable` means the
- * base exists, or might, but cannot be shown as text: it is binary, too large, or the checkout has
- * no `HEAD` commit.
+ * `Absent` means the path does not exist at that commit, so the change created it.
+ * `Unavailable` means the base exists, or might, but cannot be shown as text: it is binary, too
+ * large, or the checkout had no `HEAD` commit.
  */
 export type BaseContent =
   | { readonly _tag: 'Absent' }

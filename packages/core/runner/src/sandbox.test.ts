@@ -9,6 +9,7 @@ const runner: Runner = {
   reviewFiles: async () => [],
   read: async () => '',
   readBytes: async () => new Uint8Array(),
+  resolveBase: async () => ({ _tag: 'Unavailable', reason: 'no checkout in this suite' }),
   readBase: async () => ({ _tag: 'Absent' }),
   exists: async () => false,
   write: async () => undefined,
