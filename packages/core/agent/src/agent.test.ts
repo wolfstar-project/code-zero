@@ -138,6 +138,7 @@ function harness(options: HarnessOptions = {}): Harness {
       if (content === undefined) throw new Error(`missing ${path}`);
       return new TextEncoder().encode(content);
     },
+    readBase: async () => ({ _tag: 'Unavailable', reason: 'not read in this suite' }),
     exists: async (path) => path in files,
     write: async (path, content) => {
       if (!description.writable) throw new Error('read-only runner');

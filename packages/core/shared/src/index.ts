@@ -26,6 +26,7 @@ export {
   findingForVerdict,
   primaryFinding,
   type AgentDecision,
+  type BaseContent,
   type ChangeRisk,
   type CheckKind,
   type CheckResult,

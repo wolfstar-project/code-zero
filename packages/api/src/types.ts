@@ -1,6 +1,7 @@
 import type { TaskEvent, TaskResult } from '@code-zero/shared';
 
 import type { DecisionAccess } from './approval-access.js';
+import type { TaskFileChange } from './file-changes.js';
 
 export type ControlPlaneTaskStatus = 'queued' | 'running' | 'completed' | 'needs-human' | 'failed';
 export type ApprovalDecision = 'approved' | 'rejected';
@@ -35,6 +36,8 @@ export interface DashboardTask {
 export interface TaskDetail extends DashboardTask {
   /** Whether the caller may decide this Task now, and why not when the answer is no. */
   decision: DecisionAccess;
+  /** The proposed fix as a diff, one entry per changed file. Empty when no base was recorded. */
+  fileChanges: TaskFileChange[];
 }
 
 export interface DashboardOverview {

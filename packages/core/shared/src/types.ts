@@ -148,6 +148,18 @@ export interface ProposedChange {
   reason: string;
 }
 
+/**
+ * What a changed file held before the change, read from the checkout's `HEAD` commit.
+ *
+ * `Absent` means the path does not exist at `HEAD`, so the change created it. `Unavailable` means the
+ * base exists, or might, but cannot be shown as text: it is binary, too large, or the checkout has
+ * no `HEAD` commit.
+ */
+export type BaseContent =
+  | { readonly _tag: 'Absent' }
+  | { readonly _tag: 'Text'; readonly content: string }
+  | { readonly _tag: 'Unavailable'; readonly reason: string };
+
 /** The repository-native Check kinds a verified Task is expected to execute. */
 export const checkKinds = ['lint', 'typecheck', 'test', 'build'] as const;
 export type CheckKind = (typeof checkKinds)[number];

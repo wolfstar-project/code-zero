@@ -10,7 +10,8 @@ export type { DashboardOverview, DashboardTask, TaskDetail } from './types.js';
  * Built field by field rather than by removing fields, so a field added to {@link StoredTask}
  * later stays on the server until someone decides a reader is owed it. The evidence bundle and the
  * changed-file snapshot never leave: publication reads them, the dashboard does not, and the
- * snapshot holds the verified contents of a repository that may be private.
+ * snapshot holds the verified contents of a repository that may be private. `tasks.get` sends a
+ * redacted text view of the snapshot instead (see `taskFileChanges`).
  */
 export function toDashboardTask(task: StoredTask): DashboardTask {
   return {

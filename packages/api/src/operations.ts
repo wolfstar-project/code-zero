@@ -1059,7 +1059,7 @@ function checkoutRepositoryMismatch(
 }
 
 /**
- * Read each changed file's final content through the run's own boundary.
+ * Read each changed file's final content, and its content at `HEAD`, through the run's own boundary.
  *
  * The snapshot is captured the moment a run finishes, while the runner's lease is still held, so a
  * later publication reads exactly what the run verified rather than whatever the checkout holds by
@@ -1071,12 +1071,14 @@ async function snapshotChangedFiles(
   paths: readonly string[],
 ): Promise<ChangedFileSnapshot[]> {
   const files: ChangedFileSnapshot[] = [];
-  for (const path of paths)
-    files.push(
-      (await runner.exists(path))
-        ? { path, contentBase64: Buffer.from(await runner.readBytes(path)).toString('base64') }
-        : { path, contentBase64: null },
-    );
+  for (const path of paths) {
+    const contentBase64 = (await runner.exists(path))
+      ? Buffer.from(await runner.readBytes(path)).toString('base64')
+      : null;
+    // The base is `HEAD`: the pull-request head for a webhook Task. A CLI Task over uncommitted
+    // edits shows those edits inside its diff.
+    files.push({ path, contentBase64, base: await runner.readBase(path) });
+  }
   return files;
 }
 

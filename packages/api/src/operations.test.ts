@@ -109,6 +109,7 @@ function sandboxProvider(): SandboxProvider {
     reviewFiles: async () => [],
     read: async () => '',
     readBytes: async () => new Uint8Array(),
+    readBase: async () => ({ _tag: 'Absent' }),
     exists: async () => false,
     write: async () => undefined,
     check: async (command) => ({

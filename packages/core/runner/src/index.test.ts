@@ -17,6 +17,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ContainerRunner,
   createRunner,
+  execFileProcessRunner,
   LocalRunner,
   splitCommand,
   type BoundaryOptions,
@@ -514,6 +515,78 @@ describe('git inspection', () => {
       git: { exitCode: 128, stdout: '', stderr: 'not a git repository' },
     });
     await expect(new LocalRunner(root, { process }).context()).resolves.toContain('FILES');
+  });
+});
+
+/** Run git in the temporary checkout, failing the test on a non-zero exit. */
+async function gitIn(directory: string, ...args: string[]): Promise<void> {
+  const outcome = await execFileProcessRunner(
+    'git',
+    [
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      ...args,
+    ],
+    { cwd: directory, timeoutMs: 30_000, maxOutputBytes: 1_000_000 },
+  );
+  if (outcome.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${outcome.stderr}`);
+}
+
+describe('readBase', () => {
+  beforeEach(async () => {
+    await gitIn(root, 'init', '--quiet');
+    await writeFile(join(root, 'src', 'image.bin'), Uint8Array.from([0x61, 0x00, 0x62]));
+    await gitIn(root, 'add', '.');
+    await gitIn(root, 'commit', '--quiet', '-m', 'base');
+  });
+
+  it('reads the committed content of a file the change modified', async () => {
+    await writeFile(join(root, 'src', 'user.ts'), 'export const user = 1;\n', 'utf8');
+    await expect(new LocalRunner(root).readBase('src/user.ts')).resolves.toEqual({
+      _tag: 'Text',
+      content: 'export const user = null;\n',
+    });
+  });
+
+  it('reports a file the change created as absent', async () => {
+    await writeFile(join(root, 'src', 'new.ts'), 'export {};\n', 'utf8');
+    await expect(new LocalRunner(root).readBase('src/new.ts')).resolves.toEqual({
+      _tag: 'Absent',
+    });
+  });
+
+  it('reports a binary file as unavailable', async () => {
+    await expect(new LocalRunner(root).readBase('src/image.bin')).resolves.toMatchObject({
+      _tag: 'Unavailable',
+    });
+  });
+
+  it('reports a file above 512 KiB as unavailable', async () => {
+    await writeFile(join(root, 'src', 'large.txt'), 'a'.repeat(512 * 1024 + 1), 'utf8');
+    await gitIn(root, 'add', '.');
+    await gitIn(root, 'commit', '--quiet', '-m', 'large');
+    await expect(new LocalRunner(root).readBase('src/large.txt')).resolves.toMatchObject({
+      _tag: 'Unavailable',
+    });
+  });
+
+  it('reports every file as unavailable in a checkout without a commit', async () => {
+    const unborn = await mkdtemp(join(tmpdir(), 'code-zero-runner-unborn-'));
+    await gitIn(unborn, 'init', '--quiet');
+    await writeFile(join(unborn, 'a.ts'), 'export {};\n', 'utf8');
+    await expect(new LocalRunner(unborn).readBase('a.ts')).resolves.toMatchObject({
+      _tag: 'Unavailable',
+    });
+  });
+
+  it('refuses paths outside the checkout and inside git metadata', async () => {
+    const runner = new LocalRunner(root);
+    await expect(runner.readBase('../x')).rejects.toThrow('Path escapes repository');
+    await expect(runner.readBase('.git/config')).rejects.toThrow('Path escapes repository');
   });
 });
 

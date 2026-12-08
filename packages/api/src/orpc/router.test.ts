@@ -534,6 +534,24 @@ describe('rpc router', () => {
     });
   });
 
+  it('answers tasks.get with the change of each file whose base was recorded', async () => {
+    await store.save({
+      ...inOrganization(awaiting('cz_a'), 'org_a'),
+      changedFileSnapshot: [
+        {
+          path: 'src/a.ts',
+          contentBase64: Buffer.from('new').toString('base64'),
+          base: { _tag: 'Text', content: 'old' },
+        },
+      ],
+    });
+    await expect(
+      instrumented(() => member('org_a').tasks.get({ id: 'cz_a' })),
+    ).resolves.toMatchObject({
+      fileChanges: [{ _tag: 'Modified', path: 'src/a.ts', before: 'old', after: 'new' }],
+    });
+  });
+
   it('resolves an unknown task as absent rather than fabricating one', async () => {
     await expect(
       instrumented(() => operator().tasks.get({ id: 'cz_missing' })),

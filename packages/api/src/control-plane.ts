@@ -4,6 +4,7 @@ import {
   now,
   redactSecrets,
   secretValuesFromEnvironment,
+  type BaseContent,
   type EvidenceBundle,
 } from '@code-zero/shared';
 
@@ -21,6 +22,11 @@ export type { ApprovalDecision, ControlPlaneTaskStatus, TaskApproval } from './t
 export interface ChangedFileSnapshot {
   path: string;
   contentBase64: string | null;
+  /**
+   * What the file held at the checkout's `HEAD` before the change, read through the same boundary.
+   * Absent on a snapshot stored before the base was recorded.
+   */
+  base?: BaseContent;
 }
 
 /** Durable, deliberately narrow task history. Review input and checkout paths are never stored. */
