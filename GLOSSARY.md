@@ -20,6 +20,7 @@ Recovered on 2026-12-01 from the locale files, the oRPC router, the CLI, the dat
 | Mode           | `RunMode`, `repository.mode`                     | `core/shared`        | One per Repository and per Task     | "mode"         |
 | Repository     | `repositories` router, `organization_repository` | `api`, `database`    | Organization 1:N Repository         | "repository"   |
 | Pull request   | `ChangeRequestRef`                               | `forge`              | Repository 1:N Pull request         | "pull request" |
+| Task subject   | `TaskSubject`, `DashboardTask.subject`           | `api`                | Task 1:0..1 Task subject            | (see Note)     |
 | Installation   | `installations` router, `forge_installation`     | `api`, `database`    | Organization 1:N Installation       | "installation" |
 | Forge          | `ForgeKind`, `packages/forge`                    | `forge`              | Installation N:1 Forge              | "provider"     |
 | Organization   | `organization` table                             | `auth`, `database`   | Organization 1:N Member             | "organization" |
@@ -121,6 +122,16 @@ Collisions
 **Never:** PR (in UI and headings), merge request, change request (in prose and UI).
 **Casing:** `pull request`.
 **Note:** `ChangeRequestRef` is the provider-neutral exported type. It keeps its name.
+
+### Task subject
+
+**Is:** the pull request or GitHub issue a Task works on, recorded when the Task is created.
+**Use for:** the `TaskSubject` type and the `subject` field of a Task.
+**Never:** target, source, origin, context (as names for this).
+**Casing:** `TaskSubject` for the type, `subject` for the field.
+**Note:** a Task created through `tasks.create` has none. Customer surfaces name the kind itself:
+"pull request" or "issue". `source` stays the frozen evidence label (`EvidenceBundle.source`),
+and `trigger` (`ReviewTrigger`) says what started the Task, not what it works on.
 
 ### Installation
 

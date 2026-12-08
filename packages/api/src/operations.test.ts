@@ -33,6 +33,7 @@ import {
   type TaskStore,
 } from './control-plane.js';
 import {
+  createTask,
   decideApproval,
   health,
   ingestWebhook,
@@ -53,6 +54,9 @@ const secret = 'webhook-secret-value';
 const MODE_ERROR = /mode/i;
 const ISOLATION_ERROR = /isolated sandbox/;
 const MODE_REFUSED_ERROR = /not allowed by the deployment settings/;
+/** The report of a legacy Task: its change risk, then its one Finding. */
+const LEGACY_REPORT =
+  /\| Change risk \| `behavioral` \|[\s\S]*Guard the null return in the loader/u;
 
 /** The rendered evidence report of a stored Task, read from the default store's records. */
 function storedEvidence(id: string): string | undefined {
@@ -1112,6 +1116,118 @@ describe('ingestWebhook issue tasks', () => {
   });
 });
 
+describe('the pull request and the Mode of a Task', () => {
+  const options = () => ({
+    providers: [{ kind: 'github' as const, secret }],
+    checkoutPath: checkout,
+    deliveries: new Map<string, Promise<WebhookOutcome>>(),
+  });
+
+  it('records the pull request a review Task works on, and its Mode', async () => {
+    const body = JSON.stringify({
+      action: 'submitted',
+      repository: { name: 'app', owner: { login: 'acme' } },
+      pull_request: {
+        number: 7,
+        title: 'Fix load',
+        user: { login: 'alice', type: 'User' },
+        html_url: 'https://github.com/acme/app/pull/7',
+        base: { sha: 'b'.repeat(40) },
+        head: { sha: 'a'.repeat(40) },
+      },
+      review: {
+        id: 1,
+        body: 'load() can return null',
+        state: 'changes_requested',
+        user: { login: 'alice', type: 'User' },
+      },
+    });
+    const outcome = await ingestWebhook(githubDelivery('pull_request_review', body), options());
+    if (outcome.status !== 'accepted') throw new Error(`Expected a Task, got ${outcome.status}`);
+    const task = tasks.get(outcome.result.id);
+    expect(task?.mode).toBe('observe');
+    expect(task?.subject).toEqual({
+      _tag: 'PullRequest',
+      provider: 'github',
+      owner: 'acme',
+      repo: 'app',
+      number: 7,
+      details: {
+        title: 'Fix load',
+        author: 'alice',
+        url: 'https://github.com/acme/app/pull/7',
+      },
+    });
+  });
+
+  it('records a pull request without details when the delivery carries none', async () => {
+    const outcome = await ingestWebhook(
+      githubDelivery('pull_request_review', reviewPayload()),
+      options(),
+    );
+    if (outcome.status !== 'accepted') throw new Error(`Expected a Task, got ${outcome.status}`);
+    expect(tasks.get(outcome.result.id)?.subject).toMatchObject({
+      _tag: 'PullRequest',
+      number: 7,
+      details: null,
+    });
+  });
+
+  it('records the issue an issue Task works on', async () => {
+    await writeFile(
+      join(checkout, '.code-zero.yml'),
+      'version: 1\nissues:\n  enabled: true\n',
+      'utf8',
+    );
+    await bindCheckout();
+    const outcome = await ingestWebhook(issuesDelivery(issuePayload()), options());
+    if (outcome.status !== 'accepted') throw new Error(`Expected a Task, got ${outcome.status}`);
+    const task = tasks.get(outcome.result.id);
+    expect(task?.mode).toBe('observe');
+    expect(task?.subject).toEqual({
+      _tag: 'Issue',
+      owner: 'acme',
+      repo: 'app',
+      number: 12,
+      title: 'Guard the null return in the loader',
+      url: 'https://github.com/acme/app/issues/12',
+    });
+  });
+
+  it('records the Mode of a Task created through the API, and no pull request', async () => {
+    const result = await createTask(
+      taskInput.parse({ repository: checkout, feedback: 'load() is wrong', mode: 'suggest' }),
+    );
+    const task = tasks.get(result.id);
+    expect(task?.mode).toBe('suggest');
+    expect(task).not.toHaveProperty('subject');
+  });
+
+  it('shows the Mode and the pull request from the first write, while the Task is queued', async () => {
+    const saved: StoredTask[] = [];
+    const store = new MemoryTaskStore();
+    const recording = delegate(store, {
+      save: async (task) => {
+        saved.push(structuredClone(task));
+        await store.save(task);
+      },
+    });
+    const subject = {
+      _tag: 'PullRequest' as const,
+      provider: 'github',
+      owner: 'acme',
+      repo: 'app',
+      number: 7,
+      details: null,
+    };
+    await runTask(
+      { repository: checkout, feedback: 'x', mode: 'observe' },
+      { store: recording, subject },
+    );
+    expect(saved[0]).toMatchObject({ status: 'queued', mode: 'observe', subject });
+  });
+});
+
 const DELIVERY_SCOPE: DeliveryScope = {
   provider: 'github',
   installationId: '42',
@@ -1745,5 +1861,89 @@ describe('publishEvidence', () => {
       if (originalDataCenter === undefined) delete process.env.BITBUCKET_DATA_CENTER_TOKEN;
       else process.env.BITBUCKET_DATA_CENTER_TOKEN = originalDataCenter;
     }
+  });
+});
+
+/**
+ * Evidence as a Task stored before the Findings list kept it: one `finding` that carries its own
+ * change risk and no location, and Checks without a kind.
+ */
+function legacyEvidence(overrides: Partial<EvidenceBundle> = {}): Record<string, unknown> {
+  const { findings, changeRisk, checks, ...rest } = issueEvidence(overrides);
+  const [first] = findings;
+  if (!first) throw new Error('The fixture has a Finding');
+  const { location: _location, ...finding } = first;
+  return {
+    ...rest,
+    finding: { ...finding, changeRisk },
+    checks: checks.map(({ kind: _kind, ...check }) => check),
+  };
+}
+
+/** A store whose storage holds `evidence` exactly as a Task written before the change held it. */
+async function legacyStore(evidence: Record<string, unknown>): Promise<TaskStore> {
+  const storage = memoryStorage();
+  const taskId = String(evidence.taskId);
+  const timestamp = new Date(0).toISOString();
+  await storage.setItem(`tasks:${taskId}`, {
+    id: taskId,
+    repository: 'acme/app',
+    status: evidence.state,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    events: [],
+    evidence,
+    changedFileSnapshot: [{ path: 'src/user.ts', contentBase64: VERIFIED_CONTENT_BASE64 }],
+  });
+  return new PersistentTaskStore(storage, []);
+}
+
+describe('publishing a Task stored before the Findings list', () => {
+  const target = {
+    provider: 'github' as const,
+    owner: 'acme',
+    repo: 'app',
+    number: 7,
+    baseSha: 'b'.repeat(40),
+    headSha: 'a'.repeat(40),
+  };
+
+  it('publishes its evidence with its one Finding', async () => {
+    const store = await legacyStore(legacyEvidence({ taskId: 'cz_legacy' }));
+    const { fetch, bodies } = recordingFetch();
+    await expect(
+      publishEvidence(target, 'cz_legacy', { token: 'ghs_token_value', fetch, store }),
+    ).resolves.toEqual({ published: true });
+    expect(bodies.at(-1)).toMatchObject({
+      output: {
+        text: expect.stringMatching(LEGACY_REPORT) as unknown,
+      },
+    });
+  });
+
+  it('reports its verdict back on the issue', async () => {
+    const store = await legacyStore(legacyEvidence({ taskId: 'cz_legacy_comment' }));
+    const github = commentRecorder();
+    await expect(
+      publishIssueValidation('cz_legacy_comment', {
+        token: 'ghs_token_value',
+        fetch: github.fetch,
+        store,
+      }),
+    ).resolves.toEqual({ posted: true, commentId: 7001 });
+  });
+
+  it('opens its pull request', async () => {
+    const store = await legacyStore(legacyEvidence({ taskId: 'cz_legacy_pull' }));
+    await bindCheckout();
+    const github = fakeGitHubApi();
+    await expect(
+      openIssuePullRequest('cz_legacy_pull', {
+        token: 'ghs_token_value',
+        checkoutPath: checkout,
+        fetch: github.fetch,
+        store,
+      }),
+    ).resolves.toMatchObject({ opened: true, number: 41 });
   });
 });

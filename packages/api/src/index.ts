@@ -78,6 +78,9 @@ export {
   type DashboardOverview,
   type DashboardTask,
   type TaskDetail,
+  type TaskDetailCheck,
+  type TaskDetailResult,
+  type TaskSubject,
 } from './dashboard.js';
 export {
   authMiddleware,

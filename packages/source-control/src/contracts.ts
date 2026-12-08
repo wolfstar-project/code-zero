@@ -86,6 +86,20 @@ export interface ChangeRequestRef {
   number: number;
   headSha: string;
   baseSha?: string;
+  /** What the pull request says about itself. Absent when the payload does not carry it. */
+  details?: ChangeRequestDetails;
+}
+
+/**
+ * The title, author and link of a pull request, read from the untrusted webhook payload.
+ *
+ * The title is bounded, and the link is always an `https` URL. Shown to people, never used to
+ * decide anything.
+ */
+export interface ChangeRequestDetails {
+  readonly title: string;
+  readonly author: string;
+  readonly url: string;
 }
 
 /** The complete pull-request reference, for runs that can diff base to head. */

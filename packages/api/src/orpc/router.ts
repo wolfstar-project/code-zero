@@ -19,7 +19,7 @@ import {
 } from '../approval-access.js';
 import type { AuditLogStore } from '../audit.js';
 import type { TaskStore } from '../control-plane.js';
-import { scopedOverview, toDashboardTask } from '../dashboard.js';
+import { scopedOverview, toDashboardTask, toTaskDetail } from '../dashboard.js';
 import { taskFileChanges } from '../file-changes.js';
 import type { InstallationService } from '../installations.js';
 import {
@@ -276,11 +276,10 @@ export const rpcRouter = {
           });
           return undefined;
         }
-        return {
-          ...toDashboardTask(task),
+        return toTaskDetail(task, {
           decision: decisionAccess(scope, task),
           fileChanges: taskFileChanges(task.changedFileSnapshot, secretValuesFromEnvironment()),
-        };
+        });
       }),
     create: authenticated
       .meta(

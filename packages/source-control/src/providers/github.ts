@@ -10,6 +10,7 @@ import {
 import {
   ProviderConfigurationError,
   runOutcome,
+  type ChangeRequestDetails,
   type ChangeRequestRef,
   type DeliveryScope,
   type ParseOptions,
@@ -50,6 +51,8 @@ export type CheckConclusion = 'success' | 'failure' | 'neutral' | 'action_requir
 const MAX_OUTPUT = 60_000;
 const MAX_TITLE = 255;
 const MAX_SUMMARY = 4_000;
+/** Untrusted pull request titles are bounded before they are stored or shown. */
+const MAX_PULL_REQUEST_TITLE = 300;
 
 const capabilities: ProviderCapabilities = {
   webhookAuthentication: 'hmac-sha256',
@@ -303,7 +306,33 @@ function readChangeRequest(payload: Record<string, unknown>): ChangeRequestRef |
   const owner = readString(readRecord(repository.owner)?.login);
 
   if (number === undefined || !baseSha || !headSha || !repo || !owner) return null;
-  return { provider: 'github', owner, repo, number, baseSha, headSha };
+  const details = readPullRequestDetails(pullRequest);
+  return {
+    provider: 'github',
+    owner,
+    repo,
+    number,
+    baseSha,
+    headSha,
+    ...(details ? { details } : {}),
+  };
+}
+
+/** The title, author and link of a pull request, or undefined when any of them is missing. */
+function readPullRequestDetails(
+  pullRequest: Record<string, unknown>,
+): ChangeRequestDetails | undefined {
+  const title = typeof pullRequest.title === 'string' ? pullRequest.title.trim() : '';
+  const author = readString(readRecord(pullRequest.user)?.login);
+  const url = readHttpsUrl(pullRequest.html_url);
+  if (title.length === 0 || !author || !url) return undefined;
+  return { title: title.slice(0, MAX_PULL_REQUEST_TITLE), author, url };
+}
+
+/** An `https` URL. Any other scheme, such as `javascript:`, could run when the link is opened. */
+function readHttpsUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !URL.canParse(value)) return undefined;
+  return new URL(value).protocol === 'https:' ? value : undefined;
 }
 
 function isProactiveAction(action: unknown): boolean {

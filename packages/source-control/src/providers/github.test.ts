@@ -124,6 +124,56 @@ describe('parseReviewEvent for proactive pull-request changes', () => {
   });
 });
 
+describe('parseReviewEvent pull request details', () => {
+  const described = {
+    ...pullRequest,
+    title: 'Fix load',
+    user: { login: 'alice', type: 'User' },
+    html_url: 'https://github.com/acme/app/pull/7',
+  };
+
+  it('reads the title, the author and the link of the pull request', () => {
+    const event = parseReviewEvent('pull_request', {
+      action: 'opened',
+      repository,
+      pull_request: described,
+    });
+    expect(event?.changeRequest.details).toEqual({
+      title: 'Fix load',
+      author: 'alice',
+      url: 'https://github.com/acme/app/pull/7',
+    });
+  });
+
+  it('cuts a title longer than 300 characters to 300', () => {
+    const event = parseReviewEvent('pull_request_review', {
+      ...review(),
+      pull_request: { ...described, title: 'x'.repeat(301) },
+    });
+    expect(event?.changeRequest.details?.title).toBe('x'.repeat(300));
+  });
+
+  it('gives no details without a link to the pull request', () => {
+    const { html_url: _omitted, ...withoutLink } = described;
+    const event = parseReviewEvent('pull_request', {
+      action: 'opened',
+      repository,
+      pull_request: withoutLink,
+    });
+    expect(event?.changeRequest).toBeDefined();
+    expect(event?.changeRequest).not.toHaveProperty('details');
+  });
+
+  it('gives no details for a link that is not https', () => {
+    const event = parseReviewEvent('pull_request', {
+      action: 'opened',
+      repository,
+      pull_request: { ...described, html_url: 'javascript:alert(1)' },
+    });
+    expect(event?.changeRequest).not.toHaveProperty('details');
+  });
+});
+
 describe('parseReviewEvent for reviews', () => {
   it('ingests a request for changes and marks it as such', () => {
     const event = parseReviewEvent('pull_request_review', review());

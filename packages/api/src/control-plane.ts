@@ -8,6 +8,7 @@ import {
   type EvidenceBundle,
 } from '@code-zero/shared';
 
+import { parseStoredTask } from './stored-task.js';
 import type { DashboardTask, TaskApproval } from './types.js';
 
 export type { ApprovalDecision, ControlPlaneTaskStatus, TaskApproval } from './types.js';
@@ -129,15 +130,15 @@ export class PersistentTaskStore implements TaskStore {
   }
 
   async get(id: string): Promise<StoredTask | undefined> {
-    const value = await this.storage.getItem(`${TASK_PREFIX}${id}`);
-    return isStoredTask(value) ? value : undefined;
+    return parseStoredTask(await this.storage.getItem(`${TASK_PREFIX}${id}`));
   }
 
   async list(): Promise<StoredTask[]> {
     const keys = await this.storage.getKeys(TASK_PREFIX);
     const records = await Promise.all(keys.map((key) => this.storage.getItem(key)));
     return records
-      .filter(isStoredTask)
+      .map(parseStoredTask)
+      .filter((task) => task !== undefined)
       .toSorted((left, right) => right.createdAt.localeCompare(left.createdAt));
   }
 
@@ -390,14 +391,13 @@ export class MemoryTaskStore implements TaskStore {
   readonly records = new Map<string, StoredTask>();
 
   async get(id: string): Promise<StoredTask | undefined> {
-    const value = this.records.get(id);
-    return value ? structuredClone(value) : undefined;
+    return parseStoredTask(structuredClone(this.records.get(id)));
   }
 
   async list(): Promise<StoredTask[]> {
-    return Array.from(this.records.values(), (task) => structuredClone(task)).toSorted(
-      (left, right) => right.createdAt.localeCompare(left.createdAt),
-    );
+    return Array.from(this.records.values(), (task) => parseStoredTask(structuredClone(task)))
+      .filter((task) => task !== undefined)
+      .toSorted((left, right) => right.createdAt.localeCompare(left.createdAt));
   }
 
   async save(task: StoredTask): Promise<void> {
@@ -549,8 +549,8 @@ function decrement(counts: Map<string, number>, key: string): void {
 }
 
 function sanitizeTask(task: StoredTask, secrets: readonly string[]): StoredTask {
-  const value = redactDeep(task, secrets);
-  if (!isStoredTask(value)) throw new Error('Refusing to persist an invalid task record');
+  const value = parseStoredTask(redactDeep(task, secrets));
+  if (!value) throw new Error('Refusing to persist an invalid task record');
   return value;
 }
 
@@ -560,19 +560,6 @@ function redactDeep(value: unknown, secrets: readonly string[]): unknown {
     typeof entry === 'string' ? redactSecrets(entry, secrets) : entry,
   );
   return JSON.parse(serialized) as unknown;
-}
-
-function isStoredTask(value: unknown): value is StoredTask {
-  if (!isRecord(value)) return false;
-  const task = value;
-  return (
-    typeof task.id === 'string' &&
-    typeof task.repository === 'string' &&
-    typeof task.status === 'string' &&
-    typeof task.createdAt === 'string' &&
-    typeof task.updatedAt === 'string' &&
-    Array.isArray(task.events)
-  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

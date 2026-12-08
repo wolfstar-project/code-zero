@@ -64,6 +64,7 @@ import {
 import { runExecution, scheduleLimits, type RunPolicy } from './settings.js';
 import { snapshotChangedFiles } from './snapshot.js';
 import { claudeCodeProcessSpawner, claudeCodeRefusalReason } from './subscription-isolation.js';
+import type { TaskSubject } from './types.js';
 import { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-owner.js';
 
 const TRAILING_SLASH = /\/$/u;
@@ -138,6 +139,8 @@ export interface RunTaskOptions {
    * applies alone, which is how an embedded caller with no settings has always run.
    */
   policy?: RunPolicy;
+  /** What the Task works on, recorded with it from the first write. A CLI Task has none. */
+  subject?: TaskSubject;
 }
 
 /** Why a run never started: its mode is one the deployment's settings do not allow. */
@@ -207,6 +210,8 @@ export async function runTask(
     updatedAt: timestamp,
     events: [],
     ...(policy?.organization ? { organizationId: policy.organization.id } : {}),
+    mode: input.mode,
+    ...(options.subject ? { subject: options.subject } : {}),
   };
   await store.save(record);
 
@@ -687,6 +692,7 @@ async function runReviewEvent(
     ...(options.store ? { store: options.store } : {}),
     ...(options.scheduler ? { scheduler: options.scheduler } : {}),
     ...(options.policy ? { policy: options.policy } : {}),
+    subject: pullRequestSubject(event.changeRequest),
   };
   const result = await runTask(
     reviewInputFromEvent(event, { checkoutPath: options.checkoutPath, mode }),
@@ -801,6 +807,31 @@ function isRecordedWebhookOutcome(value: unknown): value is WebhookOutcome {
   );
 }
 
+/** The pull request a review Task works on, as its delivery named it. */
+function pullRequestSubject(ref: ChangeRequestRef): TaskSubject {
+  return {
+    _tag: 'PullRequest',
+    provider: ref.provider,
+    owner: ref.owner,
+    repo: ref.repo,
+    number: ref.number,
+    details: ref.details ?? null,
+  };
+}
+
+/** The GitHub issue an issue Task works on, with the link built from its own coordinates. */
+function issueSubject(task: IssueTask): TaskSubject {
+  const { owner, repo, number } = task.issue;
+  return {
+    _tag: 'Issue',
+    owner,
+    repo,
+    number,
+    title: task.title,
+    url: `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${String(number)}`,
+  };
+}
+
 async function runIssueTask(
   task: IssueTask,
   policy: { mode: ReviewInput['mode']; validationComment: boolean },
@@ -810,6 +841,7 @@ async function runIssueTask(
     ...(options.store ? { store: options.store } : {}),
     ...(options.scheduler ? { scheduler: options.scheduler } : {}),
     ...(options.policy ? { policy: options.policy } : {}),
+    subject: issueSubject(task),
   };
   const result = await runTask(
     issueInputFromTask(task, { checkoutPath: options.checkoutPath, mode: policy.mode }),
