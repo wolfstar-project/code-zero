@@ -5,7 +5,7 @@ import type { Schema } from './schema/index.js';
 import { forgeInstallation, organizationRepository } from './schema/installation.js';
 
 /** Any Drizzle Postgres client opened on this package's schema, as `settings.ts` accepts one. */
-type InstallationDatabase = PgDatabase<PgQueryResultHKT, Schema>;
+export type InstallationDatabase = PgDatabase<PgQueryResultHKT, Schema>;
 
 /** The modes an organization's repository may be selected with: the two that cannot write. */
 export type OrganizationRepositoryMode = 'observe' | 'suggest';
@@ -175,6 +175,40 @@ export async function listInstallations(
     .where(eq(forgeInstallation.organizationId, organizationId))
     .orderBy(asc(forgeInstallation.createdAt));
   return rows.map(toInstallation);
+}
+
+/** The installation, only when it belongs to the organization asking; null otherwise. */
+export async function findInstallation(
+  database: InstallationDatabase,
+  organizationId: string,
+  id: string,
+): Promise<InstallationRecord | null> {
+  const [row] = await database
+    .select()
+    .from(forgeInstallation)
+    .where(and(eq(forgeInstallation.id, id), eq(forgeInstallation.organizationId, organizationId)))
+    .limit(1);
+  return row ? toInstallation(row) : null;
+}
+
+/**
+ * Remove an installation the provider reports deleted, with every repository selected through it.
+ *
+ * Keyed by the provider's coordinates, as `setInstallationSuspended` is. The foreign key cascades
+ * to `organization_repository`. Returns whether a row was found.
+ */
+export async function removeInstallation(
+  database: InstallationDatabase,
+  provider: string,
+  externalId: string,
+): Promise<boolean> {
+  const rows = await database
+    .delete(forgeInstallation)
+    .where(
+      and(eq(forgeInstallation.provider, provider), eq(forgeInstallation.externalId, externalId)),
+    )
+    .returning({ id: forgeInstallation.id });
+  return rows.length > 0;
 }
 
 /**

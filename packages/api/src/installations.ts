@@ -19,8 +19,9 @@ export interface InstallationProvider {
    * `userCode` is the authorization code the provider sent back with them. The installation id alone
    * proves nothing: it arrives in a query string, so anyone can write any id into it.
    *
-   * Throws {@link InstallationVerificationError} when the claim cannot be confirmed, and any other
-   * error when the provider could not be asked.
+   * Throws {@link InstallationVerificationError} when the claim cannot be confirmed,
+   * {@link InstallationConfigurationError} when the deployment's provider configuration is wrong,
+   * and any other error when the provider could not be asked.
    */
   verify(input: { installationId: string; userCode: string }): Promise<InstalledAccount>;
   /** Every repository the installation can currently see, with the provider's own coordinates. */
@@ -47,6 +48,19 @@ export class InstallationVerificationError extends Error {
   constructor() {
     super('The installation could not be verified for this account');
     this.name = 'InstallationVerificationError';
+  }
+}
+
+/**
+ * The deployment's own provider configuration is wrong, for example a refused App client secret.
+ *
+ * Every person would fail the same way, so this is the operator's to fix and is never reported as
+ * a refused claim. The message names what is wrong and must never carry a credential's value.
+ */
+export class InstallationConfigurationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InstallationConfigurationError';
   }
 }
 

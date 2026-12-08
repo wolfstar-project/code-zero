@@ -213,6 +213,7 @@ off until you turn them on, so a fresh deployment cannot be signed up for by a s
 | `DATABASE_URL`                              | yes      | –       | Postgres connection string                                                                                          |
 | `AUTH_ENABLE_SIGNUP`                        | no       | `false` | Set to `true` to allow self-registration                                                                            |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | no       | –       | Enables the GitHub button when both are set; GitLab (`GITLAB_*`) and Google (`GOOGLE_*`) follow the same rule       |
+| `GITHUB_APP_*` / `ONBOARDING_STATE_SECRET`  | no       | –       | The GitHub App installation service; off until all six are set (see `apps/web/.env.example`)                        |
 | `NUXT_PUBLIC_SITE_URL`                      | no       | –       | Base URL override for a custom domain or deterministic OAuth callbacks; auto-detected from the request otherwise    |
 
 `AUTH_DATABASE_URL` is still read when `DATABASE_URL` is unset, so a deployment configured before

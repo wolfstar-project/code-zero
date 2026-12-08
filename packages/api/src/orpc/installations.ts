@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { Principal } from '../access.js';
 import {
+  InstallationConfigurationError,
   InstallationVerificationError,
   type InstallationService,
   type InstallationView,
@@ -33,7 +34,9 @@ export const installationScopeInput = installationOrganizationInput.extend({
  */
 export const completeInstallationInput = z.object({
   state: z.string().min(1),
-  installationId: z.string().min(1),
+  // The provider's id, read from a query string. Digits only and bounded, so it cannot become a
+  // path segment of the provider's URL; the provider adapter checks it again.
+  installationId: z.string().regex(/^[1-9]\d{0,19}$/),
   code: z.string().min(1),
 });
 
@@ -78,6 +81,7 @@ const ALREADY_ATTACHED = 'This installation is already attached to another organ
 const NOT_ATTACHED = 'This installation is not attached to the organization';
 const NOT_VISIBLE = 'A repository is not visible to this installation';
 const PROVIDER_FAILED = 'The source-control provider could not be reached';
+const MISCONFIGURED = 'The installation service is not configured correctly';
 const NOT_SELECTED = 'This organization has not selected this repository';
 
 /** `installations.start`: where to send the person to install the app. */
@@ -123,6 +127,7 @@ export async function completeInstallation(
     if (error instanceof InstallationVerificationError) {
       refuse(principal, 'installation.complete', target, NOT_VERIFIED);
     }
+    if (error instanceof InstallationConfigurationError) misconfigured(error);
     throw new ORPCError('BAD_GATEWAY', { message: PROVIDER_FAILED });
   }
 
@@ -283,9 +288,19 @@ async function visibleRepositories(
 ): Promise<VisibleRepository[]> {
   try {
     return await service.provider.repositories(installation.externalId);
-  } catch {
+  } catch (error) {
+    if (error instanceof InstallationConfigurationError) misconfigured(error);
     throw new ORPCError('BAD_GATEWAY', { message: PROVIDER_FAILED });
   }
+}
+
+/**
+ * The operator's provider configuration is wrong. Logged with its own message, which names no
+ * credential's value, and answered with a fixed one, so the caller learns nothing about it.
+ */
+function misconfigured(error: InstallationConfigurationError): never {
+  useLogger().error(error);
+  throw new ORPCError('INTERNAL_SERVER_ERROR', { message: MISCONFIGURED });
 }
 
 function requireService(service: InstallationService | undefined): InstallationService {

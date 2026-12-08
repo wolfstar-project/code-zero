@@ -30,6 +30,7 @@
     "@code-zero/build-env": "workspace:*",
     "@code-zero/config": "workspace:*",
     "@code-zero/database": "workspace:*",
+    "@code-zero/forge": "workspace:*",
     "@code-zero/i18n": "workspace:*",
     "@code-zero/mail": "workspace:*",
     "@code-zero/shared": "workspace:*",

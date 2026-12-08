@@ -8,10 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   attachInstallation,
   findDeliveryRepository,
+  findInstallation,
   InstallationAlreadyAttachedError,
   InstallationNotFoundError,
   listInstallations,
   listOrganizationRepositories,
+  removeInstallation,
   removeOrganizationRepository,
   selectRepositories,
   setInstallationSuspended,
@@ -376,5 +378,46 @@ describe('setOrganizationRepositoryMode', () => {
     ).rejects.toThrow(UNSUPPORTED_MODE);
     const listed = await listOrganizationRepositories(database, 'org-a');
     expect(listed.find((r) => r.id === repository.id)?.mode).toBe('observe');
+  });
+});
+
+describe('findInstallation', () => {
+  it('finds an installation only for the organization that holds it', async () => {
+    const installation = await attachInstallation(database, {
+      ...acme,
+      externalId: '8001',
+      accountLogin: 'found',
+    });
+
+    await expect(findInstallation(database, 'org-a', installation.id)).resolves.toEqual(
+      installation,
+    );
+    await expect(findInstallation(database, 'org-b', installation.id)).resolves.toBeNull();
+    await expect(findInstallation(database, 'org-a', 'no-such-installation')).resolves.toBeNull();
+  });
+});
+
+describe('removeInstallation', () => {
+  it('removes an installation and the repositories selected through it', async () => {
+    await database.insert(organization).values({ id: 'org-c', name: 'C', slug: 'c' });
+    const installation = await attachInstallation(database, {
+      ...acme,
+      organizationId: 'org-c',
+      externalId: '8101',
+      accountLogin: 'removed',
+    });
+    await selectRepositories(database, {
+      organizationId: 'org-c',
+      installationId: installation.id,
+      repositories: [{ externalId: '9101', owner: 'removed', name: 'app' }],
+    });
+
+    await expect(removeInstallation(database, 'github', '8101')).resolves.toBe(true);
+    await expect(listInstallations(database, 'org-c')).resolves.toEqual([]);
+    await expect(listOrganizationRepositories(database, 'org-c')).resolves.toEqual([]);
+  });
+
+  it('answers false for an installation it does not know', async () => {
+    await expect(removeInstallation(database, 'github', '8199')).resolves.toBe(false);
   });
 });

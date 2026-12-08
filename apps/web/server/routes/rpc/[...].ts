@@ -43,6 +43,8 @@ export default defineEventHandler(async (event) => {
     // Absent on a self-hosted deployment, where a session that is not an app administrator
     // therefore reads no Task.
     const memberships = taskMemberships(settings.edition, organizationMemberships());
+    // Absent while the GitHub App is not configured: `installations.*` then answer NOT_IMPLEMENTED.
+    const installations = installationService();
     const { matched, response } = await handler.handle(request, {
       prefix: '/rpc',
       context: {
@@ -52,6 +54,7 @@ export default defineEventHandler(async (event) => {
         }),
         auditLog: auditLogStore,
         settings,
+        ...(installations === undefined ? {} : { installations }),
         ...(memberships === undefined ? {} : { memberships }),
       },
     });

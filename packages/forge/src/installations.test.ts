@@ -3,7 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { FetchLike } from 'forges';
 import { describe, expect, it } from 'vitest';
 
-import { ForgeRequestError } from './errors.js';
+import { ForgeConfigurationError, ForgeRequestError } from './errors.js';
 import { githubAppInstallations, type GithubAppInstallationsOptions } from './installations.js';
 
 const PRIVATE_KEY = generateKeyPairSync('rsa', {
@@ -158,6 +158,26 @@ describe('githubAppInstallations', () => {
     expect(requests).toHaveLength(1);
   });
 
+  it('throws a configuration error when GitHub refuses the App client credentials', async () => {
+    const { fetch } = recordingFetch({
+      [`POST ${TOKEN_URL}`]: () =>
+        json({
+          error: 'incorrect_client_credentials',
+          error_description: 'The client_id and/or client_secret passed are incorrect.',
+        }),
+    });
+
+    const error = await installations(fetch)
+      .verifyUser({ installationId: '42', userCode: 'c' })
+      .then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+
+    expect(error).toBeInstanceOf(ForgeConfigurationError);
+    expect(String(error)).not.toContain(CLIENT_SECRET);
+  });
+
   it('does not verify an installation id that is not a number, without asking GitHub', async () => {
     const { fetch, requests } = recordingFetch({});
 
@@ -266,6 +286,27 @@ describe('githubAppInstallations', () => {
       expect(message).not.toContain(USER_TOKEN);
       expect(message).not.toContain('one-time-code-31');
     }
+  });
+
+  it('never puts the installation token into an error message', async () => {
+    const token = 'installation-token-7d2c9e1a';
+    const { fetch } = recordingFetch({
+      'POST https://api.github.com/app/installations/42/access_tokens': () =>
+        json({ token, expires_at: '2099-01-01T00:00:00Z' }, { status: 201 }),
+      'GET https://api.github.com/installation/repositories': (request) =>
+        json({ message: `echo ${request.headers.get('authorization') ?? ''}` }, { status: 403 }),
+    });
+
+    const error = await installations(fetch)
+      .repositories('42')
+      .then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+
+    expect(error).toBeInstanceOf(ForgeRequestError);
+    expect(String(error)).toContain('echo');
+    expect(String(error)).not.toContain(token);
   });
 
   it('refuses options with an empty credential, naming the field and not its value', () => {
