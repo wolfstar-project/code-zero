@@ -1,7 +1,9 @@
 import { emptyTaskUsage, type CheckResult, type Finding } from '@code-zero/shared';
+import { OpenAPIHandler } from '@orpc/openapi/fetch';
 import { createRouterClient } from '@orpc/server';
 import { createRequestLogger, initLogger, mockAudit, type MockAudit } from 'evlog';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import type { Principal } from '../access.js';
 import { MemoryAuditLogStore, type AuditEvent } from '../audit.js';
@@ -410,7 +412,10 @@ describe('rpc router', () => {
       queued: 0,
       awaitingApproval: 0,
     });
-    await expect(instrumented(() => signedIn.tasks.list())).resolves.toEqual({ tasks: [] });
+    await expect(instrumented(() => signedIn.tasks.list())).resolves.toEqual({
+      tasks: [],
+      nextCursor: null,
+    });
   });
 
   describe('scoped Task reads', () => {
@@ -464,6 +469,7 @@ describe('rpc router', () => {
       await store.save(awaiting('cz_self'));
       await expect(instrumented(() => member('org_gone').tasks.list())).resolves.toEqual({
         tasks: [],
+        nextCursor: null,
       });
       await expect(
         instrumented(() => member('org_gone').tasks.get({ id: 'cz_gone' })),
@@ -518,6 +524,93 @@ describe('rpc router', () => {
           awaitingApproval: 1,
         },
       );
+    });
+
+    it('never lists another Organization’s Task, even when the filter matches it', async () => {
+      await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+      await store.save(inOrganization(awaiting('cz_b'), 'org_b'));
+      await store.save(awaiting('cz_self'));
+      const { tasks, nextCursor } = await instrumented(() =>
+        member('org_a').tasks.list({ repository: 'acme/app', status: ['needs-human'] }),
+      );
+      expect(tasks.map((task) => task.id)).toEqual(['cz_a']);
+      expect(nextCursor).toBeNull();
+    });
+
+    it('answers the first page, newest first, for a bare tasks.list()', async () => {
+      for (let index = 0; index < 60; index += 1)
+        await store.save({
+          ...inOrganization(awaiting(`cz_${String(index).padStart(2, '0')}`), 'org_a'),
+          createdAt: new Date(Date.parse(TIMESTAMP) + index * 1_000).toISOString(),
+        });
+      const first = await instrumented(() => member('org_a').tasks.list());
+      expect(first.tasks.map((task) => task.id).slice(0, 2)).toEqual(['cz_59', 'cz_58']);
+      expect(first.tasks).toHaveLength(50);
+      const rest = await instrumented(() =>
+        member('org_a').tasks.list({ cursor: first.nextCursor! }),
+      );
+      expect(rest.tasks.map((task) => task.id)).toEqual([
+        'cz_09',
+        'cz_08',
+        'cz_07',
+        'cz_06',
+        'cz_05',
+        'cz_04',
+        'cz_03',
+        'cz_02',
+        'cz_01',
+        'cz_00',
+      ]);
+      expect(rest.nextCursor).toBeNull();
+    });
+
+    it('refuses a malformed cursor at the input boundary', async () => {
+      await expect(
+        instrumented(() => operator().tasks.list({ cursor: 'not-a-cursor' })),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    });
+
+    it('reads the filters from query parameters over the REST transport', async () => {
+      await store.save(awaiting('cz_waiting'));
+      await store.save({ ...awaiting('cz_failed'), status: 'failed' });
+      await store.save({ ...awaiting('cz_queued'), status: 'queued' });
+      const handler = new OpenAPIHandler(rpcRouter);
+      const query = 'status=failed&status=needs-human&limit=1';
+      const { response } = await instrumented(() =>
+        handler.handle(new Request(`http://localhost/tasks?${query}`), {
+          context: {
+            store,
+            principal: {
+              name: 'release-manager',
+              kind: 'token',
+              modes: ['observe'],
+              admin: false,
+            },
+          },
+        }),
+      );
+      expect(response?.status).toBe(200);
+      const page = z
+        .object({ tasks: z.array(z.object({ id: z.string() })), nextCursor: z.string() })
+        .parse(await response?.json());
+      expect(page.tasks.map((task) => task.id)).toEqual(['cz_waiting']);
+      const { response: next } = await instrumented(() =>
+        handler.handle(
+          new Request(
+            `http://localhost/tasks?status=failed&cursor=${encodeURIComponent(page.nextCursor)}`,
+          ),
+          {
+            context: {
+              store,
+              principal: { name: 'release-manager', kind: 'token', modes: [], admin: false },
+            },
+          },
+        ),
+      );
+      await expect(next?.json()).resolves.toMatchObject({
+        tasks: [{ id: 'cz_failed' }],
+        nextCursor: null,
+      });
     });
 
     it('never sends evidence or the changed-file snapshot', async () => {

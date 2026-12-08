@@ -39,6 +39,7 @@ import {
   type MembershipStore,
   type TaskScope,
 } from '../task-access.js';
+import { pageTasks, taskListInput, type TaskPage } from '../task-query.js';
 import type { DashboardTask, TaskDetail } from '../types.js';
 import { principalActor } from './actor.js';
 import { authMiddleware, type BetterAuthContext } from './auth.js';
@@ -244,12 +245,26 @@ export const rpcRouter = {
   tasks: {
     list: authenticated
       .meta(
-        openapi({ method: 'GET', path: '/tasks', tags: ['Tasks'], summary: 'List task history' }),
+        openapi({
+          method: 'GET',
+          path: '/tasks',
+          tags: ['Tasks'],
+          summary: 'List task history, newest first, one page at a time',
+          description:
+            'Answers only the Tasks the caller may read; a filter narrows them and never widens ' +
+            'them. `repository` matches `owner/repo` of the pull request or issue, ignoring case, ' +
+            'or the label of a Task with neither. `status` and `mode` take one value or several. ' +
+            '`createdFrom` and `createdTo` are inclusive ISO timestamps. Pass `nextCursor` back as ' +
+            '`cursor` for the next page. `limit` is 1 to 100, 50 by default.',
+        }),
       )
-      .handler(async ({ context }): Promise<{ tasks: DashboardTask[] }> => {
+      .input(taskListInput)
+      .handler(async ({ input, context }): Promise<TaskPage> => {
         const scope = await readScope(context, 'task.list');
         const tasks = await context.store.list();
-        return { tasks: tasks.filter((task) => mayReadTask(scope, task)).map(toDashboardTask) };
+        // The scope applies first, so no filter or cursor can reach a Task the caller may not read.
+        const visible = tasks.filter((task) => mayReadTask(scope, task)).map(toDashboardTask);
+        return pageTasks(visible, input);
       }),
     get: authenticated
       .meta(

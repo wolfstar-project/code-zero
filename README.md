@@ -181,9 +181,11 @@ const client: RouterClient<RpcRouter> = createORPCClient(
   }),
 );
 
-const { tasks } = await client.tasks.list();
+const { tasks } = await client.tasks.list({ status: ['needs-human'] });
 await client.approvals.decide({ taskId: tasks[0]!.id, decision: 'approved' });
 ```
+
+`tasks.list` answers one page, newest first: `{ tasks, nextCursor }`. Pass `nextCursor` back as `cursor` to read the next page; it is null on the last page. `limit` sets the page size, 1 to 100, 50 by default. The filters narrow the Tasks the caller may read and never widen them. `repository` matches `owner/repo` of the Task's pull request or GitHub issue, ignoring case. A Task with neither matches by its `repository` label. For a Task created through `tasks.create`, that label is the directory name of its checkout. `status` and `mode` take one value or several; a Task with no recorded Mode matches no `mode` filter. `createdFrom` and `createdTo` are ISO timestamps, both inclusive. Over `/api/v1/**` the filters are query parameters, for example `/api/v1/tasks?status=failed&status=needs-human&limit=20`.
 
 Non-TypeScript or external callers can use plain HTTP against `/api/v1/**` instead — for example `curl -H "Authorization: Bearer $CONTROL_PLANE_TOKEN" http://localhost:3000/api/v1/tasks` — with the same bearer-token rules; the interactive reference at `/api/v1/docs` documents every route from the generated OpenAPI spec.
 

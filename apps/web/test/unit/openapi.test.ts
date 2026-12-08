@@ -31,3 +31,22 @@ describe('githubWebhookPathItem', () => {
     expect(Object.keys(spec.paths ?? {})).not.toContain('/webhooks/github');
   });
 });
+
+describe('the generated spec', () => {
+  it('documents the tasks.list filters as query parameters', async () => {
+    const generator = new OpenAPIGenerator({ converters: [new ZodToJsonSchemaConverter()] });
+    const spec = await generator.generate(rpcRouter, {
+      base: { info: { title: 'Code Zero control plane', version: '0.3.0' } },
+    });
+    const list = spec.paths?.['/tasks']?.get;
+    expect(list?.parameters?.map((parameter) => 'name' in parameter && parameter.name)).toEqual([
+      'repository',
+      'status',
+      'mode',
+      'createdFrom',
+      'createdTo',
+      'cursor',
+      'limit',
+    ]);
+  });
+});
