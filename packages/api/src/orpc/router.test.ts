@@ -1,7 +1,9 @@
 import { emptyTaskUsage, type CheckResult, type Finding } from '@code-zero/shared';
+import { OpenAPIHandler } from '@orpc/openapi/fetch';
 import { createRouterClient } from '@orpc/server';
 import { createRequestLogger, initLogger, mockAudit, type MockAudit } from 'evlog';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import type { Principal } from '../access.js';
 import { MemoryAuditLogStore, type AuditEvent } from '../audit.js';
@@ -410,7 +412,10 @@ describe('rpc router', () => {
       queued: 0,
       awaitingApproval: 0,
     });
-    await expect(instrumented(() => signedIn.tasks.list())).resolves.toEqual({ tasks: [] });
+    await expect(instrumented(() => signedIn.tasks.list())).resolves.toEqual({
+      tasks: [],
+      nextCursor: null,
+    });
   });
 
   describe('scoped Task reads', () => {
@@ -464,6 +469,7 @@ describe('rpc router', () => {
       await store.save(awaiting('cz_self'));
       await expect(instrumented(() => member('org_gone').tasks.list())).resolves.toEqual({
         tasks: [],
+        nextCursor: null,
       });
       await expect(
         instrumented(() => member('org_gone').tasks.get({ id: 'cz_gone' })),
@@ -518,6 +524,93 @@ describe('rpc router', () => {
           awaitingApproval: 1,
         },
       );
+    });
+
+    it('never lists another Organization’s Task, even when the filter matches it', async () => {
+      await store.save(inOrganization(awaiting('cz_a'), 'org_a'));
+      await store.save(inOrganization(awaiting('cz_b'), 'org_b'));
+      await store.save(awaiting('cz_self'));
+      const { tasks, nextCursor } = await instrumented(() =>
+        member('org_a').tasks.list({ repository: 'acme/app', status: ['needs-human'] }),
+      );
+      expect(tasks.map((task) => task.id)).toEqual(['cz_a']);
+      expect(nextCursor).toBeNull();
+    });
+
+    it('answers the first page, newest first, for a bare tasks.list()', async () => {
+      for (let index = 0; index < 60; index += 1)
+        await store.save({
+          ...inOrganization(awaiting(`cz_${String(index).padStart(2, '0')}`), 'org_a'),
+          createdAt: new Date(Date.parse(TIMESTAMP) + index * 1_000).toISOString(),
+        });
+      const first = await instrumented(() => member('org_a').tasks.list());
+      expect(first.tasks.map((task) => task.id).slice(0, 2)).toEqual(['cz_59', 'cz_58']);
+      expect(first.tasks).toHaveLength(50);
+      const rest = await instrumented(() =>
+        member('org_a').tasks.list({ cursor: first.nextCursor! }),
+      );
+      expect(rest.tasks.map((task) => task.id)).toEqual([
+        'cz_09',
+        'cz_08',
+        'cz_07',
+        'cz_06',
+        'cz_05',
+        'cz_04',
+        'cz_03',
+        'cz_02',
+        'cz_01',
+        'cz_00',
+      ]);
+      expect(rest.nextCursor).toBeNull();
+    });
+
+    it('refuses a malformed cursor at the input boundary', async () => {
+      await expect(
+        instrumented(() => operator().tasks.list({ cursor: 'not-a-cursor' })),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    });
+
+    it('reads the filters from query parameters over the REST transport', async () => {
+      await store.save(awaiting('cz_waiting'));
+      await store.save({ ...awaiting('cz_failed'), status: 'failed' });
+      await store.save({ ...awaiting('cz_queued'), status: 'queued' });
+      const handler = new OpenAPIHandler(rpcRouter);
+      const query = 'status=failed&status=needs-human&limit=1';
+      const { response } = await instrumented(() =>
+        handler.handle(new Request(`http://localhost/tasks?${query}`), {
+          context: {
+            store,
+            principal: {
+              name: 'release-manager',
+              kind: 'token',
+              modes: ['observe'],
+              admin: false,
+            },
+          },
+        }),
+      );
+      expect(response?.status).toBe(200);
+      const page = z
+        .object({ tasks: z.array(z.object({ id: z.string() })), nextCursor: z.string() })
+        .parse(await response?.json());
+      expect(page.tasks.map((task) => task.id)).toEqual(['cz_waiting']);
+      const { response: next } = await instrumented(() =>
+        handler.handle(
+          new Request(
+            `http://localhost/tasks?status=failed&cursor=${encodeURIComponent(page.nextCursor)}`,
+          ),
+          {
+            context: {
+              store,
+              principal: { name: 'release-manager', kind: 'token', modes: [], admin: false },
+            },
+          },
+        ),
+      );
+      await expect(next?.json()).resolves.toMatchObject({
+        tasks: [{ id: 'cz_failed' }],
+        nextCursor: null,
+      });
     });
 
     it('never sends evidence or the changed-file snapshot', async () => {
@@ -1319,12 +1412,124 @@ describe('rpc audit trail', () => {
         }).audit.list({}),
       ),
     ).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      {
+        actor: { type: 'user', id: 'dev@example.test' },
+        action: 'audit.list',
+        outcome: 'denied',
+        reason: ADMIN_ERROR,
+      },
+    ]);
+  });
+
+  it('filters the trail by actor and action for an administrator', async () => {
+    await auditLog.append(auditRecord('audit_1', '2026-08-09T10:00:00.000Z'));
+    await auditLog.append({
+      ...auditRecord('audit_2', '2026-08-09T10:00:01.000Z'),
+      actor: { type: 'user', id: 'dev@example.test' },
+    });
+    await auditLog.append({
+      ...auditRecord('audit_3', '2026-08-09T10:00:02.000Z'),
+      action: 'repository.saved',
+    });
+    await auditLog.append(auditRecord('audit_4', '2026-08-09T10:00:03.000Z'));
+    const administrator = client({
+      auth: betterAuth({ email: 'ops@example.test', role: 'admin' }),
+      reqHeaders: new Headers(),
+    });
+
+    const first = await instrumented(() =>
+      administrator.audit.list({
+        actor: 'ops@example.test',
+        action: 'approval.decided',
+        limit: 1,
+      }),
+    );
+    const second = await instrumented(() =>
+      administrator.audit.list({
+        actor: 'ops@example.test',
+        action: 'approval.decided',
+        limit: 1,
+        cursor: first.nextCursor!,
+      }),
+    );
+
+    expect(first.events.map((entry) => entry.id)).toEqual(['audit_4']);
+    expect(second).toMatchObject({ events: [{ id: 'audit_1' }], nextCursor: null });
+  });
+
+  it('reads the filters and the page size from query parameters over the REST transport', async () => {
+    await auditLog.append(auditRecord('audit_1', '2026-08-09T10:00:00.000Z'));
+    await auditLog.append({
+      ...auditRecord('audit_2', '2026-08-09T10:00:01.000Z'),
+      actor: { type: 'user', id: 'dev@example.test' },
+    });
+    await auditLog.append(auditRecord('audit_3', '2026-08-09T10:00:02.000Z'));
+    const handler = new OpenAPIHandler(rpcRouter);
+    const context = {
+      store,
+      auditLog,
+      principal: { name: 'ops@example.test', kind: 'session', modes: [], admin: true },
+    } as const;
+    const query = 'actor=ops%40example.test&action=approval.decided&limit=1';
+
+    const { response } = await instrumented(() =>
+      handler.handle(new Request(`http://localhost/audit-logs?${query}`), { context }),
+    );
+    expect(response?.status).toBe(200);
+    const page = z
+      .object({ events: z.array(z.object({ id: z.string() })), nextCursor: z.string() })
+      .parse(await response?.json());
+    const cursor = encodeURIComponent(page.nextCursor);
+    const { response: next } = await instrumented(() =>
+      handler.handle(new Request(`http://localhost/audit-logs?${query}&cursor=${cursor}`), {
+        context,
+      }),
+    );
+
+    expect(page.events.map((entry) => entry.id)).toEqual(['audit_3']);
+    await expect(next?.json()).resolves.toMatchObject({
+      events: [{ id: 'audit_1' }],
+      nextCursor: null,
+    });
+  });
+
+  it('refuses a signed-in reader who is not an administrator, whatever the filters', async () => {
+    await auditLog.append(auditRecord('audit_1', '2026-08-09T10:00:00.000Z'));
+
+    await expect(
+      instrumented(() =>
+        client({
+          auth: betterAuth({ email: 'dev@example.test', role: 'member' }),
+          reqHeaders: new Headers(),
+        }).audit.list({ actor: 'dev@example.test', action: 'approval.decided' }),
+      ),
+    ).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      { action: 'audit.list', outcome: 'denied', reason: ADMIN_ERROR },
+    ]);
+  });
+
+  it('answers the first page for a bare audit.list()', async () => {
+    await auditLog.append(auditRecord('audit_1', '2026-08-09T10:00:00.000Z'));
+
+    await expect(
+      instrumented(() =>
+        client({
+          auth: betterAuth({ email: 'ops@example.test', role: 'admin' }),
+          reqHeaders: new Headers(),
+        }).audit.list(),
+      ),
+    ).resolves.toMatchObject({ events: [{ id: 'audit_1' }], nextCursor: null });
   });
 
   it('refuses an operator token, which the trail records rather than serves', async () => {
     // A token that could read the trail could read its own use back; reading is a person's
     // surface, reached with a session.
     await expect(instrumented(() => operator().audit.list({}))).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      { action: 'audit.list', outcome: 'denied', reason: ADMIN_ERROR },
+    ]);
   });
 
   it('refuses an unauthenticated reader', async () => {
@@ -1472,10 +1677,54 @@ describe('rpc repositories', () => {
         }).repositories.list(),
       ),
     ).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      {
+        actor: { type: 'user', id: 'dev@example.test' },
+        action: 'repository.list',
+        outcome: 'denied',
+        reason: ADMIN_ERROR,
+      },
+    ]);
   });
 
-  it('refuses an operator token, which may run work but not configure what it may run against', () => {
-    return expect(instrumented(() => operator().repositories.list())).rejects.toThrow(ADMIN_ERROR);
+  it('refuses an operator token, which may run work but not configure what it may run against', async () => {
+    await expect(instrumented(() => operator().repositories.list())).rejects.toThrow(ADMIN_ERROR);
+    expect(audited.events).toMatchObject([
+      { action: 'repository.list', outcome: 'denied', reason: ADMIN_ERROR },
+    ]);
+  });
+
+  it('records the repository a refused save or removal named', async () => {
+    await repositories.save({ checkoutPath: '/srv/checkouts/acme-app' });
+    const [saved] = await repositories.list();
+    const nonAdministrator = client({
+      auth: betterAuth({ email: 'dev@example.test', role: 'member' }),
+      reqHeaders: new Headers(),
+    });
+
+    await expect(
+      instrumented(() =>
+        nonAdministrator.repositories.save({ checkoutPath: '/srv/checkouts/other' }),
+      ),
+    ).rejects.toThrow(ADMIN_ERROR);
+    await expect(
+      instrumented(() => nonAdministrator.repositories.remove({ id: saved?.id ?? '' })),
+    ).rejects.toThrow(ADMIN_ERROR);
+
+    expect(audited.events).toMatchObject([
+      {
+        action: 'repository.save',
+        outcome: 'denied',
+        target: { type: 'repository', id: '/srv/checkouts/other' },
+      },
+      {
+        action: 'repository.remove',
+        outcome: 'denied',
+        target: { type: 'repository', id: saved?.id },
+      },
+    ]);
+    // The refusal changed nothing.
+    await expect(repositories.list()).resolves.toHaveLength(1);
   });
 
   it('refuses an unauthenticated caller', async () => {

@@ -54,6 +54,20 @@ export const removeRepositoryInput = installationOrganizationInput.extend({
   id: z.string().min(1),
 });
 
+/** The longest organization or repository id `organizationRepositories.setMode` accepts. */
+const MAX_ID_LENGTH = 128;
+
+/**
+ * `organizationRepositories.setMode`'s input: which selected repository, and its new Mode.
+ *
+ * Only the two modes that cannot write are accepted, as at selection. Both ids are bounded.
+ */
+export const setRepositoryModeInput = removeRepositoryInput.extend({
+  organizationId: z.string().min(1).max(MAX_ID_LENGTH),
+  id: z.string().min(1).max(MAX_ID_LENGTH),
+  mode: z.enum(['observe', 'suggest']),
+});
+
 const SESSION_ONLY = 'Connecting code is done from a signed-in dashboard session';
 const NOT_A_MEMBER = 'You are not a member of this organization';
 const NOT_A_MANAGER = 'Connecting code requires the owner or admin role';
@@ -64,6 +78,7 @@ const ALREADY_ATTACHED = 'This installation is already attached to another organ
 const NOT_ATTACHED = 'This installation is not attached to the organization';
 const NOT_VISIBLE = 'A repository is not visible to this installation';
 const PROVIDER_FAILED = 'The source-control provider could not be reached';
+const NOT_SELECTED = 'This organization has not selected this repository';
 
 /** `installations.start`: where to send the person to install the app. */
 export async function startInstallation(
@@ -223,6 +238,43 @@ export async function removeOrganizationRepository(
     target: { type: 'repository', id: input.id },
   });
   return { removed };
+}
+
+/**
+ * `organizationRepositories.setMode`: change how un-requested work may run on a selected repository.
+ *
+ * An id the organization does not hold answers `NOT_FOUND`, whether it exists elsewhere or not, so
+ * the answer does not reveal another organization's selection. The store answers the Mode the
+ * write replaced in the same atomic step, so the trail records the change and not only its result.
+ */
+export async function setOrganizationRepositoryMode(
+  context: InstallationContext,
+  input: z.infer<typeof setRepositoryModeInput>,
+): Promise<SelectedRepositoryView> {
+  const { service } = await manager(context, 'repository.mode', input.organizationId);
+  const actor = principalActor(context.principal);
+  const change = await service.store.setRepositoryMode(input.organizationId, input.id, input.mode);
+  if (!change) {
+    useLogger().audit({
+      actor,
+      action: 'repository.mode.changed',
+      outcome: 'failure',
+      target: { type: 'repository', id: input.id },
+    });
+    throw new ORPCError('NOT_FOUND', { message: NOT_SELECTED });
+  }
+  useLogger().audit({
+    actor,
+    action: 'repository.mode.changed',
+    outcome: 'success',
+    target: {
+      type: 'repository',
+      id: input.id,
+      mode: change.repository.mode,
+      previousMode: change.previousMode,
+    },
+  });
+  return change.repository;
 }
 
 async function visibleRepositories(

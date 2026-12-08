@@ -29,10 +29,12 @@ export {
   removeOrganizationRepository,
   selectRepositories,
   setInstallationSuspended,
+  setOrganizationRepositoryMode,
   type DeliveryRepositoryLookup,
   type InstallationInput,
   type InstallationRecord,
   type OrganizationRepositoryMode,
+  type OrganizationRepositoryModeChange,
   type OrganizationRepositoryRecord,
   type RepositorySelection,
 } from './installations.js';

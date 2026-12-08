@@ -17,7 +17,7 @@ import {
   DECISION_REFUSAL_MESSAGES,
   decisionAccess,
 } from '../approval-access.js';
-import type { AuditLogStore } from '../audit.js';
+import { auditListInput, type AuditLogStore } from '../audit.js';
 import type { TaskStore } from '../control-plane.js';
 import { scopedOverview, toDashboardTask, toTaskDetail } from '../dashboard.js';
 import { taskFileChanges } from '../file-changes.js';
@@ -39,6 +39,7 @@ import {
   type MembershipStore,
   type TaskScope,
 } from '../task-access.js';
+import { pageTasks, taskListInput, type TaskPage } from '../task-query.js';
 import type { DashboardTask, TaskDetail } from '../types.js';
 import { principalActor } from './actor.js';
 import { authMiddleware, type BetterAuthContext } from './auth.js';
@@ -54,6 +55,8 @@ import {
   removeRepositoryInput,
   selectOrganizationRepositories,
   selectRepositoriesInput,
+  setOrganizationRepositoryMode,
+  setRepositoryModeInput,
   startInstallation,
 } from './installations.js';
 import { useLogger } from './logging.js';
@@ -137,12 +140,26 @@ const repositoryInput = z.object({
   pollEnabled: z.boolean().optional(),
 });
 
-/** Every procedure below requires the app-wide administrator role, the same gate `audit.list` uses. */
-function requireRepositoryAdmin(context: RpcContext): RepositoryAdmin {
-  if (!context.principal?.admin)
-    throw new ORPCError('FORBIDDEN', {
-      message: 'Configuring repositories requires the admin role',
+const REPOSITORY_ADMIN_REFUSAL = 'Configuring repositories requires the admin role';
+
+/**
+ * Every procedure below requires the app-wide administrator role, the same gate `audit.list` uses.
+ * The refusal is audited under `action`, with the repository the call named as its target.
+ * A deployment with no repository store is a missing capability, not a refusal, so it is not.
+ */
+function requireRepositoryAdmin(
+  context: RpcContext & { readonly principal: Principal },
+  action: string,
+  target?: { readonly type: string; readonly id: string },
+): RepositoryAdmin {
+  if (!context.principal.admin) {
+    useLogger().audit.deny(REPOSITORY_ADMIN_REFUSAL, {
+      actor: principalActor(context.principal),
+      action,
+      ...(target === undefined ? {} : { target }),
     });
+    throw new ORPCError('FORBIDDEN', { message: REPOSITORY_ADMIN_REFUSAL });
+  }
   if (!context.repositories)
     throw new ORPCError('NOT_IMPLEMENTED', {
       message: 'This deployment keeps no repository store',
@@ -244,12 +261,28 @@ export const rpcRouter = {
   tasks: {
     list: authenticated
       .meta(
-        openapi({ method: 'GET', path: '/tasks', tags: ['Tasks'], summary: 'List task history' }),
+        openapi({
+          method: 'GET',
+          path: '/tasks',
+          tags: ['Tasks'],
+          summary: 'List task history, newest first, one page at a time',
+          description:
+            'Answers only the Tasks the caller may read; a filter narrows them and never widens ' +
+            'them. `repository` matches `owner/repo` of the pull request or issue, ignoring case, ' +
+            'or the label of a Task with neither. `status` and `mode` take one value or several. ' +
+            '`mode` is `observe`, `suggest`, `fix` or `autonomous`. `createdFrom` and `createdTo` ' +
+            'are inclusive ISO 8601 dates and times with `Z` or an offset, such as ' +
+            '`2026-08-09T00:00:00Z`; a date alone is refused. Pass `nextCursor` back as ' +
+            '`cursor` for the next page. `limit` is 1 to 100, 50 by default.',
+        }),
       )
-      .handler(async ({ context }): Promise<{ tasks: DashboardTask[] }> => {
+      .input(taskListInput)
+      .handler(async ({ input, context }): Promise<TaskPage> => {
         const scope = await readScope(context, 'task.list');
         const tasks = await context.store.list();
-        return { tasks: tasks.filter((task) => mayReadTask(scope, task)).map(toDashboardTask) };
+        // The scope applies first, so no filter or cursor can reach a Task the caller may not read.
+        const visible = tasks.filter((task) => mayReadTask(scope, task)).map(toDashboardTask);
+        return pageTasks(visible, input);
       }),
     get: authenticated
       .meta(
@@ -362,7 +395,7 @@ export const rpcRouter = {
           summary: 'List configured repositories',
         }),
       )
-      .handler(({ context }) => requireRepositoryAdmin(context).list()),
+      .handler(({ context }) => requireRepositoryAdmin(context, 'repository.list').list()),
     /**
      * Add a repository, or update the one already claiming this checkout path.
      *
@@ -381,7 +414,11 @@ export const rpcRouter = {
       )
       .input(repositoryInput)
       .handler(async ({ input, context }) => {
-        const repositories = requireRepositoryAdmin(context);
+        // The raw path, as the caller sent it: resolving happens only once the caller may save.
+        const repositories = requireRepositoryAdmin(context, 'repository.save', {
+          type: 'repository',
+          id: input.checkoutPath,
+        });
         // Resolved the same way `mayTargetRepository` resolves a future `tasks.create` request
         // (`context.ts`), so `/srv/app` and `/srv/app/../app` are the same stored path rather than
         // an allow-list miss or a duplicate row for the same checkout.
@@ -408,7 +445,10 @@ export const rpcRouter = {
       )
       .input(z.object({ id: z.string().min(1) }))
       .handler(async ({ input, context }) => {
-        const repositories = requireRepositoryAdmin(context);
+        const repositories = requireRepositoryAdmin(context, 'repository.remove', {
+          type: 'repository',
+          id: input.id,
+        });
         const removed = await repositories.remove(input.id);
         useLogger().audit({
           actor: principalActor(context.principal),
@@ -438,21 +478,24 @@ export const rpcRouter = {
           method: 'GET',
           path: '/audit-logs',
           tags: ['Audit'],
-          summary: 'Read the append-only audit trail, newest first',
+          summary: 'Read the append-only audit trail, newest first, one page at a time',
+          description:
+            'Requires the admin role. `actor` matches the `actor.id` of a record exactly, and ' +
+            '`action` matches its `action` exactly. Filters combine with AND. Pass `nextCursor` ' +
+            'back as `cursor`, with the same filters, for the next page. `limit` is 1 to 200, ' +
+            '50 by default. Sign-in records are not in this trail, so no filter reaches them.',
         }),
       )
-      .input(
-        z.object({
-          limit: z.number().int().positive().optional(),
-          /** The storage key of the last record read; the next page starts strictly after it. */
-          cursor: z.string().min(1).optional(),
-        }),
-      )
+      .input(auditListInput)
       .handler(async ({ input, context }) => {
-        if (!context.principal.admin)
-          throw new ORPCError('FORBIDDEN', {
-            message: 'Reading the audit log requires the admin role',
+        if (!context.principal.admin) {
+          const reason = 'Reading the audit log requires the admin role';
+          useLogger().audit.deny(reason, {
+            actor: principalActor(context.principal),
+            action: 'audit.list',
           });
+          throw new ORPCError('FORBIDDEN', { message: reason });
+        }
         if (!context.auditLog)
           throw new ORPCError('NOT_IMPLEMENTED', {
             message: 'This deployment keeps no audit log',
@@ -462,6 +505,8 @@ export const rpcRouter = {
         return context.auditLog.list({
           ...(input.limit === undefined ? {} : { limit: input.limit }),
           ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+          ...(input.actor === undefined ? {} : { actor: input.actor }),
+          ...(input.action === undefined ? {} : { action: input.action }),
         });
       }),
   },
@@ -608,6 +653,20 @@ export const rpcRouter = {
       )
       .input(removeRepositoryInput)
       .handler(({ input, context }) => removeOrganizationRepository(context, input)),
+    setMode: authenticated
+      .meta(
+        openapi({
+          method: 'PATCH',
+          path: '/organizations/{organizationId}/repositories/{id}',
+          tags: ['Installations'],
+          summary: 'Change the Mode of a selected repository',
+          description:
+            'Requires the owner or admin role in the organization. `mode` is `observe` or ' +
+            '`suggest`. A repository the organization has not selected answers `NOT_FOUND`.',
+        }),
+      )
+      .input(setRepositoryModeInput)
+      .handler(({ input, context }) => setOrganizationRepositoryMode(context, input)),
   },
   approvals: {
     decide: authenticated

@@ -1,6 +1,7 @@
+import { OpenAPIHandler } from '@orpc/openapi/fetch';
 import { createRouterClient } from '@orpc/server';
-import { createRequestLogger } from 'evlog';
-import { describe, expect, it } from 'vitest';
+import { createRequestLogger, initLogger, mockAudit, type MockAudit } from 'evlog';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Principal } from '../access.js';
 import { MemoryTaskStore } from '../control-plane.js';
@@ -17,6 +18,9 @@ import {
 import type { OrganizationMembership } from '../settings.js';
 import { requestLoggerStorage } from './logging.js';
 import { rpcRouter } from './router.js';
+
+// `mockAudit` reads the audit fields as each event is finalised; the console output adds nothing.
+initLogger({ silent: true });
 
 const OWNER: OrganizationMembership = {
   role: 'owner',
@@ -36,6 +40,7 @@ const CONFLICT = /CONFLICT|already/i;
 const NOT_VISIBLE = /not visible|cannot see/i;
 const INVALID_INPUT = /validation|invalid/i;
 const SECRET = 'a-secret-that-is-long-enough-for-hmac-signing';
+const NOT_A_MANAGER = /owner or admin/i;
 
 const VISIBLE: VisibleRepository[] = [
   { externalId: '501', owner: 'acme', name: 'api', private: true, archived: false },
@@ -69,6 +74,14 @@ const operatorToken: Principal = {
   kind: 'token',
   modes: ['observe', 'suggest'],
   admin: false,
+};
+
+const organizationApiKey: Principal = {
+  name: 'ci-key',
+  kind: 'apiKey',
+  modes: ['observe'],
+  admin: false,
+  organizationId: 'org-a',
 };
 
 /** A provider that knows which `userCode` proves which installation, like the real one would. */
@@ -142,6 +155,15 @@ function memoryStore(members: Map<string, Map<string, OrganizationMembership>>) 
       if (index === -1) return Promise.resolve(false);
       repositories.splice(index, 1);
       return Promise.resolve(true);
+    },
+    setRepositoryMode: (organizationId, id, mode) => {
+      const row = repositories.find(
+        (candidate) => candidate.id === id && candidate.organizationId === organizationId,
+      );
+      if (!row) return Promise.resolve(null);
+      const previousMode = row.mode;
+      row.mode = mode;
+      return Promise.resolve({ previousMode, repository: { ...row } });
     },
   };
   return { store, installations, repositories };
@@ -487,5 +509,189 @@ describe('organizationRepositories', () => {
         }),
       ),
     ).resolves.toEqual({ removed: true });
+  });
+});
+
+describe('organizationRepositories.setMode', () => {
+  let audited: MockAudit;
+
+  beforeEach(() => {
+    audited = mockAudit();
+  });
+
+  afterEach(() => {
+    audited.restore();
+  });
+
+  async function selected(result: ReturnType<typeof setup>) {
+    const installation = await attached(result);
+    const [repository] = await instrumented(() =>
+      result.client(session()).organizationRepositories.select({
+        organizationId: 'org-a',
+        installationId: installation.id,
+        repositories: [{ externalId: '501' }],
+      }),
+    );
+    if (!repository) throw new Error('fixture repository missing');
+    return repository;
+  }
+
+  it('changes the Mode for an owner and audits the old and new Mode', async () => {
+    const result = setup();
+    const repository = await selected(result);
+
+    await expect(
+      instrumented(() =>
+        result.client(session()).organizationRepositories.setMode({
+          organizationId: 'org-a',
+          id: repository.id,
+          mode: 'suggest',
+        }),
+      ),
+    ).resolves.toMatchObject({ id: repository.id, owner: 'acme', name: 'api', mode: 'suggest' });
+    expect(audited.events.at(-1)).toMatchObject({
+      action: 'repository.mode.changed',
+      outcome: 'success',
+      target: { type: 'repository', id: repository.id, mode: 'suggest', previousMode: 'observe' },
+    });
+  });
+
+  it('refuses a member and audits the refusal', async () => {
+    const result = setup();
+    const repository = await selected(result);
+
+    await expect(
+      instrumented(() =>
+        result.client(session('usr_member')).organizationRepositories.setMode({
+          organizationId: 'org-a',
+          id: repository.id,
+          mode: 'suggest',
+        }),
+      ),
+    ).rejects.toThrow(NOT_A_MANAGER);
+    expect(audited.events.at(-1)).toMatchObject({
+      action: 'repository.mode',
+      outcome: 'denied',
+    });
+    expect(result.memory.repositories[0]?.mode).toBe('observe');
+  });
+
+  it('refuses an organization API key and audits the refusal', async () => {
+    const result = setup();
+    const repository = await selected(result);
+
+    await expect(
+      instrumented(() =>
+        result.client(organizationApiKey).organizationRepositories.setMode({
+          organizationId: 'org-a',
+          id: repository.id,
+          mode: 'suggest',
+        }),
+      ),
+    ).rejects.toThrow(FORBIDDEN);
+    expect(audited.events.at(-1)).toMatchObject({
+      action: 'repository.mode',
+      outcome: 'denied',
+    });
+    expect(result.memory.repositories[0]?.mode).toBe('observe');
+  });
+
+  it('answers NOT_FOUND for an unknown id and audits the failure', async () => {
+    const result = setup();
+    await selected(result);
+
+    await expect(
+      instrumented(() =>
+        result.client(session()).organizationRepositories.setMode({
+          organizationId: 'org-a',
+          id: 'repo-unknown',
+          mode: 'suggest',
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(audited.events.at(-1)).toMatchObject({
+      action: 'repository.mode.changed',
+      outcome: 'failure',
+      target: { type: 'repository', id: 'repo-unknown' },
+    });
+  });
+
+  it("answers NOT_FOUND for another Organization's repository and leaves it unchanged", async () => {
+    const result = setup();
+    const repository = await selected(result);
+
+    await expect(
+      instrumented(() =>
+        result.client(session('usr_other')).organizationRepositories.setMode({
+          organizationId: 'org-b',
+          id: repository.id,
+          mode: 'suggest',
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(result.memory.repositories[0]?.mode).toBe('observe');
+    expect(audited.events.at(-1)).toMatchObject({
+      action: 'repository.mode.changed',
+      outcome: 'failure',
+      target: { type: 'repository', id: repository.id },
+    });
+  });
+
+  it('refuses a writable mode at the wire', async () => {
+    const result = setup();
+    const repository = await selected(result);
+
+    await expect(
+      instrumented(() =>
+        result.client(session()).organizationRepositories.setMode({
+          organizationId: 'org-a',
+          id: repository.id,
+          // oxlint-disable-next-line no-unsafe-type-assertion -- deliberately invalid input under test
+          mode: 'fix' as 'observe',
+        }),
+      ),
+    ).rejects.toThrow(INVALID_INPUT);
+    expect(result.memory.repositories[0]?.mode).toBe('observe');
+  });
+
+  it('changes the Mode over REST with a PATCH to the repository path', async () => {
+    const result = setup();
+    const repository = await selected(result);
+    const handler = new OpenAPIHandler(rpcRouter);
+
+    const { response } = await instrumented(() =>
+      handler.handle(
+        new Request(`http://localhost/organizations/org-a/repositories/${repository.id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ mode: 'suggest' }),
+        }),
+        {
+          context: {
+            store: new MemoryTaskStore(),
+            principal: session(),
+            installations: result.installations,
+          },
+        },
+      ),
+    );
+
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toMatchObject({ id: repository.id, mode: 'suggest' });
+  });
+
+  it('refuses an id longer than 128 characters at the wire', async () => {
+    const result = setup();
+    await selected(result);
+
+    await expect(
+      instrumented(() =>
+        result.client(session()).organizationRepositories.setMode({
+          organizationId: 'org-a',
+          id: 'r'.repeat(129),
+          mode: 'suggest',
+        }),
+      ),
+    ).rejects.toThrow(INVALID_INPUT);
   });
 });

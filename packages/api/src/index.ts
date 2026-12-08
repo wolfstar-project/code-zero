@@ -108,6 +108,7 @@ export {
   type InstallationView,
   type InstalledAccount,
   type RepositoryChoice,
+  type RepositoryModeChange,
   type SelectedRepositoryView,
   type VisibleRepository,
 } from './installations.js';
@@ -133,6 +134,14 @@ export {
   type TaskScope,
   type TaskScopeResult,
 } from './task-access.js';
+export {
+  pageTasks,
+  taskListInput,
+  type TaskCursor,
+  type TaskListInput,
+  type TaskListWireInput,
+  type TaskPage,
+} from './task-query.js';
 export { decisionAccess, type DecisionAccess, type DecisionRefusal } from './approval-access.js';
 export { webhookOwner, type DeliveryLookup, type WebhookOwner } from './webhook-owner.js';
 export { FileKeyValueStorage } from './storage.js';
