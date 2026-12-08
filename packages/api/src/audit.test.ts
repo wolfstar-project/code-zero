@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import {
   auditLogDrain,
   MemoryAuditLogStore,
+  memoryWebhookRefusalClaims,
   PersistentAuditLogStore,
+  recordWebhookRefusal,
+  WEBHOOK_REFUSAL_WINDOW_MS,
   type AuditEvent,
   type AuditLogStore,
 } from './audit.js';
@@ -301,3 +304,77 @@ function failingStore(): AuditLogStore {
     },
   };
 }
+
+describe('recordWebhookRefusal', () => {
+  const T0 = new Date('2026-12-03T10:00:00.000Z');
+  const later = (ms: number) => new Date(T0.getTime() + ms);
+  const NOT_CHOSEN = {
+    reason: 'The Organization did not choose this repository',
+    repository: 'acme/app',
+    installationId: '42',
+  };
+
+  function setup(store: AuditLogStore = new MemoryAuditLogStore()) {
+    const claims = memoryWebhookRefusalClaims();
+    let count = 0;
+    const record = (refusal: typeof NOT_CHOSEN, at: Date) =>
+      recordWebhookRefusal(refusal, { store, claims, at, id: `audit_${String((count += 1))}` });
+    return { store, record };
+  }
+
+  it('records one refusal per Installation, repository and reason within the window', async () => {
+    const { store, record } = setup();
+
+    await expect(record(NOT_CHOSEN, T0)).resolves.toEqual({ _tag: 'Recorded' });
+    await expect(record(NOT_CHOSEN, later(1_000))).resolves.toEqual({ _tag: 'Duplicate' });
+    await expect(record(NOT_CHOSEN, later(WEBHOOK_REFUSAL_WINDOW_MS - 1))).resolves.toEqual({
+      _tag: 'Duplicate',
+    });
+
+    const { events } = await store.list();
+    expect(events).toEqual([
+      expect.objectContaining({
+        id: 'audit_1',
+        occurredAt: T0.toISOString(),
+        outcome: 'denied',
+        reason: NOT_CHOSEN.reason,
+        target: { type: 'repository', id: 'acme/app' },
+      }),
+    ]);
+  });
+
+  it('records each other Installation, repository or reason, and again after the window', async () => {
+    const { store, record } = setup();
+
+    await record(NOT_CHOSEN, T0);
+    await record({ ...NOT_CHOSEN, installationId: '43' }, T0);
+    await record({ ...NOT_CHOSEN, repository: 'acme/web' }, T0);
+    await record(
+      { ...NOT_CHOSEN, reason: 'The Installation that sent this delivery is suspended' },
+      T0,
+    );
+    await expect(record(NOT_CHOSEN, later(WEBHOOK_REFUSAL_WINDOW_MS))).resolves.toEqual({
+      _tag: 'Recorded',
+    });
+
+    expect((await store.list()).events).toHaveLength(5);
+  });
+
+  it('frees the claim when the record cannot be written, so the next refusal records it', async () => {
+    const memory = new MemoryAuditLogStore();
+    let failures = 1;
+    const flaky: AuditLogStore = {
+      append: (record) => {
+        if (failures === 0) return memory.append(record);
+        failures -= 1;
+        return Promise.reject(new Error('storage unavailable'));
+      },
+      list: (options) => memory.list(options),
+    };
+    const { record } = setup(flaky);
+
+    await expect(record(NOT_CHOSEN, T0)).rejects.toThrow('storage unavailable');
+    await expect(record(NOT_CHOSEN, later(1))).resolves.toEqual({ _tag: 'Recorded' });
+    expect((await memory.list()).events).toHaveLength(1);
+  });
+});

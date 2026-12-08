@@ -40,7 +40,13 @@ export {
   databaseApprovalClaims,
   type ApprovalClaimAnswer,
   type DatabaseApprovalClaims,
+  type RecordedApproval,
 } from './approvals.js';
+export {
+  databaseWebhookRefusalClaims,
+  type DatabaseWebhookRefusalClaims,
+  type WebhookRefusalClaimAnswer,
+} from './webhook-refusals.js';
 export {
   organizationMemberRole,
   readDeploymentSettings,

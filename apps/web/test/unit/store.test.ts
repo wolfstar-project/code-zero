@@ -22,7 +22,6 @@ function memoryStore(): TaskStore & { readonly saved: StoredTask[] } {
     save: async (task) => void saved.push(task),
     claimApproval: () => Promise.resolve({ _tag: 'Unavailable' }),
     settleApproval: () => Promise.resolve(),
-    releaseApproval: () => Promise.resolve(),
   };
 }
 
@@ -81,7 +80,7 @@ describe('observeWrites', () => {
     await expect(store.list()).resolves.toEqual([TASK]);
   });
 
-  it('claims, settles and releases an Approval on the inner store, announcing nothing', async () => {
+  it('claims and settles an Approval on the inner store, announcing nothing', async () => {
     const calls: unknown[][] = [];
     let notified = 0;
     const at = new Date('2026-12-03T10:00:00.000Z');
@@ -93,24 +92,27 @@ describe('observeWrites', () => {
           return { _tag: 'Claimed', token: 't' };
         },
         settleApproval: async (...args) => void calls.push(['settle', ...args]),
-        releaseApproval: async (...args) => void calls.push(['release', ...args]),
       },
       () => {
         notified += 1;
       },
     );
 
-    await expect(store.claimApproval(TASK.id, at)).resolves.toEqual({
+    const approval = {
+      decision: 'approved' as const,
+      actor: 'ada',
+      comment: null,
+      decidedAt: at.toISOString(),
+    };
+    await expect(store.claimApproval(TASK.id, approval, at)).resolves.toEqual({
       _tag: 'Claimed',
       token: 't',
     });
     await store.settleApproval(TASK.id, 't', at);
-    await store.releaseApproval(TASK.id, 't');
 
     expect(calls).toEqual([
-      ['claim', TASK.id, at],
+      ['claim', TASK.id, approval, at],
       ['settle', TASK.id, 't', at],
-      ['release', TASK.id, 't'],
     ]);
     expect(notified).toBe(0);
   });

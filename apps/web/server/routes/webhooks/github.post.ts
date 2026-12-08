@@ -1,4 +1,4 @@
-import { githubTokenFromEnvironment, ingestWebhook, webhookRefusalEvent } from '@code-zero/api';
+import { githubTokenFromEnvironment, ingestWebhook, recordWebhookRefusal } from '@code-zero/api';
 
 /**
  * The production GitHub webhook entry point at `POST /webhooks/github`.
@@ -59,13 +59,18 @@ export default defineEventHandler(async (event) => {
   if (outcome.status === 'ignored') return { status: 'ignored', reason: outcome.reason };
   // A refused delivery created no Task. It answers 200, so the provider does not redeliver it.
   // This route has no request logger, so it writes the denied record to the audit store itself:
-  // the trail keeps a refusal like a grant. A failed write answers 500, so the gap shows in the
-  // delivery log. GitHub does not redeliver on its own; a manual redelivery is refused and audited
-  // again.
+  // the trail keeps a refusal like a grant. Anyone who may comment on a repository can make the
+  // provider send more, so one record stands for each Installation, repository and reason per
+  // hour; a repeat in that hour answers the same and writes nothing. A failed write answers 500,
+  // so the gap shows in the delivery log, and frees the claim, so the next refusal is recorded.
   if (outcome.status === 'refused') {
-    const id = `audit_${globalThis.crypto.randomUUID()}`;
     try {
-      await auditLogStore.append(webhookRefusalEvent(outcome, new Date().toISOString(), id));
+      await recordWebhookRefusal(outcome, {
+        store: auditLogStore,
+        claims: webhookRefusalClaims,
+        at: new Date(),
+        id: `audit_${globalThis.crypto.randomUUID()}`,
+      });
     } catch (error) {
       throw errors.internal(error);
     }

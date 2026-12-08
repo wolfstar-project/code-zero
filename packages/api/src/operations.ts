@@ -56,6 +56,7 @@ import {
   MemoryTaskStore,
   TaskScheduler,
   type ApprovalDecision,
+  type TaskApproval,
   type ChangedFileSnapshot,
   type DeliveryClaimStore,
   type StoredTask,
@@ -333,9 +334,9 @@ export async function runTask(
 /** What became of one Approval decision. Each refusal is expected, so it is a value. */
 export type ApprovalOutcome =
   | { readonly _tag: 'Recorded'; readonly task: StoredTask }
-  /** An Approval is final: the Task has one. */
+  /** An Approval is final: the Task has one, or one is recorded with its claim. */
   | { readonly _tag: 'AlreadyDecided' }
-  /** Another caller holds the claim and has not written its Approval yet. Retryable. */
+  /** Another caller holds a claim that records no decision yet. Retryable. */
   | { readonly _tag: 'Contended' }
   /** The store cannot claim an Approval atomically, so it decides nothing rather than race. */
   | { readonly _tag: 'ClaimUnavailable' }
@@ -345,10 +346,12 @@ export type ApprovalOutcome =
 /**
  * Record the one Approval a Task may have.
  *
- * The claim is taken before the write, so of two callers deciding at once exactly one is recorded.
- * The other re-reads the Task: `AlreadyDecided` once the winner's Approval is there, `Contended`
- * while it is not. If the write fails after the claim, the claim is released and the error
- * propagates, so the Task stays decidable. After the write the claim is settled and never expires.
+ * The claim records the decision in the same atomic step, before the Task record is written, so
+ * of two callers deciding at once exactly one is recorded, and a recorded decision is final. The
+ * other caller is answered `AlreadyDecided`. If the record write or the settle fails, the error
+ * propagates and the claim stays unsettled. After the claim timeout the next caller takes the claim
+ * over and writes the recorded decision, never its own: the Task KV is eventually consistent, so
+ * that caller may still read the Task as undecided, and only the claim knows the first decision.
  */
 export async function decideApproval(
   taskIdentifier: string,
@@ -362,37 +365,43 @@ export async function decideApproval(
   if (record.approval !== undefined) return { _tag: 'AlreadyDecided' };
   if (record.status !== 'needs-human') return { _tag: 'NotAwaitingReview' };
   const timestamp = now();
-  const claim = await store.claimApproval(record.id, new Date(timestamp));
-  if (claim._tag === 'Unavailable') return { _tag: 'ClaimUnavailable' };
-  if (claim._tag === 'Held') {
-    // Lost the claim: the Approval is final once written, and retryable until then.
-    const current = await store.get(record.id);
-    return current?.approval === undefined ? { _tag: 'Contended' } : { _tag: 'AlreadyDecided' };
-  }
-  record.approval = {
+  const approval: TaskApproval = {
     decision,
     actor: redactSecrets(actor, secretValuesFromEnvironment()),
     comment: comment ? redactSecrets(comment, secretValuesFromEnvironment()) : null,
     decidedAt: timestamp,
   };
-  record.updatedAt = timestamp;
-  await store.save(record).catch(async (error: unknown) => {
-    await store.releaseApproval(record.id, claim.token).catch((releaseError: unknown) => {
-      // The claim stands until it times out: say so beside the write failure.
-      throw new AggregateError(
-        [error, releaseError],
-        'The Approval was not written, and its claim could not be released',
-      );
-    });
-    throw error;
-  });
-  // Settled, the claim never expires, so no later caller can take it over and decide again.
-  await store.settleApproval(record.id, claim.token, new Date(now())).catch((error: unknown) => {
+  const claim = await store.claimApproval(record.id, approval, new Date(timestamp));
+  if (claim._tag === 'Unavailable') return { _tag: 'ClaimUnavailable' };
+  if (claim._tag === 'Decided') return { _tag: 'AlreadyDecided' };
+  if (claim._tag === 'Held') {
+    const current = await store.get(record.id);
+    return current?.approval === undefined ? { _tag: 'Contended' } : { _tag: 'AlreadyDecided' };
+  }
+  if (claim._tag === 'Abandoned') {
+    // Another caller's decision is final. Finish writing it, and refuse this one.
+    await writeApproval(store, record, claim.approval, claim.token);
+    return { _tag: 'AlreadyDecided' };
+  }
+  await writeApproval(store, record, approval, claim.token);
+  return { _tag: 'Recorded', task: record };
+}
+
+/** Write a recorded decision to the Task, then settle its claim so it never expires. */
+async function writeApproval(
+  store: TaskStore,
+  record: StoredTask,
+  approval: TaskApproval,
+  token: string,
+): Promise<void> {
+  record.approval = approval;
+  record.updatedAt = now();
+  await store.save(record);
+  await store.settleApproval(record.id, token, new Date(now())).catch((error: unknown) => {
     throw new Error('The Approval was written, but its claim could not be settled', {
       cause: error,
     });
   });
-  return { _tag: 'Recorded', task: record };
 }
 
 export interface WebhookRequest {
@@ -442,7 +451,13 @@ export type WebhookOutcome =
   | { status: 'rejected'; reason: string }
   | { status: 'ignored'; reason: string }
   /** No Organization may own this delivery, so it created no Task. The caller audits it. */
-  | { status: 'refused'; reason: string; repository: string }
+  | {
+      status: 'refused';
+      reason: string;
+      repository: string;
+      /** The Installation the delivery names, or null when it names none. */
+      installationId: string | null;
+    }
   | {
       status: 'accepted';
       result: TaskResult;
@@ -511,9 +526,15 @@ export async function ingestWebhook(
   }
 
   // The owner is known before any claim, so a refused delivery leaves nothing standing.
-  const owner = await deliveryOwner(payload, options);
-  if (owner._tag === 'Refused')
-    return refusedDelivery(owner.reason, event.changeRequest.owner, event.changeRequest.repo);
+  const { owner, installationId } = await deliveryOwner(payload, options);
+  const delivered = { ...event.changeRequest, installationId };
+  if (owner._tag === 'Refused') return refusedDelivery(owner.reason, delivered);
+  const mismatch = await organizationCheckoutMismatch(
+    owner,
+    options.checkoutPath,
+    event.changeRequest,
+  );
+  if (mismatch) return refusedDelivery(mismatch, delivered);
   const { mode, options: owned } = ownedRun(owner, requested, options);
   const refusal = settingsRefusal(owned, mode);
   if (refusal) return refusal;
@@ -555,12 +576,18 @@ export async function ingestWebhook(
  *
  * A self-hosted delivery is the deployment's own work, so the store is never asked about it.
  */
-async function deliveryOwner(payload: unknown, options: WebhookOptions): Promise<WebhookOwner> {
+async function deliveryOwner(
+  payload: unknown,
+  options: WebhookOptions,
+): Promise<{ owner: WebhookOwner; installationId: string | null }> {
   const { owners } = options;
-  if (!owners) return { _tag: 'Deployment' };
+  if (!owners) return { owner: { _tag: 'Deployment' }, installationId: null };
   const scope = owners.edition === 'cloud' ? owners.scope(payload) : null;
   const lookup = scope ? await owners.lookup(scope) : null;
-  return webhookOwner(owners.edition, scope, lookup);
+  return {
+    owner: webhookOwner(owners.edition, scope, lookup),
+    installationId: scope?.installationId ?? null,
+  };
 }
 
 /**
@@ -588,8 +615,34 @@ function ownedRun(
   };
 }
 
-function refusedDelivery(reason: string, owner: string, repo: string): WebhookOutcome {
-  return { status: 'refused', reason, repository: `${owner}/${repo}` };
+/**
+ * Why an Organization's delivery cannot run against the deployment's checkout, or null.
+ *
+ * The deployment has one configured checkout, and the delivery names the repository it is for. An
+ * Organization owns the Task the delivery creates, so a checkout of another repository would put
+ * that repository's review where the Organization can read it. The checkout's git identity is the
+ * trusted side, as on the issue path. The deployment's own work is not held to it.
+ */
+async function organizationCheckoutMismatch(
+  owner: Exclude<WebhookOwner, { _tag: 'Refused' }>,
+  checkoutPath: string,
+  repository: { readonly owner: string; readonly repo: string },
+): Promise<string | null> {
+  if (owner._tag !== 'Organization') return null;
+  const identity = await new LocalRunner(checkoutPath).originRepository();
+  return checkoutRepositoryMismatch(identity, repository);
+}
+
+function refusedDelivery(
+  reason: string,
+  target: { owner: string; repo: string; installationId: string | null },
+): WebhookOutcome {
+  return {
+    status: 'refused',
+    reason,
+    repository: `${target.owner}/${target.repo}`,
+    installationId: target.installationId,
+  };
 }
 
 /**
@@ -677,9 +730,9 @@ async function ingestIssueEvent(
   });
   if (!task) return { status: 'ignored', reason: 'No actionable issue task in this event' };
   // The owner is known before any claim, so a refused delivery leaves nothing standing.
-  const owner = await deliveryOwner(payload, options);
+  const { owner, installationId } = await deliveryOwner(payload, options);
   if (owner._tag === 'Refused')
-    return refusedDelivery(owner.reason, task.issue.owner, task.issue.repo);
+    return refusedDelivery(owner.reason, { ...task.issue, installationId });
   const { mode, options: owned } = ownedRun(owner, config.mode, options);
   const refusal = settingsRefusal(owned, mode);
   if (refusal) return refusal;
@@ -993,10 +1046,10 @@ export async function publishEvidence(
  */
 function checkoutRepositoryMismatch(
   identity: { owner: string; repo: string } | null,
-  issue: IssueRef,
+  issue: { readonly owner: string; readonly repo: string },
 ): string | null {
   if (!identity)
-    return 'The checkout does not declare a single trusted origin repository, so the issue cannot be bound to it.';
+    return 'The checkout does not declare a single trusted origin repository, so the event cannot be bound to it.';
   if (
     identity.owner.toLowerCase() !== issue.owner.toLowerCase() ||
     identity.repo.toLowerCase() !== issue.repo.toLowerCase()

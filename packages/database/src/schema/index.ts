@@ -46,6 +46,7 @@ export {
 } from './scim.js';
 export { ssoProvider } from './sso.js';
 export { twoFactor } from './two-factor.js';
+export { webhookRefusal } from './webhook-refusal.js';
 
 /**
  * Every table in the store, as one object.

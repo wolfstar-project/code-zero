@@ -7,7 +7,7 @@ import {
   type EvidenceBundle,
 } from '@code-zero/shared';
 
-import type { DashboardTask } from './types.js';
+import type { DashboardTask, TaskApproval } from './types.js';
 
 export type { ApprovalDecision, ControlPlaneTaskStatus, TaskApproval } from './types.js';
 
@@ -40,21 +40,27 @@ export interface TaskStore {
   save(task: StoredTask): Promise<void>;
   clear?(): Promise<void>;
   /**
-   * Claims the one Approval a Task may have, before it is written. Exactly one caller holds the
-   * claim at a time, across instances, so two people deciding at once cannot both be recorded.
+   * Claims the one Approval a Task may have and records `approval` with the claim, before the Task
+   * record is written. Exactly one caller holds the claim at a time, across instances, and the
+   * first decision recorded is final.
    */
-  claimApproval(taskId: string, at: Date): Promise<ApprovalClaim>;
-  /** Marks a claim as written: its Approval is recorded, so the claim never expires. */
+  claimApproval(taskId: string, approval: TaskApproval, at: Date): Promise<ApprovalClaim>;
+  /** Marks a claim as written: its Approval is on the Task record, so the claim never expires. */
   settleApproval(taskId: string, token: string, at: Date): Promise<void>;
-  /** Drops an unfinished claim, so a failed write does not leave the Task undecidable. */
-  releaseApproval(taskId: string, token: string): Promise<void>;
 }
 
 /** The answer to one claim on a Task's Approval. */
 export type ApprovalClaim =
-  /** This caller holds the claim. `token` names it for {@link ApprovalClaims.settle} and release. */
+  /** This caller holds the claim, and it records this caller's decision. */
   | { readonly _tag: 'Claimed'; readonly token: string }
-  /** Another caller holds a live claim, or the claim is settled. */
+  /**
+   * Another caller recorded `approval` and never settled it within the timeout. This caller now
+   * holds the claim and must write `approval` to the Task, not its own decision.
+   */
+  | { readonly _tag: 'Abandoned'; readonly token: string; readonly approval: TaskApproval }
+  /** Another caller recorded `approval`. It is final. */
+  | { readonly _tag: 'Decided'; readonly approval: TaskApproval }
+  /** Another caller holds a live claim that records no decision. */
   | { readonly _tag: 'Held' }
   /** This store cannot claim atomically, so it refuses rather than race. */
   | { readonly _tag: 'Unavailable' };
@@ -62,17 +68,20 @@ export type ApprovalClaim =
 /**
  * Where each Task's one Approval is claimed. Every implementation is atomic.
  *
- * A claim that was never settled and is older than {@link APPROVAL_CLAIM_TIMEOUT_MS} is abandoned:
- * its holder died between the claim and the write. The next claim takes it over, so a Task never
- * stays undecidable. A claim older than that whose holder is still alive loses its guarantee; the
- * timeout is far above one record write, so only a stalled process meets it.
+ * A claim records its decision in the same atomic step, and a recorded decision is final. A claim
+ * that was never settled and is older than {@link APPROVAL_CLAIM_TIMEOUT_MS} is abandoned: its
+ * holder died or failed after the claim. The next claim takes it over and must write the recorded
+ * decision, so a Task never stays undecided and never takes a second decision. Only a claim that
+ * records no decision, made before decisions were recorded with it, takes a new decision.
  */
 export interface ApprovalClaims {
-  claim(taskId: string, at: Date): Promise<Exclude<ApprovalClaim, { _tag: 'Unavailable' }>>;
+  claim(
+    taskId: string,
+    approval: TaskApproval,
+    at: Date,
+  ): Promise<Exclude<ApprovalClaim, { _tag: 'Unavailable' }>>;
   /** Only the holder named by `token` settles; a stale holder's call changes nothing. */
   settle(taskId: string, token: string, at: Date): Promise<void>;
-  /** Only the holder named by `token` releases; a stale holder's call changes nothing. */
-  release(taskId: string, token: string): Promise<void>;
 }
 
 /** How long an unsettled claim stands before the next caller may take it over. */
@@ -129,16 +138,14 @@ export class PersistentTaskStore implements TaskStore {
     await this.storage.setItem(`${TASK_PREFIX}${task.id}`, sanitizeTask(task, this.secrets));
   }
 
-  async claimApproval(taskId: string, at: Date): Promise<ApprovalClaim> {
-    return this.approvalClaims ? this.approvalClaims.claim(taskId, at) : { _tag: 'Unavailable' };
+  async claimApproval(taskId: string, approval: TaskApproval, at: Date): Promise<ApprovalClaim> {
+    return this.approvalClaims
+      ? this.approvalClaims.claim(taskId, approval, at)
+      : { _tag: 'Unavailable' };
   }
 
   async settleApproval(taskId: string, token: string, at: Date): Promise<void> {
     await this.approvalClaims?.settle(taskId, token, at);
-  }
-
-  async releaseApproval(taskId: string, token: string): Promise<void> {
-    await this.approvalClaims?.release(taskId, token);
   }
 }
 
@@ -158,8 +165,8 @@ interface ApprovalClaimMarker {
   claimedAt: string;
   /** Set once the Approval is written. A settled claim never expires. */
   settled: boolean;
-  /** Set when the holder gave the claim up; the next claim moves past it. */
-  released: boolean;
+  /** The decision this claim records. Absent only on a marker written before decisions were. */
+  approval?: TaskApproval;
 }
 
 function isApprovalClaimMarker(value: unknown): value is ApprovalClaimMarker {
@@ -168,7 +175,17 @@ function isApprovalClaimMarker(value: unknown): value is ApprovalClaimMarker {
     typeof value.token === 'string' &&
     typeof value.claimedAt === 'string' &&
     typeof value.settled === 'boolean' &&
-    typeof value.released === 'boolean'
+    (value.approval === undefined || isTaskApproval(value.approval))
+  );
+}
+
+function isTaskApproval(value: unknown): value is TaskApproval {
+  return (
+    isRecord(value) &&
+    (value.decision === 'approved' || value.decision === 'rejected') &&
+    typeof value.actor === 'string' &&
+    (value.comment === null || typeof value.comment === 'string') &&
+    typeof value.decidedAt === 'string'
   );
 }
 
@@ -183,10 +200,11 @@ type ConditionalStorage = KeyValueStorage & Required<Pick<KeyValueStorage, 'setI
  * Approval claims on a storage driver with an atomic conditional create.
  *
  * Each generation of a Task's claim is one key, created at most once by `setItemIfAbsent`, so one
- * caller wins each generation. Only that holder writes to it again, to settle or release it. When a
- * generation was released, or is unsettled and older than the timeout, the next claim moves to the
- * next generation and races for that one instead. A token is `<generation>:<uuid>`, so a stale
- * holder settles or releases only its own generation.
+ * caller wins each generation, and the marker it creates records its decision. Only that holder
+ * writes to it again, to settle it. When a generation is unsettled and older than the timeout, the
+ * next claim moves to the next generation and races for that one, carrying the decision the
+ * abandoned generation recorded. A token is `<generation>:<uuid>`, so a stale holder settles only
+ * its own generation.
  */
 function keyValueApprovalClaims(storage: ConditionalStorage): ApprovalClaims {
   async function ownMarker(taskId: string, token: string) {
@@ -196,32 +214,37 @@ function keyValueApprovalClaims(storage: ConditionalStorage): ApprovalClaims {
     return isApprovalClaimMarker(marker) && marker.token === token ? { key, marker } : null;
   }
   return {
-    async claim(taskId, at) {
+    async claim(taskId, approval, at) {
+      // The decision an abandoned generation recorded. The next generation records it again.
+      let inherited: TaskApproval | undefined;
       for (let generation = 0; ; generation += 1) {
         const marker: ApprovalClaimMarker = {
           token: `${String(generation)}:${randomUUID()}`,
           claimedAt: at.toISOString(),
           settled: false,
-          released: false,
+          approval: inherited ?? approval,
         };
         const key = approvalClaimKey(taskId, generation);
         if (await storage.setItemIfAbsent(key, marker))
-          return { _tag: 'Claimed', token: marker.token };
+          return inherited
+            ? { _tag: 'Abandoned', token: marker.token, approval: inherited }
+            : { _tag: 'Claimed', token: marker.token };
         const standing = await storage.getItem(key);
         // A record this code did not write is never taken over: fail closed.
-        if (!isApprovalClaimMarker(standing) || standing.settled) return { _tag: 'Held' };
-        const abandoned = at.getTime() - Date.parse(standing.claimedAt) > APPROVAL_CLAIM_TIMEOUT_MS;
-        if (!standing.released && !abandoned) return { _tag: 'Held' };
+        if (!isApprovalClaimMarker(standing)) return { _tag: 'Held' };
+        const abandoned =
+          !standing.settled &&
+          at.getTime() - Date.parse(standing.claimedAt) > APPROVAL_CLAIM_TIMEOUT_MS;
+        if (!abandoned)
+          return standing.approval
+            ? { _tag: 'Decided', approval: standing.approval }
+            : { _tag: 'Held' };
+        inherited = standing.approval ?? inherited;
       }
     },
     async settle(taskId, token) {
       const own = await ownMarker(taskId, token);
       if (own) await storage.setItem(own.key, { ...own.marker, settled: true });
-    },
-    async release(taskId, token) {
-      const own = await ownMarker(taskId, token);
-      if (own && !own.marker.settled)
-        await storage.setItem(own.key, { ...own.marker, released: true });
     },
   };
 }
@@ -376,16 +399,12 @@ export class MemoryTaskStore implements TaskStore {
 
   private approvalClaims = memoryApprovalClaims();
 
-  claimApproval(taskId: string, at: Date): Promise<ApprovalClaim> {
-    return this.approvalClaims.claim(taskId, at);
+  claimApproval(taskId: string, approval: TaskApproval, at: Date): Promise<ApprovalClaim> {
+    return this.approvalClaims.claim(taskId, approval, at);
   }
 
   settleApproval(taskId: string, token: string, at: Date): Promise<void> {
     return this.approvalClaims.settle(taskId, token, at);
-  }
-
-  releaseApproval(taskId: string, token: string): Promise<void> {
-    return this.approvalClaims.release(taskId, token);
   }
 
   async clear(): Promise<void> {

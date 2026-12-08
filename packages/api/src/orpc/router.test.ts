@@ -126,7 +126,6 @@ function failingStoreClient(options: ClientOptions = {}) {
         save: () => Promise.reject(new Error('storage unavailable')),
         claimApproval: () => Promise.resolve({ _tag: 'Unavailable' as const }),
         settleApproval: () => Promise.resolve(),
-        releaseApproval: () => Promise.resolve(),
       },
       ...(options.principal ? { principal: options.principal } : {}),
       ...(options.presentedApiKey === undefined
@@ -839,44 +838,44 @@ describe('final Approvals', () => {
     expect((await store.get('cz_a'))?.approval).toEqual(won?.value.approval);
   });
 
-  it('releases the claim when the Approval cannot be written', async () => {
+  it('keeps the decision recorded with its claim when the Approval cannot be written', async () => {
     await store.save({ ...awaiting('cz_a'), organizationId: 'org_a' });
-    let failures = 1;
-    const flaky: TaskStore = {
+    const failing: TaskStore = {
       get: (id) => store.get(id),
       list: () => store.list(),
-      save: (task) => {
-        if (failures === 0) return store.save(task);
-        failures -= 1;
-        return Promise.reject(new Error('storage unavailable'));
-      },
-      claimApproval: (id, at) => store.claimApproval(id, at),
+      save: () => Promise.reject(new Error('storage unavailable')),
+      claimApproval: (id, approval, at) => store.claimApproval(id, approval, at),
       settleApproval: (id, token, at) => store.settleApproval(id, token, at),
-      releaseApproval: (id, token) => store.releaseApproval(id, token),
     };
 
     await expect(
       instrumented(() =>
-        owner('org_a', flaky).approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
+        owner('org_a', failing).approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
       ),
     ).rejects.toThrow(STORAGE_ERROR);
     expect(audited.events).toMatchObject([
       { action: 'approval.decide', outcome: 'failure', reason: 'storage unavailable' },
     ]);
+    // The decision is final once its claim records it, so a second one is refused.
     await expect(
-      instrumented(() =>
-        owner('org_a', flaky).approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
-      ),
-    ).resolves.toMatchObject({ approval: { decision: 'approved', actor: 'owner@example.test' } });
+      instrumented(() => owner('org_a').approvals.decide({ taskId: 'cz_a', decision: 'rejected' })),
+    ).rejects.toMatchObject({ code: 'CONFLICT', message: CONFLICT_ERROR });
   });
 
-  it('answers a retryable CONFLICT while another decision is in progress', async () => {
+  it('answers a retryable CONFLICT while a claim without a decision is in progress', async () => {
     await store.save({ ...awaiting('cz_a'), organizationId: 'org_a' });
-    const held = await store.claimApproval('cz_a', new Date());
-    expect(held._tag).toBe('Claimed');
+    const held: TaskStore = {
+      get: (id) => store.get(id),
+      list: () => store.list(),
+      save: (task) => store.save(task),
+      claimApproval: () => Promise.resolve({ _tag: 'Held' }),
+      settleApproval: () => Promise.resolve(),
+    };
 
     await expect(
-      instrumented(() => owner('org_a').approvals.decide({ taskId: 'cz_a', decision: 'approved' })),
+      instrumented(() =>
+        owner('org_a', held).approvals.decide({ taskId: 'cz_a', decision: 'approved' }),
+      ),
     ).rejects.toMatchObject({ code: 'CONFLICT', message: IN_PROGRESS_ERROR });
     expect(audited.events).toEqual([deniedDecision]);
     await expect(store.get('cz_a')).resolves.not.toHaveProperty('approval');
@@ -890,7 +889,6 @@ describe('final Approvals', () => {
       save: (task) => store.save(task),
       claimApproval: () => Promise.resolve({ _tag: 'Unavailable' }),
       settleApproval: () => Promise.resolve(),
-      releaseApproval: () => Promise.resolve(),
     };
 
     await expect(
