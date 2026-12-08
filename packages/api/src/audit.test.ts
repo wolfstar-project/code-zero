@@ -197,6 +197,33 @@ describe.each([
       });
     });
 
+    it('finds matches past the first batch of keys and pages through them once each', async () => {
+      const store: AuditLogStore = create();
+      // 450 records, one per second. Counted newest first, the matches sit at positions 250 and
+      // 300 (the second batch of 200 keys) and 449 (the oldest, in the third batch).
+      const total = 450;
+      const matchAt = new Set([250, 300, 449]);
+      const start = Date.parse(FIRST);
+      for (let age = 0; age < total; age += 1) {
+        const occurredAt = new Date(start + (total - 1 - age) * 1000).toISOString();
+        const overrides = matchAt.has(age) ? decided(OPS) : {};
+        await store.append(event(`audit_${age}`, occurredAt, overrides));
+      }
+
+      const first = await store.list({ action: 'approval.decided', limit: 2 });
+      const second = await store.list({
+        action: 'approval.decided',
+        limit: 2,
+        ...cursorOf(first.nextCursor),
+      });
+
+      // The first page fills inside the second batch, so it ends with a cursor.
+      expect(first.events.map((entry) => entry.id)).toEqual(['audit_250', 'audit_300']);
+      expect(first.nextCursor).not.toBeNull();
+      expect(second.events.map((entry) => entry.id)).toEqual(['audit_449']);
+      expect(second.nextCursor).toBeNull();
+    });
+
     it('matches the actor id exactly, not a part of it or another case', async () => {
       const store = await seeded();
 
