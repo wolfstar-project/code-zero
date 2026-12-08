@@ -493,6 +493,26 @@ describe('every Finding the review produced', () => {
     expect(result.state).toBe('needs-human');
   });
 
+  it('stores a location path the way the repository spells it', async () => {
+    const { agent } = harness({
+      decisions: [
+        decision({
+          findings: [
+            finding({ location: { path: './src/user.ts', startLine: 2, endLine: 2 } }),
+            finding({ location: { path: 'src\\user.ts', startLine: 1, endLine: 1 } }),
+            finding({ location: { path: '././src/user.ts', startLine: 3, endLine: 3 } }),
+          ],
+        }),
+      ],
+    });
+    const result = await run(agent, 'observe');
+    expect(result.findings.map((f) => [f.verdict, f.location?.path])).toEqual([
+      ['accepted', 'src/user.ts'],
+      ['accepted', 'src/user.ts'],
+      ['accepted', 'src/user.ts'],
+    ]);
+  });
+
   it('completes with evidence when every Finding is rejected', async () => {
     const { agent, writes } = harness({
       decisions: [decision({ findings: [invented('src/ghost.ts'), invented('src/phantom.ts')] })],

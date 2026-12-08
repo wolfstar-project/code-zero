@@ -104,7 +104,7 @@ export async function validateFinding(
   return { verdict: 'accepted', reasons: [] };
 }
 
-const LEADING_DOT_SLASH = /^\.\//;
+const LEADING_DOT_SLASH = /^(?:\.\/)+/u;
 
 function normalizePath(path: string): string {
   return path.replaceAll('\\', '/').replace(LEADING_DOT_SLASH, '');

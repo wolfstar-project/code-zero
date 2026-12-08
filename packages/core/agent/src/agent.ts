@@ -320,8 +320,12 @@ class Run {
   recordFindings(validated: readonly ValidatedFinding[]): Finding[] {
     this.findings = validated.map(({ reported, outcome }, index) => ({
       ...reported,
-      // The policy rejected this Finding, so its location is model output nobody verified.
-      location: outcome.verdict === 'rejected' ? null : reported.location,
+      // The policy rejected this Finding, so its location is model output nobody verified. A
+      // verified one is stored the way the repository spells the path, so it matches the diff.
+      location:
+        outcome.verdict === 'rejected' || reported.location === null
+          ? null
+          : { ...reported.location, path: normalizePath(reported.location.path) },
       id: `${this.id}_finding_${String(index + 1)}`,
       verdict: outcome.verdict,
       rejectionReasons: [...outcome.reasons],
@@ -510,7 +514,7 @@ export function sanitizeAcceptanceCriteria(criteria: readonly string[] | undefin
     .map((criterion) => truncateHead(criterion, MAX_CRITERION_LENGTH));
 }
 
-const LEADING_DOT_SLASH = /^\.\//;
+const LEADING_DOT_SLASH = /^(?:\.\/)+/u;
 
 function normalizePath(path: string): string {
   return path.replaceAll('\\', '/').replace(LEADING_DOT_SLASH, '');
