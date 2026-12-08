@@ -55,6 +55,8 @@ import {
   removeRepositoryInput,
   selectOrganizationRepositories,
   selectRepositoriesInput,
+  setOrganizationRepositoryMode,
+  setRepositoryModeInput,
   startInstallation,
 } from './installations.js';
 import { useLogger } from './logging.js';
@@ -624,6 +626,20 @@ export const rpcRouter = {
       )
       .input(removeRepositoryInput)
       .handler(({ input, context }) => removeOrganizationRepository(context, input)),
+    setMode: authenticated
+      .meta(
+        openapi({
+          method: 'PATCH',
+          path: '/organizations/{organizationId}/repositories/{id}',
+          tags: ['Installations'],
+          summary: 'Change the Mode of a selected repository',
+          description:
+            'Requires the owner or admin role in the organization. `mode` is `observe` or ' +
+            '`suggest`. A repository the organization has not selected answers `NOT_FOUND`.',
+        }),
+      )
+      .input(setRepositoryModeInput)
+      .handler(({ input, context }) => setOrganizationRepositoryMode(context, input)),
   },
   approvals: {
     decide: authenticated

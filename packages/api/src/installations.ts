@@ -107,6 +107,12 @@ export interface InstallationStore {
   }): Promise<SelectedRepositoryView[]>;
   listRepositories(organizationId: string): Promise<SelectedRepositoryView[]>;
   removeRepository(organizationId: string, id: string): Promise<boolean>;
+  /** The repository with its new Mode, or null when this organization holds no such repository. */
+  setRepositoryMode(
+    organizationId: string,
+    id: string,
+    mode: 'observe' | 'suggest',
+  ): Promise<SelectedRepositoryView | null>;
 }
 
 /** Everything the installation procedures need, handed over by the composition root. */

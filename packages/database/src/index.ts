@@ -29,6 +29,7 @@ export {
   removeOrganizationRepository,
   selectRepositories,
   setInstallationSuspended,
+  setOrganizationRepositoryMode,
   type DeliveryRepositoryLookup,
   type InstallationInput,
   type InstallationRecord,

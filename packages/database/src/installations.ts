@@ -346,6 +346,34 @@ export async function removeOrganizationRepository(
   return rows.length > 0;
 }
 
+/**
+ * Change the Mode of a selected repository, only in the organization that holds it.
+ *
+ * Null for an id that does not exist and for one another organization holds alike, so the answer
+ * does not reveal which repositories exist. Only the two modes that cannot write are accepted.
+ */
+export async function setOrganizationRepositoryMode(
+  database: InstallationDatabase,
+  organizationId: string,
+  id: string,
+  mode: OrganizationRepositoryMode,
+): Promise<OrganizationRepositoryRecord | null> {
+  if (!isMode(mode)) {
+    throw new Error('Unsupported repository mode: only observe and suggest are accepted');
+  }
+  const [row] = await database
+    .update(organizationRepository)
+    .set({ mode, updatedAt: new Date() })
+    .where(
+      and(
+        eq(organizationRepository.id, id),
+        eq(organizationRepository.organizationId, organizationId),
+      ),
+    )
+    .returning();
+  return row ? toRepository(row) : null;
+}
+
 function toInstallation(row: typeof forgeInstallation.$inferSelect): InstallationRecord {
   return {
     id: row.id,

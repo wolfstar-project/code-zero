@@ -66,3 +66,17 @@ describe('the generated audit-logs path', () => {
     ]);
   });
 });
+
+describe('the generated organization repository path', () => {
+  it('documents organizationRepositories.setMode as a PATCH beside remove', async () => {
+    const generator = new OpenAPIGenerator({ converters: [new ZodToJsonSchemaConverter()] });
+    const spec = await generator.generate(rpcRouter, {
+      base: { info: { title: 'Code Zero control plane', version: '0.3.0' } },
+    });
+    const path = spec.paths?.['/organizations/{organizationId}/repositories/{id}'];
+    expect(
+      path?.patch?.parameters?.map((parameter) => 'name' in parameter && parameter.name),
+    ).toEqual(['organizationId', 'id']);
+    expect(path?.delete).toBeDefined();
+  });
+});

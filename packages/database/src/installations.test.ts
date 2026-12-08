@@ -15,6 +15,7 @@ import {
   removeOrganizationRepository,
   selectRepositories,
   setInstallationSuspended,
+  setOrganizationRepositoryMode,
 } from './installations.js';
 import {
   forgeInstallation,
@@ -307,5 +308,53 @@ describe('findDeliveryRepository', () => {
       organizationId: 'org-b',
     });
     await setInstallationSuspended(database, 'github', '9009', false);
+  });
+});
+
+describe('setOrganizationRepositoryMode', () => {
+  async function chosen(externalId: string) {
+    const [installation] = await listInstallations(database, 'org-a');
+    if (!installation) throw new Error('fixture installation missing');
+    const [repository] = await selectRepositories(database, {
+      organizationId: 'org-a',
+      installationId: installation.id,
+      repositories: [{ externalId, owner: 'acme', name: `mode-${externalId}` }],
+    });
+    if (!repository) throw new Error('fixture repository missing');
+    return repository;
+  }
+
+  it('changes the Mode of a repository the Organization selected', async () => {
+    const repository = await chosen('701');
+
+    await expect(
+      setOrganizationRepositoryMode(database, 'org-a', repository.id, 'suggest'),
+    ).resolves.toMatchObject({ id: repository.id, externalId: '701', mode: 'suggest' });
+    const listed = await listOrganizationRepositories(database, 'org-a');
+    expect(listed.find((r) => r.id === repository.id)?.mode).toBe('suggest');
+  });
+
+  it("answers null for another Organization's repository and leaves it unchanged", async () => {
+    const repository = await chosen('702');
+
+    await expect(
+      setOrganizationRepositoryMode(database, 'org-b', repository.id, 'suggest'),
+    ).resolves.toBeNull();
+    await expect(
+      setOrganizationRepositoryMode(database, 'org-a', 'no-such-repository', 'suggest'),
+    ).resolves.toBeNull();
+    const listed = await listOrganizationRepositories(database, 'org-a');
+    expect(listed.find((r) => r.id === repository.id)?.mode).toBe('observe');
+  });
+
+  it('refuses a writable mode', async () => {
+    const repository = await chosen('703');
+
+    await expect(
+      // oxlint-disable-next-line no-unsafe-type-assertion -- deliberately invalid input under test
+      setOrganizationRepositoryMode(database, 'org-a', repository.id, 'fix' as 'observe'),
+    ).rejects.toThrow(UNSUPPORTED_MODE);
+    const listed = await listOrganizationRepositories(database, 'org-a');
+    expect(listed.find((r) => r.id === repository.id)?.mode).toBe('observe');
   });
 });
