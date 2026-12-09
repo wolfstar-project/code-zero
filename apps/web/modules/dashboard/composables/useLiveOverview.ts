@@ -1,3 +1,4 @@
+import type { DashboardOverview } from '@code-zero/api';
 // Imported explicitly rather than relying on Nuxt auto-imports, so the dependency stays visible at
 // the call site, the same way `modules/audit/composables/useAuditLogs.ts` does it.
 import { useQueryClient } from '@tanstack/vue-query';
@@ -5,7 +6,6 @@ import { navigateTo, useRoute } from 'nuxt/app';
 import { computed, onBeforeUnmount, onMounted, readonly, ref, type Ref } from 'vue';
 
 import { REDIRECT_QUERY_KEY } from '../../auth/utils/redirect.js';
-import type { DashboardOverview } from '../types/dashboard.js';
 
 /**
  * How long a stream may stay quiet before the page stops presenting its data as current. Longer

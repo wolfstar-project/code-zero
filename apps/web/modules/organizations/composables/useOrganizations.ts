@@ -1,6 +1,7 @@
 // Imported explicitly rather than relying on Nuxt auto-imports, so the dependency stays visible at
 // the call site; `nuxt typecheck` resolves either form.
 import { useAuthClient } from '@onmax/nuxt-better-auth/composables';
+import { useQueryClient } from '@tanstack/vue-query';
 import { useState } from 'nuxt/app';
 
 import type { Organization, OrganizationMember, OrganizationRole } from '../types/organization.js';
@@ -33,6 +34,7 @@ export function useOrganizations() {
   // Null in client-only mode before hydration, so every action guards on it rather than assuming
   // a client exists.
   const client = useAuthClient();
+  const queryClient = useQueryClient();
 
   const organizations = useState<Organization[]>('organizations', () => []);
   const activeOrganization = useState<Organization | null>('organizations:active', () => null);
@@ -91,11 +93,16 @@ export function useOrganizations() {
   }
 
   async function setActive(organizationId: string) {
-    await run(async (authClient) => {
+    const switched = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.setActive({ organizationId });
       throwOnApiError(apiError);
       activeOrganization.value = data ?? null;
+      return true;
     });
+    // `resetQueries` rather than `invalidateQueries`: invalidation keeps the previous
+    // Organization's rows on screen until the refetch answers, and the stream re-scopes only on
+    // its next push. A reset drops them at once.
+    if (switched) await queryClient.resetQueries();
     await refreshMembers();
   }
 
