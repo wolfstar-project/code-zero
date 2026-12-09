@@ -192,6 +192,23 @@ describe('githubAppInstallations', () => {
       expect(await claim(fetch)).toEqual({ _tag: 'NotVerified' });
     });
 
+    it('reports a missing Members permission as a configuration error', async () => {
+      const { fetch } = recordingFetch({
+        [`POST ${TOKEN_URL}`]: exchange,
+        [`GET ${INSTALLATIONS_URL}`]: listing(organization),
+        [`GET ${MEMBERSHIP_URL}`]: () =>
+          json({ message: 'Resource not accessible by integration' }, { status: 403 }),
+      });
+
+      const error = await claim(fetch).then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+
+      expect(error).toBeInstanceOf(ForgeConfigurationError);
+      expect(String(error)).not.toContain(USER_TOKEN);
+    });
+
     it('accepts an Organization installation for an active admin', async () => {
       const { fetch } = recordingFetch({
         [`POST ${TOKEN_URL}`]: exchange,

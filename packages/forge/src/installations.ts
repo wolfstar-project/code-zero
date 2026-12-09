@@ -1,4 +1,10 @@
-import { ForgeApiError, type FetchLike, type ForgeProvider } from 'forges';
+import {
+  ForbiddenError,
+  ForgeApiError,
+  RateLimitedError,
+  type FetchLike,
+  type ForgeProvider,
+} from 'forges';
 import { createFetcher } from 'forges/kit';
 
 import { connectionFactory } from './connections.js';
@@ -204,6 +210,11 @@ async function controlsAccount(
         (error: unknown) => {
           // GitHub answers 404 when the user is not affiliated with the Organization at all.
           if (error instanceof ForgeApiError && error.status === 404) return undefined;
+          if (lacksMembersPermission(error))
+            throw new ForgeConfigurationError(
+              FORGE,
+              'the GitHub App needs the Members read permission',
+            );
           throw error;
         },
       );
@@ -218,6 +229,16 @@ async function controlsAccount(
     );
   }
   return false;
+}
+
+/**
+ * A 403 that is not a rate limit or an Organization policy: the App lacks the Members read
+ * permission, so `/user/memberships/orgs` is closed to its user tokens.
+ */
+function lacksMembersPermission(error: unknown): boolean {
+  if (!(error instanceof ForgeApiError) || error.status !== 403) return false;
+  if (error instanceof RateLimitedError) return false;
+  return !(error instanceof ForbiddenError) || error.reason === 'unknown';
 }
 
 /** The account of the installation, when the user's token can see it on any page. */
