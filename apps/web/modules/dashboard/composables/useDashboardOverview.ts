@@ -9,6 +9,14 @@ import { useLiveOverview } from './useLiveOverview.js';
 
 type LiveState = 'live' | 'stale' | 'connecting';
 
+/** The shared state key of the live indicator: the stream writes it, every page reads it. */
+const LIVE_KEY = 'dashboard-live';
+
+/** The one shared live state, `connecting` until the stream has carried something. */
+function useLiveState() {
+  return useState<LiveState>(LIVE_KEY, () => 'connecting');
+}
+
 /** What `app/plugins/orpc.*.ts` provide as `$orpcQuery`. */
 type OrpcQuery = ReturnType<typeof createTanstackQueryUtils<RouterClient<RpcRouter>>>;
 
@@ -52,7 +60,7 @@ const emptyOverview = (): DashboardOverview => ({
  */
 export function useDashboardOverview(): DashboardOverviewState {
   const { data, refetch } = useQuery(overviewQuery());
-  const liveState = useState<LiveState>('dashboard-live', () => 'connecting');
+  const liveState = useLiveState();
 
   return {
     overview: computed(() => data.value ?? emptyOverview()),
@@ -70,7 +78,7 @@ export function useDashboardOverview(): DashboardOverviewState {
  */
 export function useDashboardStream(): void {
   const { connected, stale } = useLiveOverview(overviewQuery().queryKey);
-  const liveState = useState<LiveState>('dashboard-live', () => 'connecting');
+  const liveState = useLiveState();
   let wasConnected = false;
 
   watchEffect(() => {

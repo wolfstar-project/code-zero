@@ -4,9 +4,6 @@
     "title": "Organizations",
     "subtitle": "Members and invitations for the selected organization.",
     "noneSelected": "Select an organization to manage its members.",
-    "switcher": {
-      "label": "Organization"
-    },
     "roles": {
       "member": "Member",
       "admin": "Admin"

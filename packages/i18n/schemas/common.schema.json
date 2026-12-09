@@ -63,6 +63,12 @@
             },
             "switchToDark": {
               "type": "string"
+            },
+            "dark": {
+              "type": "string"
+            },
+            "light": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -71,18 +77,6 @@
           "type": "object",
           "properties": {
             "label": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "system": {
-          "type": "object",
-          "properties": {
-            "label": {
-              "type": "string"
-            },
-            "healthy": {
               "type": "string"
             }
           },

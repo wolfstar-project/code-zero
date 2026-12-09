@@ -19,14 +19,12 @@
     },
     "theme": {
       "switchToLight": "Switch to light mode",
-      "switchToDark": "Switch to dark mode"
+      "switchToDark": "Switch to dark mode",
+      "dark": "Dark theme",
+      "light": "Light theme"
     },
     "locale": {
       "label": "Language"
-    },
-    "system": {
-      "label": "System status",
-      "healthy": "Healthy"
     },
     "build": {
       "label": "Build",

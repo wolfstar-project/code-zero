@@ -231,6 +231,12 @@
             },
             "signOut": {
               "type": "string"
+            },
+            "userSettings": {
+              "type": "string"
+            },
+            "menuLabel": {
+              "type": "string"
             }
           },
           "additionalProperties": false

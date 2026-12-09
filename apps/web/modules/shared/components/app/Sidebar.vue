@@ -51,82 +51,64 @@
       </button>
     </div>
 
-    <!-- Everything between the brand and the collapse button scrolls as one, so the account and
-         preferences stay reachable on a short screen, such as a phone held in landscape. -->
+    <!-- Everything between the brand and the collapse button scrolls as one, so the account menu
+         stays reachable on a short screen, such as a phone held in landscape. -->
     <div class="min-h-0 flex flex-1 flex-col overflow-y-auto overscroll-contain">
       <nav :aria-label="$t('dashboard.nav.aria')" class="flex-1 px-3 py-4">
         <NuxtLink
-          v-for="item in navItems"
-          :key="item.key"
-          :to="item.to"
+          v-for="entry in entries"
+          :key="entry.key"
+          :to="entry.to"
           class="mb-1 h-11 w-full flex items-center border-is-2 text-start text-sm font-600 transition md:h-8.5 md:text-xs"
           :class="[
             compact ? 'justify-center px-0' : 'px-3',
-            isActive(item)
+            isActive(entry.to)
               ? 'border-ink bg-raised text-ink'
               : 'border-transparent text-muted hover:bg-raised hover:text-ink',
           ]"
-          :aria-current="isActive(item) ? 'page' : undefined"
-          :title="compact ? $t(item.labelKey) : undefined"
-          :aria-label="compact ? $t(item.labelKey) : undefined"
+          :aria-current="isActive(entry.to) ? 'page' : undefined"
+          :title="compact ? $t(entry.labelKey) : undefined"
+          :aria-label="compact ? $t(entry.labelKey) : undefined"
           @click="open = false"
         >
           <Icon
-            :name="item.icon"
+            :name="entry.icon"
             aria-hidden="true"
             class="h-4 w-4 shrink-0"
-            :class="[compact ? '' : 'me-2.5', isActive(item) ? 'text-ink' : '']"
+            :class="[compact ? '' : 'me-2.5', isActive(entry.to) ? 'text-ink' : '']"
           />
-          <span v-if="!compact" class="truncate">{{ $t(item.labelKey) }}</span>
+          <template v-if="!compact">
+            <span class="min-w-0 flex-1 truncate">{{ $t(entry.labelKey) }}</span>
+            <CzCountBadge v-if="entry.count" :count="entry.count.value" :tone="entry.count.tone" />
+          </template>
         </NuxtLink>
       </nav>
 
-      <ClientOnly>
-        <!-- Only rendered where the deployment actually enables organizations, as `/api/capabilities`
-           reports at runtime; the auth server enforces the same policy regardless. -->
-        <OrganizationsSwitcher v-if="!compact && enableOrganizations" />
-        <UserMenu v-if="!compact" />
-      </ClientOnly>
-
-      <!-- Preferences belong to the person, not to a page, so they sit with the account rather than
-         being repeated in every page header. -->
-      <div
-        class="flex items-center gap-2 border-t border-line"
-        :class="compact ? 'justify-center px-2 py-3' : 'p-3'"
-      >
-        <LocaleSwitcher v-if="!compact" class="min-w-0 flex-1 max-md:h-11" />
+      <!-- The foot stays with the account: the Organization, then the avatar row that opens the
+           menu upward. Language, theme and the build live in that menu and in Preferences. -->
+      <div class="border-t border-line" :class="compact ? 'px-2 py-3' : 'p-2'">
         <ClientOnly>
-          <ColorModeToggle class="shrink-0 max-md:h-11 max-md:w-11" />
-          <template #fallback>
-            <span
-              class="h-8.5 w-8.5 shrink-0 border border-line bg-raised max-md:h-11 max-md:w-11"
-              aria-hidden="true"
-            />
-          </template>
+          <!-- Only rendered where the deployment enables organizations, as `/api/capabilities`
+               reports at runtime; the auth server enforces the same policy regardless. -->
+          <NuxtLink
+            v-if="enableOrganizations && activeOrganization"
+            to="/organization/general"
+            class="mb-1 flex items-center rounded-md text-xs transition hover:bg-raised max-md:h-11 md:h-9"
+            :class="compact ? 'justify-center px-0' : 'gap-2.5 px-2'"
+            :title="compact ? activeOrganization.name : undefined"
+            :aria-label="compact ? $t('dashboard.nav.organization') : undefined"
+            @click="open = false"
+          >
+            <Icon aria-hidden="true" class="h-4 w-4 shrink-0 text-muted" name="lucide:building-2" />
+            <template v-if="!compact">
+              <span class="text-muted font-600">{{ $t('dashboard.nav.organization') }}</span>
+              <span class="min-w-0 flex-1 truncate text-end font-650">
+                {{ activeOrganization.name }}
+              </span>
+            </template>
+          </NuxtLink>
+          <AppAccountMenu :compact="compact" />
         </ClientOnly>
-      </div>
-
-      <div class="border-t border-line" :class="compact ? 'px-2 py-3' : 'p-4'">
-        <template v-if="!compact">
-          <p class="m-0 label-upper">{{ $t('common.system.label') }}</p>
-          <p class="m-0 mt-1.5 flex items-center gap-1.5 text-xs text-ok font-650">
-            <span class="h-1.5 w-1.5 rounded-full bg-ok" />
-            {{ $t('common.system.healthy') }}
-          </p>
-          <p class="m-0 mt-3 label-upper">{{ $t('common.build.label') }}</p>
-          <!-- Sits directly under the signed-in user, where an operator reading a bug report looks
-             for what the deployment in front of them actually is. -->
-          <BuildEnvironment />
-        </template>
-        <div
-          v-else
-          class="grid place-items-center py-1"
-          :title="$t('common.system.healthy')"
-          role="img"
-          :aria-label="`${$t('common.system.label')}: ${$t('common.system.healthy')}`"
-        >
-          <span class="h-1.5 w-1.5 rounded-full bg-ok" />
-        </div>
       </div>
     </div>
 
@@ -156,6 +138,8 @@
 <script setup lang="ts">
 import { useHotkey } from '@tanstack/vue-hotkeys';
 
+import { navigationEntries, type NavigationKey } from '../../utils/navigation.js';
+
 const collapsed = useSidebarCollapsed();
 const open = useSidebarOpen();
 const route = useRoute();
@@ -179,31 +163,26 @@ const compact = computed(() => collapsed.value && !open.value);
 const capabilities = await useAuthCapabilities();
 const enableOrganizations = computed(() => capabilities.value.organizations);
 
-interface NavItem {
-  key: string;
-  labelKey: string;
-  icon: string;
-  to: string;
-}
+/**
+ * The pages that exist. An entry earns its place when it has somewhere to go, so Tasks and
+ * Repositories join this set with their pages.
+ */
+const PAGES: ReadonlySet<NavigationKey> = new Set<NavigationKey>(['inbox', 'audit']);
+
+const { overview } = useDashboardOverview();
+const { activeOrganization, refresh } = useOrganizations();
+
+// No installation service count yet: the Repositories entry is not in `PAGES`.
+const entries = computed(() =>
+  navigationEntries({ overview: overview.value, repositories: null, pages: PAGES }),
+);
 
 /**
- * Every entry is a page that exists. The nav used to carry nine more as inert buttons, which
- * promised surfaces the app does not have — an operator clicking Runners learned only that the
- * click did nothing. A section earns an entry when it has somewhere to go.
- *
  * Active state is derived from the current route rather than declared per entry, so an entry
- * cannot disagree with the address bar.
+ * cannot disagree with the address bar. A page below an entry, such as a Task, keeps it active.
  */
-const navItems: readonly NavItem[] = [
-  { key: 'control', labelKey: 'dashboard.nav.control', icon: 'lucide:layout-dashboard', to: '/' },
-  { key: 'audit', labelKey: 'dashboard.nav.audit', icon: 'lucide:scroll-text', to: '/audit' },
-  // Listed for every signed-in account: what the page shows depends on the edition and the role,
-  // and it explains a refusal itself rather than the nav guessing who may open it.
-  { key: 'settings', labelKey: 'dashboard.nav.settings', icon: 'lucide:settings', to: '/settings' },
-];
-
-function isActive(item: NavItem): boolean {
-  return route.path === item.to;
+function isActive(to: string): boolean {
+  return to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`);
 }
 
 const closeButton = useTemplateRef<HTMLButtonElement>('closeButton');
@@ -247,6 +226,8 @@ function closeOnDesktop(event: MediaQueryListEvent): void {
 }
 
 onMounted(() => {
+  // The sidebar mounts once per session, so the Organizations are fetched here rather than per page.
+  if (enableOrganizations.value) void refresh();
   desktop = window.matchMedia('(min-width: 48rem)');
   desktop.addEventListener('change', closeOnDesktop);
 });

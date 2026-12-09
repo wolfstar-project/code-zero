@@ -2,7 +2,7 @@ import { addComponentsDir, addImportsDir, createResolver, defineNuxtModule } fro
 
 /**
  * Registers `organizations/components` and `organizations/composables`. Prefixed so the module's
- * generic names (Switcher, MemberList, InviteForm) cannot collide with another module's component
+ * generic names (MemberList, InviteForm) cannot collide with another module's component
  * of the same name.
  *
  * `organizations/types` stays a path import for the same reason as `dashboard/types`: types only,

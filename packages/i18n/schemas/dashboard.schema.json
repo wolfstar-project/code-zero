@@ -34,7 +34,13 @@
             "aria": {
               "type": "string"
             },
-            "control": {
+            "inbox": {
+              "type": "string"
+            },
+            "tasks": {
+              "type": "string"
+            },
+            "repositories": {
               "type": "string"
             },
             "audit": {
@@ -46,7 +52,7 @@
             "expand": {
               "type": "string"
             },
-            "settings": {
+            "organization": {
               "type": "string"
             },
             "open": {

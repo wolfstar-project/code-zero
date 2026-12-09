@@ -16,15 +16,6 @@
         "noneSelected": {
           "type": "string"
         },
-        "switcher": {
-          "type": "object",
-          "properties": {
-            "label": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
         "roles": {
           "type": "object",
           "properties": {

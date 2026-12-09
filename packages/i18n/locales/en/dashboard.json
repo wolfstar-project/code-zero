@@ -10,11 +10,13 @@
     },
     "nav": {
       "aria": "Primary",
-      "control": "Control Plane",
-      "audit": "Audit Log",
+      "inbox": "Inbox",
+      "tasks": "Tasks",
+      "repositories": "Repositories",
+      "audit": "Audit log",
       "collapse": "Collapse",
       "expand": "Expand",
-      "settings": "Settings",
+      "organization": "Organization",
       "open": "Open navigation",
       "close": "Close navigation"
     },

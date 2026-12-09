@@ -10,11 +10,13 @@
     },
     "nav": {
       "aria": "Primaria",
-      "control": "Piano di controllo",
+      "inbox": "Inbox",
+      "tasks": "Task",
+      "repositories": "Repository",
       "audit": "Registro di audit",
       "collapse": "Comprimi",
       "expand": "Espandi",
-      "settings": "Impostazioni",
+      "organization": "Organizzazione",
       "open": "Apri la navigazione",
       "close": "Chiudi la navigazione"
     },

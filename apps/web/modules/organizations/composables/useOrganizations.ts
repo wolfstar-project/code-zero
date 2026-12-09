@@ -4,7 +4,12 @@ import { useAuthClient } from '@onmax/nuxt-better-auth/composables';
 import { useQueryClient } from '@tanstack/vue-query';
 import { useState } from 'nuxt/app';
 
-import type { Organization, OrganizationMember, OrganizationRole } from '../types/organization.js';
+import type {
+  ActiveMember,
+  Organization,
+  OrganizationMember,
+  OrganizationRole,
+} from '../types/organization.js';
 
 /**
  * The translation key every failure renders: the server's own text is untrusted input, and the
@@ -39,6 +44,8 @@ export function useOrganizations() {
   const organizations = useState<Organization[]>('organizations', () => []);
   const activeOrganization = useState<Organization | null>('organizations:active', () => null);
   const members = useState<OrganizationMember[]>('organizations:members', () => []);
+  /** The signed-in Member's own membership in the active Organization; null until it is read. */
+  const activeMember = useState<ActiveMember | null>('organizations:active-member', () => null);
   const pending = useState('organizations:pending', () => false);
   const error = useState<string | null>('organizations:error', () => null);
 
@@ -92,7 +99,20 @@ export function useOrganizations() {
     });
   }
 
+  async function refreshActiveMember() {
+    if (!activeOrganization.value) {
+      activeMember.value = null;
+      return;
+    }
+    await run(async (authClient) => {
+      const { data, error: apiError } = await authClient.organization.getActiveMember();
+      throwOnApiError(apiError);
+      activeMember.value = data ? { role: data.role } : null;
+    });
+  }
+
   async function setActive(organizationId: string) {
+    const previous = activeOrganization.value?.id;
     const switched = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.setActive({ organizationId });
       throwOnApiError(apiError);
@@ -101,9 +121,13 @@ export function useOrganizations() {
     });
     // `resetQueries` rather than `invalidateQueries`: invalidation keeps the previous
     // Organization's rows on screen until the refetch answers, and the stream re-scopes only on
-    // its next push. A reset drops them at once.
-    if (switched) await queryClient.resetQueries();
-    await refreshMembers();
+    // its next push. A reset drops them at once. Only a switch away from an Organization resets:
+    // the first activation of a session has no previous rows, and a reset would drop the overview
+    // that just loaded.
+    if (switched && previous !== undefined && previous !== organizationId) {
+      await queryClient.resetQueries();
+    }
+    await Promise.all([refreshMembers(), refreshActiveMember()]);
   }
 
   async function create(input: { name: string; slug: string }) {
@@ -160,6 +184,7 @@ export function useOrganizations() {
     organizations,
     activeOrganization,
     members,
+    activeMember,
     pending,
     error,
     refresh,
