@@ -137,5 +137,25 @@ test.describe('Shell routes', () => {
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
     });
+
+    test('gives the user settings close button, inputs and selects a 44 px target', async ({
+      page,
+      goto,
+    }) => {
+      await mockAuthSession(page, true);
+      // The overlay scales in; a box measured mid-animation is a fraction short.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await goto('/settings/security', { waitUntil: 'networkidle' });
+
+      const close = await page.getByRole('button', { name: 'Close' }).boundingBox();
+      expect(close?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(close?.width ?? 0).toBeGreaterThanOrEqual(44);
+      const input = await page.getByLabel('Current password').boundingBox();
+      expect(input?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      await page.getByRole('tab', { name: 'Preferences' }).click();
+      const select = await page.getByRole('combobox').first().boundingBox();
+      expect(select?.height ?? 0).toBeGreaterThanOrEqual(44);
+    });
   });
 });

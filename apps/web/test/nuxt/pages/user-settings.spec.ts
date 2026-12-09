@@ -202,6 +202,71 @@ describe('user settings overlay', () => {
     });
   });
 
+  it('shows the enrolment, not "on", after enable, and verifies the entered code', async () => {
+    state.client.twoFactor.enable.mockResolvedValue({
+      data: {
+        method: 'totp',
+        totpURI: 'otpauth://totp/Code:ada@example.test?secret=JBSWY3DP&issuer=Code',
+        backupCodes: ['aaaa-1111', 'bbbb-2222'],
+      },
+      error: null,
+    });
+    state.client.twoFactor.verifyTotp.mockResolvedValue({ data: { status: true }, error: null });
+    await openSettings('security');
+
+    const passwordInputs = document.body.querySelectorAll<HTMLInputElement>(
+      'input[autocomplete="current-password"]',
+    );
+    const confirm = passwordInputs[passwordInputs.length - 1] as HTMLInputElement;
+    confirm.value = 'correct horse';
+    confirm.dispatchEvent(new Event('input', { bubbles: true }));
+    const forms = document.body.querySelectorAll('form');
+    forms[forms.length - 1]?.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+
+    await vi.waitFor(() => {
+      expect(bodyQuery('[role="dialog"]')?.textContent).toContain('JBSWY3DP');
+    });
+    const text = bodyQuery('[role="dialog"]')?.textContent ?? '';
+    expect(state.client.twoFactor.enable).toHaveBeenCalledWith({ password: 'correct horse' });
+    expect(text).toContain('aaaa-1111');
+    expect(text).not.toContain('Two-factor authentication is on.');
+
+    const code = bodyQuery('input[autocomplete="one-time-code"]') as HTMLInputElement;
+    code.value = '123456';
+    code.dispatchEvent(new Event('input', { bubbles: true }));
+    const enrol = document.body.querySelectorAll('form');
+    enrol[enrol.length - 1]?.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+
+    await vi.waitFor(() => {
+      expect(state.client.twoFactor.verifyTotp).toHaveBeenCalledWith({ code: '123456' });
+    });
+  });
+
+  it('changes the password and signs out the other sessions', async () => {
+    state.client.changePassword.mockResolvedValue({ data: { status: true }, error: null });
+    await openSettings('security');
+
+    const current = bodyQuery('input[autocomplete="current-password"]') as HTMLInputElement;
+    current.value = 'old-password';
+    current.dispatchEvent(new Event('input', { bubbles: true }));
+    const next = bodyQuery('input[autocomplete="new-password"]') as HTMLInputElement;
+    next.value = 'new-password-123';
+    next.dispatchEvent(new Event('input', { bubbles: true }));
+    bodyQuery('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    await vi.waitFor(() => {
+      expect(state.client.changePassword).toHaveBeenCalledWith({
+        currentPassword: 'old-password',
+        newPassword: 'new-password-123',
+        revokeOtherSessions: true,
+      });
+    });
+  });
+
   it('revokes another session and keeps the current one', async () => {
     await openSettings('sessions');
     await vi.waitFor(() => {

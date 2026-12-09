@@ -45,7 +45,12 @@
         <CzButton
           v-if="!row.current"
           class="shrink-0 max-md:h-11"
-          :aria-label="$t('auth.settings.sessions.revokeAria', { device: label(row.userAgent) })"
+          :aria-label="
+            $t('auth.settings.sessions.revokeAria', {
+              device: label(row.userAgent),
+              started: startedAt(row),
+            })
+          "
           :loading="revoking === row.id"
           @click="onRevoke(row)"
         >
@@ -73,7 +78,7 @@ interface SessionRow {
  * signing out of it is the account menu's job.
  */
 const { session } = useUserSession();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { localizeAuthError } = useAuthErrorMessage();
 
 const list = useAuthClientAction((client) => client.listSessions);
@@ -101,8 +106,20 @@ const errorMessage = computed(() =>
   failure.value ? localizeAuthError(failure.value, 'auth.settings.errors.generic') : '',
 );
 
+function startedAt(row: SessionRow): string {
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(row.createdAt),
+  );
+}
+
 function label(userAgent: string | null): string {
   return deviceLabel(userAgent) ?? t('auth.settings.sessions.unknownDevice');
+}
+
+/** A failed revoke stays on screen until the next action starts, then gives way to its result. */
+function clearActionErrors(): void {
+  revoke.error.value = null;
+  revokeOthers.error.value = null;
 }
 
 onMounted(() => list.execute());
@@ -110,12 +127,17 @@ onMounted(() => list.execute());
 async function onRevoke(row: SessionRow): Promise<void> {
   if (row.current || revoking.value !== null) return;
   revoking.value = row.id;
-  await revoke.execute({ token: row.token });
-  revoking.value = null;
+  clearActionErrors();
+  try {
+    await revoke.execute({ token: row.token });
+  } finally {
+    revoking.value = null;
+  }
   await list.execute();
 }
 
 async function onRevokeOthers(): Promise<void> {
+  clearActionErrors();
   await revokeOthers.execute();
   await list.execute();
 }

@@ -16,7 +16,7 @@
           class="h-11 flex shrink-0 items-center justify-between gap-4 border-b border-line px-4"
         >
           <DialogTitle class="m-0 text-sm font-700">{{ title }}</DialogTitle>
-          <DialogClose class="btn-icon" :aria-label="closeLabel">
+          <DialogClose class="btn-icon max-md:h-11 max-md:w-11" :aria-label="closeLabel">
             <svg
               aria-hidden="true"
               viewBox="0 0 16 16"

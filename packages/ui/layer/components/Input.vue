@@ -2,7 +2,7 @@
   <input
     :id="id"
     v-model="model"
-    class="input-field w-full"
+    class="input-field w-full max-md:h-11"
     :class="invalid && 'border-danger'"
     :aria-describedby="describedBy"
     :aria-invalid="invalid || undefined"
