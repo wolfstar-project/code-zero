@@ -93,15 +93,18 @@ const copy = computed(() => {
 // by a server render that the browser then repeats.
 onMounted(async () => {
   if (outcome._tag !== 'Complete') return;
+  let installation;
   try {
-    const installation = await $orpc.installations.complete(outcome.input);
-    await navigateTo(afterInstallPath(installation), { replace: true });
+    installation = await $orpc.installations.complete(outcome.input);
   } catch (caught) {
     // Only the code picks the copy; the server's message never reaches the page.
     view.value = {
       _tag: 'Failed',
       key: callbackErrorKey(caught instanceof ORPCError ? caught.code : undefined),
     };
+    return;
   }
+  // Outside the `try`: a navigation that rejects after the attach must not say "not connected".
+  await navigateTo(afterInstallPath(installation), { replace: true });
 });
 </script>

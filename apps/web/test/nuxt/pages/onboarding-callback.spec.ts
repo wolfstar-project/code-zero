@@ -44,6 +44,22 @@ describe('GitHub install callback page', () => {
     expect(navigate.mock.calls[0]?.[0]).toBe('/?installation=inst_1');
   });
 
+  it('does not report "not connected" when navigation rejects after the attach', async () => {
+    respond = () => ({ json: { id: 'inst_1' } });
+    navigate.mockRejectedValue(new Error('navigation aborted'));
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const page = await mountSuspended(CallbackPage);
+    await flushPromises();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+    await flushPromises();
+    process.off('unhandledRejection', unhandled);
+
+    expect(page.text()).not.toContain('not connected');
+    expect(page.text()).not.toContain('Another Organization');
+    expect(page.text()).toContain('Connecting');
+  });
+
   it('says another Organization holds it, and never shows the server message', async () => {
     respond = (event) => {
       setResponseStatus(event, 409);
