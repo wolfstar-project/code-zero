@@ -6,7 +6,7 @@
   -->
   <div
     v-if="view._tag !== 'None'"
-    class="fixed bottom-0 end-0 z-40 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)]"
+    class="fixed bottom-0 end-0 z-10 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)]"
     :class="collapsed ? 'start-0 md:start-16' : 'start-0 md:start-52'"
   >
     <form

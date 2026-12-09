@@ -114,8 +114,8 @@
       },
       "decision": {
         "findingsAccepted": "{count} Rilievo accettato | {count} Rilievi accettati",
-        "findingsRejected": "{count} rifiutati",
-        "findingsInconclusive": "{count} non conclusivi",
+        "findingsRejected": "{count} rifiutato | {count} rifiutati",
+        "findingsInconclusive": "{count} non conclusivo | {count} non conclusivi",
         "checksPass": "{passed} Controllo su {count} superato. | {passed} Controlli su {count} superati.",
         "audit": "La tua decisione va nel Registro di audit con il tuo nome.",
         "recorded": "Decisione registrata",
