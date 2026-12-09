@@ -24,8 +24,10 @@ import { githubInstallationChange, githubProvider } from '@code-zero/source-cont
  *
  * An `installation` delivery that suspends, unsuspends or deletes an Installation updates the
  * Installation store and appends one audit record, when the installation service is on. It is
- * verified before anything else and needs no checkout. An Installation the store does not hold
- * changes nothing, records nothing and answers `accepted`, so the provider does not redeliver it.
+ * verified before anything else and needs no checkout. The record is written before the change,
+ * so a failed write never loses it. An Installation the store does not hold, or a report that
+ * matches the stored state, changes nothing, records nothing and answers `accepted`, so the
+ * provider does not redeliver it.
  *
  * On the managed cloud a delivery creates a Task only for a repository an Organization chose,
  * through an Installation it holds and that is not suspended. A self-hosted deployment keeps
