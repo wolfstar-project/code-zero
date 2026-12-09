@@ -185,6 +185,13 @@ describe('TaskInspector', () => {
     overviewClient().setQueryData(OVERVIEW_KEY, OVERVIEW);
   });
 
+  it('links to the Task page of the shown Task', async () => {
+    const wrapper = await mountInspector();
+
+    const link = wrapper.findAll('a').find((candidate) => candidate.text() === 'Open Task page');
+    expect(link?.attributes('href')).toBe(`/tasks/${ID}`);
+  });
+
   it('refetches when the overview updatedAt of the shown Task changes, and not for another Task', async () => {
     await mountInspector();
     expect(get).toHaveBeenCalledTimes(1);

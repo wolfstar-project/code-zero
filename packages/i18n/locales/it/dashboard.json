@@ -66,6 +66,7 @@
       "pullRequest": "pull request #{number}",
       "issue": "issue #{number}",
       "duration": "{seconds} s",
+      "openTask": "Apri la pagina del Task",
       "loadFailed": "Il Task non si è caricato. Aggiorna la pagina.",
       "emptyTitle": "Nessun task selezionato",
       "emptyBody": "Seleziona un Task per vedere le sue evidenze e la sua decisione.",
@@ -86,6 +87,9 @@
       }
     },
     "task": {
+      "page": {
+        "breadcrumb": "Percorso"
+      },
       "facts": {
         "pullRequestBy": "pull request #{number} di {author}",
         "attempts": "{count} tentativo | {count} tentativi",

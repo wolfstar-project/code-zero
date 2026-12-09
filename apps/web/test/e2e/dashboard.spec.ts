@@ -44,7 +44,8 @@ test.describe('Dashboard', () => {
     await goto('/', { waitUntil: 'networkidle' });
 
     const inspector = page.locator('aside', { hasText: 'Task inspector' });
-    await expect(inspector.getByText('needs you')).toBeVisible();
+    // The state label and the log line of the last event both read `needs you`.
+    await expect(inspector.getByText('needs you').first()).toBeVisible();
     await expect(inspector.getByRole('button', { name: 'Approve' })).toBeEnabled();
     await expect(inspector.getByRole('button', { name: 'Reject' })).toBeEnabled();
     await expect(inspector.getByRole('textbox')).toHaveAttribute('maxlength', '2000');

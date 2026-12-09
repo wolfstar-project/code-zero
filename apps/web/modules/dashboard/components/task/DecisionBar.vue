@@ -67,7 +67,16 @@
         <span class="label-upper">{{ $t('dashboard.decision.recorded') }}</span>
         ·
         {{ approvalLabel[view.approval.decision] }} · {{ view.approval.actor }}
-        <ClientOnly> · {{ new Date(view.approval.decidedAt).toLocaleString(locale) }} </ClientOnly>
+        <!-- The time zone is the viewer's, so the server cannot render it. The fallback keeps the
+             line the same size, so it does not shift when the time arrives. -->
+        <ClientOnly>
+          · {{ new Date(view.approval.decidedAt).toLocaleString(locale) }}
+          <template #fallback>
+            <span aria-hidden="true"
+              >·&nbsp;<span class="invisible">0000-00-00, 00:00:00</span></span
+            >
+          </template>
+        </ClientOnly>
       </p>
       <p v-if="view.approval.comment" class="mb-0 mt-1 text-xs text-muted leading-relaxed">
         {{ view.approval.comment }}

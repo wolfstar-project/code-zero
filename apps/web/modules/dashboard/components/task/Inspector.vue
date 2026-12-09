@@ -196,6 +196,16 @@
           {{ view.approval.comment }}
         </p>
       </div>
+
+      <div class="border-t border-line px-3 py-2">
+        <NuxtLink
+          class="min-h-8 inline-flex items-center gap-1 text-xs text-ink underline underline-offset-2 max-md:min-h-11"
+          :to="`/tasks/${encodeURIComponent(task.id)}`"
+        >
+          {{ $t('dashboard.inspector.openTask') }}
+          <Icon aria-hidden="true" class="h-3 w-3" name="lucide:arrow-right" />
+        </NuxtLink>
+      </div>
     </template>
 
     <div v-else class="min-h-52 grid place-items-center px-6 py-10 text-center xl:min-h-120">
