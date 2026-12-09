@@ -12,10 +12,16 @@
         :key="`${event.timestamp}-${index}`"
         class="grid grid-cols-[auto_6rem_1fr] gap-x-3 px-4 py-1.5 text-xs max-md:grid-cols-[auto_1fr]"
       >
-        <span class="font-mono text-3xs text-muted">
-          {{ new Date(event.timestamp).toLocaleTimeString(locale) }}
-        </span>
-        <span class="font-mono text-3xs text-ink">{{ event.state }}</span>
+        <!-- The time zone is the viewer's, so the server cannot render it: it would hydrate to another. -->
+        <ClientOnly>
+          <span class="font-mono text-3xs text-muted">
+            {{ new Date(event.timestamp).toLocaleTimeString(locale) }}
+          </span>
+          <template #fallback>
+            <span class="font-mono text-3xs text-muted">&nbsp;</span>
+          </template>
+        </ClientOnly>
+        <span class="font-mono text-3xs text-ink">{{ stateLabel(event.state) }}</span>
         <span class="min-w-0 text-muted max-md:col-span-2">{{ event.message }}</span>
       </li>
     </ol>
@@ -32,6 +38,7 @@ const { events, limit } = defineProps<{
 }>();
 
 const { locale } = useI18n();
+const stateLabel = useStateLabel();
 
 const shown = computed(() => (limit === undefined ? events : events.slice(-limit)));
 </script>

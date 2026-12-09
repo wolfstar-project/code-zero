@@ -119,10 +119,12 @@
               :key="`${event.timestamp}-${index}`"
               class="py-1.5 text-xs"
             >
-              <span class="font-mono text-3xs text-muted">
-                {{ new Date(event.timestamp).toLocaleTimeString(locale) }}
-              </span>
-              <span class="ms-2 font-mono text-3xs text-ink">{{ event.state }}</span>
+              <ClientOnly>
+                <span class="font-mono text-3xs text-muted">
+                  {{ new Date(event.timestamp).toLocaleTimeString(locale) }}
+                </span>
+              </ClientOnly>
+              <span class="ms-2 font-mono text-3xs text-ink">{{ stateLabel(event.state) }}</span>
               <p class="m-0 text-muted leading-relaxed">{{ event.message }}</p>
             </li>
           </ol>

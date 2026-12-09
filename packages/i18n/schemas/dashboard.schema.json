@@ -28,6 +28,9 @@
           },
           "additionalProperties": false
         },
+        "notifications": {
+          "type": "string"
+        },
         "nav": {
           "type": "object",
           "properties": {
@@ -116,6 +119,27 @@
               "type": "string"
             },
             "running": {
+              "type": "string"
+            },
+            "discovering": {
+              "type": "string"
+            },
+            "understanding": {
+              "type": "string"
+            },
+            "validating": {
+              "type": "string"
+            },
+            "planning": {
+              "type": "string"
+            },
+            "executing": {
+              "type": "string"
+            },
+            "verifying": {
+              "type": "string"
+            },
+            "reviewing": {
               "type": "string"
             },
             "completed": {
@@ -283,6 +307,9 @@
                 "noChange": {
                   "type": "string"
                 },
+                "unchanged": {
+                  "type": "string"
+                },
                 "newlineAdded": {
                   "type": "string"
                 },
@@ -308,6 +335,33 @@
                   "type": "string"
                 },
                 "count": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "decision": {
+              "type": "object",
+              "properties": {
+                "findingsAccepted": {
+                  "type": "string"
+                },
+                "findingsRejected": {
+                  "type": "string"
+                },
+                "findingsInconclusive": {
+                  "type": "string"
+                },
+                "checksPass": {
+                  "type": "string"
+                },
+                "audit": {
+                  "type": "string"
+                },
+                "recorded": {
+                  "type": "string"
+                },
+                "dismiss": {
                   "type": "string"
                 }
               },

@@ -8,6 +8,7 @@
       "liveAria": "Live updates connected",
       "staleAria": "Live updates stopped. The data may be out of date."
     },
+    "notifications": "Notifications",
     "nav": {
       "aria": "Primary",
       "inbox": "Inbox",
@@ -38,6 +39,13 @@
     "status": {
       "queued": "queued",
       "running": "running",
+      "discovering": "discovering",
+      "understanding": "understanding",
+      "validating": "validating",
+      "planning": "planning",
+      "executing": "executing",
+      "verifying": "verifying",
+      "reviewing": "reviewing",
       "completed": "completed",
       "needs-human": "needs you",
       "failed": "failed"
@@ -93,6 +101,7 @@
         "files": "{count} file | {count} files",
         "empty": "Empty file",
         "noChange": "No change proposed for {subject}.",
+        "unchanged": "The file is unchanged.",
         "newlineAdded": "A newline was added at the end of the file.",
         "newlineRemoved": "The newline at the end of the file was removed."
       },
@@ -102,6 +111,15 @@
       "log": {
         "title": "Task log",
         "count": "{count} event | {count} events"
+      },
+      "decision": {
+        "findingsAccepted": "{count} Finding accepted | {count} Findings accepted",
+        "findingsRejected": "{count} rejected",
+        "findingsInconclusive": "{count} inconclusive",
+        "checksPass": "{passed} of {count} Check passes. | {passed} of {count} Checks pass.",
+        "audit": "Your decision goes to the Audit log with your name.",
+        "recorded": "Decision recorded",
+        "dismiss": "Dismiss"
       }
     },
     "audit": {
@@ -337,7 +355,7 @@
       },
       "failure": {
         "forbidden": "You may not decide this Task.",
-        "gone": "This Task is no longer available.",
+        "gone": "This Task is no longer visible to you.",
         "notWaiting": "This Task no longer waits for a decision.",
         "conflict": "Another decision is in progress. Try again.",
         "unavailable": "This deployment cannot record decisions yet.",

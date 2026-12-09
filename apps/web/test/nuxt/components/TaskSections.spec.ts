@@ -183,6 +183,36 @@ describe('TaskFileDiff', () => {
     expect((scroll.mock.contexts[0] as Element).getAttribute('data-old-line')).toBe('115');
   });
 
+  it('scrolls to a focus that is already set when the component mounts', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    await mountSuspended(TaskFileDiff, {
+      props: {
+        changes: [SESSION_CHANGE],
+        findings: [ACCEPTED],
+        focus: { path: 'src/auth/session.ts', oldLine: 115 },
+      },
+    });
+    await nextTickTwice();
+
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a Modified file is unchanged instead of showing +0 -0', async () => {
+    const wrapper = await mountSuspended(TaskFileDiff, {
+      props: {
+        changes: [{ _tag: 'Modified', path: 'same.ts', before: 'a\nb\n', after: 'a\nb\n' }],
+        findings: [],
+        focus: null,
+      },
+    });
+
+    expect(wrapper.text()).toContain('same.ts');
+    expect(wrapper.text()).toContain('The file is unchanged.');
+    expect(wrapper.text()).not.toContain('+0');
+    expect(wrapper.text()).not.toContain('-0');
+  });
+
   it('shows each file with its counts', async () => {
     const wrapper = await mountSuspended(TaskFileDiff, {
       props: { changes: [SESSION_CHANGE], findings: [], focus: null },
@@ -308,6 +338,21 @@ describe('TaskLog', () => {
     expect(wrapper.findAll('li')).toHaveLength(3);
     expect(wrapper.text()).toContain('planning');
     expect(wrapper.text()).toContain('Planned a fix in 2 files');
+  });
+
+  it('shows the step in the page language, also for steps a Task passes through', async () => {
+    const wrapper = await mountSuspended(TaskLog, {
+      props: {
+        events: [
+          { state: 'needs-human', message: 'Waiting', timestamp: '2026-08-09T14:05:19.000Z' },
+          { state: 'verifying', message: 'Ran the Checks', timestamp: '2026-08-09T14:04:19.000Z' },
+        ],
+      },
+    });
+
+    expect(wrapper.text()).toContain('needs you');
+    expect(wrapper.text()).not.toContain('needs-human');
+    expect(wrapper.text()).toContain('verifying');
   });
 
   it('keeps the newest events when it has a limit', async () => {

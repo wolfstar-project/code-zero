@@ -14,10 +14,18 @@
         <template v-if="item.view._tag === 'Diff'">
           <div class="flex items-center gap-2 pb-1 font-mono text-3xs text-muted">
             <span class="min-w-0 flex-1 truncate text-ink">{{ item.view.path }}</span>
-            <span class="text-ok">+{{ item.view.added }}</span>
-            <span class="text-danger">-{{ item.view.removed }}</span>
+            <template v-if="!item.unchanged">
+              <span class="text-ok">+{{ item.view.added }}</span>
+              <span class="text-danger">-{{ item.view.removed }}</span>
+            </template>
           </div>
-          <p v-if="item.empty" class="m-0 border border-line rounded-md p-3 text-xs text-muted">
+          <p v-if="item.unchanged" class="m-0 border border-line rounded-md p-3 text-xs text-muted">
+            {{ $t('dashboard.task.fix.unchanged') }}
+          </p>
+          <p
+            v-else-if="item.empty"
+            class="m-0 border border-line rounded-md p-3 text-xs text-muted"
+          >
             {{ $t('dashboard.task.fix.empty') }}
           </p>
           <template v-else>
@@ -59,7 +67,11 @@ import { fileDiff, hunkFor } from '~~/modules/dashboard/utils/diff';
 const { changes, findings, focus } = defineProps<{
   changes: readonly TaskFileChange[];
   findings: readonly Finding[];
-  /** The line of the base file to bring into view, set when a Member selects a Finding. */
+  /**
+   * The line of the base file to bring into view, set when a Member selects a Finding. A focus set
+   * at mount scrolls too. To scroll to the same line again, pass a new object: the watch compares
+   * by identity.
+   */
   focus: { path: string; oldLine: number } | null;
 }>();
 
@@ -68,13 +80,17 @@ const root = useTemplateRef<HTMLElement>('root');
 const views = computed(() => changes.map((change) => fileDiff(change)));
 // An added or deleted file with no content has no hunk; an empty figure would say nothing.
 const items = computed(() =>
-  views.value.map((view, index) => ({
-    view,
-    empty:
-      view._tag === 'Diff' &&
-      view.hunks.length === 0 &&
-      (changes[index]?._tag === 'Added' || changes[index]?._tag === 'Deleted'),
-  })),
+  views.value.map((view, index) => {
+    const bare = view._tag === 'Diff' && view.hunks.length === 0;
+    const added = changes[index]?._tag === 'Added' || changes[index]?._tag === 'Deleted';
+    return {
+      view,
+      empty: bare && added,
+      // A Modified file whose text did not change has no hunk and no newline note: `+0 -0` alone
+      // would say nothing.
+      unchanged: bare && !added && view.finalNewline === null,
+    };
+  }),
 );
 const total = computed(() => {
   let added = 0;
@@ -106,15 +122,17 @@ const notes = computed(() =>
     })),
 );
 
-watch(
-  () => focus,
-  async (target) => {
-    if (target === null) return;
-    await nextTick();
-    const file = [...(root.value?.querySelectorAll<HTMLElement>('[data-path]') ?? [])].find(
-      (element) => element.dataset.path === target.path,
-    );
-    file?.querySelector(`[data-old-line="${target.oldLine}"]`)?.scrollIntoView({ block: 'center' });
-  },
-);
+async function scrollToFocus(target: typeof focus): Promise<void> {
+  if (target === null) return;
+  await nextTick();
+  const file = [...(root.value?.querySelectorAll<HTMLElement>('[data-path]') ?? [])].find(
+    (element) => element.dataset.path === target.path,
+  );
+  file?.querySelector(`[data-old-line="${target.oldLine}"]`)?.scrollIntoView({ block: 'center' });
+}
+
+watch(() => focus, scrollToFocus);
+// The watch alone misses a focus set at mount, and an `immediate` watch runs before the section
+// is in the DOM. The server renders no DOM to scroll, so this runs in the browser only.
+onMounted(() => scrollToFocus(focus));
 </script>
