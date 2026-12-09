@@ -334,6 +334,9 @@
                 "lineEndingsToCrlf": {
                   "type": "string"
                 },
+                "lineEndingsMixed": {
+                  "type": "string"
+                },
                 "unavailable": {
                   "type": "object",
                   "properties": {

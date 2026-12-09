@@ -29,7 +29,7 @@ export type FileDiffView =
        * Set when the dominant line ending differs between the two sides. The hunks read lines
        * without their endings, so a rewrite of every ending shows no hunk at all.
        */
-      readonly lineEndings: 'crlf-to-lf' | 'lf-to-crlf' | null;
+      readonly lineEndings: LineEndingChange | null;
     }
   | { readonly _tag: 'Unavailable'; readonly path: string; readonly code: UnavailableViewCode };
 
@@ -160,11 +160,23 @@ function dominantEnding(text: string): 'crlf' | 'lf' | null {
   return crlf > lf ? 'crlf' : 'lf';
 }
 
-function lineEndingChange(before: string, after: string): 'crlf-to-lf' | 'lf-to-crlf' | null {
+/**
+ * `mixed`: the text is the same apart from the endings of some lines, and most lines keep their
+ * ending. The diff compares lines without their endings, so without this the file reads unchanged.
+ */
+type LineEndingChange = 'crlf-to-lf' | 'lf-to-crlf' | 'mixed';
+
+function lineEndingChange(before: string, after: string): LineEndingChange | null {
   const was = dominantEnding(before);
   const is = dominantEnding(after);
-  if (was === null || is === null || was === is) return null;
-  return was === 'crlf' ? 'crlf-to-lf' : 'lf-to-crlf';
+  if (was !== null && is !== null && was !== is)
+    return was === 'crlf' ? 'crlf-to-lf' : 'lf-to-crlf';
+  if (before !== after && toLf(before) === toLf(after)) return 'mixed';
+  return null;
+}
+
+function toLf(text: string): string {
+  return text.replaceAll('\r\n', '\n');
 }
 
 function range(start: number, count: number): string {

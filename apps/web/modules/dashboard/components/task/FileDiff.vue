@@ -30,11 +30,7 @@
           </p>
           <template v-else>
             <p v-if="item.view.lineEndings" class="m-0 pb-2 text-xs text-muted">
-              {{
-                item.view.lineEndings === 'crlf-to-lf'
-                  ? $t('dashboard.task.fix.lineEndingsToLf')
-                  : $t('dashboard.task.fix.lineEndingsToCrlf')
-              }}
+              {{ $t(LINE_ENDING_NOTES[item.view.lineEndings]) }}
             </p>
             <div v-for="(hunk, index) in item.view.hunks" :key="index" class="mb-2">
               <p class="m-0 pb-1 font-mono text-3xs text-muted">{{ hunk.header }}</p>
@@ -69,6 +65,12 @@
 <script setup lang="ts">
 import type { Finding } from '@code-zero/shared';
 import { hunkFor, type FileDiffView } from '~~/modules/dashboard/utils/diff';
+
+const LINE_ENDING_NOTES = {
+  'crlf-to-lf': 'dashboard.task.fix.lineEndingsToLf',
+  'lf-to-crlf': 'dashboard.task.fix.lineEndingsToCrlf',
+  mixed: 'dashboard.task.fix.lineEndingsMixed',
+} as const;
 
 const { views, findings, focus } = defineProps<{
   /** Computed once by the page, which also reads them to find a Finding's hunk. */

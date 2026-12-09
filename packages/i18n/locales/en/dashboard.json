@@ -110,6 +110,7 @@
         "newlineRemoved": "The newline at the end of the file was removed.",
         "lineEndingsToLf": "The line endings change from CRLF to LF.",
         "lineEndingsToCrlf": "The line endings change from LF to CRLF.",
+        "lineEndingsMixed": "The line endings of some lines change.",
         "unavailable": {
           "tooLarge": "The file is larger than 512 KiB, so it is not shown.",
           "binary": "The file is binary, so it is not shown.",

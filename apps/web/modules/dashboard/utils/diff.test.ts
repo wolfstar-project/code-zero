@@ -223,6 +223,14 @@ describe('fileDiff', () => {
     expect(none.lineEndings).toBeNull();
   });
 
+  it('names a change of only some line endings', () => {
+    const view = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\nb\nc\n', after: 'a\r\nb\nc\n' }),
+    );
+
+    expect(view).toMatchObject({ hunks: [], lineEndings: 'mixed' });
+  });
+
   it('answers no hunks for an unchanged file', () => {
     const view = diffOf(fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\n', after: 'a\n' }));
 

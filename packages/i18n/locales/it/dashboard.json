@@ -110,6 +110,7 @@
         "newlineRemoved": "L'a capo alla fine del file è stato rimosso.",
         "lineEndingsToLf": "Le terminazioni di riga cambiano da CRLF a LF.",
         "lineEndingsToCrlf": "Le terminazioni di riga cambiano da LF a CRLF.",
+        "lineEndingsMixed": "Le terminazioni di alcune righe cambiano.",
         "unavailable": {
           "tooLarge": "Il file supera 512 KiB, quindi non viene mostrato.",
           "binary": "Il file è binario, quindi non viene mostrato.",
