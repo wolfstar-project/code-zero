@@ -20,21 +20,16 @@
       "open": "Open navigation",
       "close": "Close navigation"
     },
-    "metrics": {
-      "aria": "Runner metrics",
-      "activeRunners": "Active runners",
-      "queuedTasks": "Queued tasks",
-      "awaitingApproval": "needs you",
-      "tokens": "Tokens",
-      "recordedCost": "Recorded cost"
-    },
     "queue": {
-      "title": "Task queue",
-      "caption": "Tasks known to Code Zero.",
+      "title": "All Tasks",
       "columns": {
         "id": "ID",
         "repository": "Repository",
-        "status": "Status",
+        "pullRequest": "Pull request",
+        "mode": "Mode",
+        "state": "Status",
+        "findings": "Findings",
+        "checks": "Checks",
         "updated": "Updated"
       },
       "emptyTitle": "No tasks recorded",
@@ -47,32 +42,39 @@
       "needs-human": "needs you",
       "failed": "failed"
     },
-    "timeline": {
-      "title": "Execution timeline",
-      "events": "{count} events",
-      "empty": "Select a task to inspect its state transitions."
-    },
     "inspector": {
       "title": "Task inspector",
       "created": "Created",
       "attempts": "Attempts",
       "tokens": "Tokens",
       "verified": "Verified",
-      "yes": "YES",
-      "no": "NO",
-      "summary": "Run summary",
+      "yes": "yes",
+      "no": "no",
+      "summary": "Summary",
+      "findings": "Findings",
+      "checks": "Checks",
+      "log": "Task log",
+      "mode": "Mode {mode}",
+      "pullRequest": "pull request #{number}",
+      "issue": "issue #{number}",
+      "duration": "{seconds} s",
+      "loadFailed": "The Task did not load. Refresh the page.",
       "emptyTitle": "No task selected",
-      "emptyBody": "Select a queue record to inspect evidence and usage.",
-      "approval": {
-        "title": "Waiting on you",
-        "body": "This run stopped for a human decision. Approving records who decided; it does not restart the run.",
-        "comment": "Comment (optional)",
-        "approve": "Approve",
-        "reject": "Reject",
-        "decided": "Decision",
-        "approved": "Approved",
-        "rejected": "Rejected",
-        "failed": "The decision was not recorded. Nothing changed."
+      "emptyBody": "Select a Task to see its evidence and its decision.",
+      "severity": {
+        "critical": "critical",
+        "high": "high",
+        "medium": "medium",
+        "low": "low"
+      },
+      "verdict": {
+        "accepted": "accepted",
+        "rejected": "rejected",
+        "inconclusive": "inconclusive"
+      },
+      "outcome": {
+        "pass": "pass",
+        "fail": "fail"
       }
     },
     "audit": {
@@ -293,6 +295,54 @@
         "effective": "Effective limits",
         "effectiveCaption": "What this organization's tasks are held to: the plan, lowered by the limits above."
       }
+    },
+    "decision": {
+      "comment": "Comment (optional)",
+      "approve": "Approve",
+      "reject": "Reject",
+      "recorded": "Approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "closed": {
+        "role": "Owners and admins decide.",
+        "administratorsOnly": "Only app administrators decide a Task with no Organization.",
+        "notAwaitingReview": "This Task does not wait for a decision."
+      },
+      "failure": {
+        "forbidden": "You may not decide this Task.",
+        "gone": "This Task is no longer available.",
+        "notWaiting": "This Task no longer waits for a decision.",
+        "conflict": "Another decision is in progress. Try again.",
+        "unavailable": "This deployment cannot record decisions yet.",
+        "unknown": "The decision was not recorded. Nothing changed."
+      }
+    },
+    "inbox": {
+      "count": "{count} Task | {count} Tasks",
+      "oldestFirst": "oldest first",
+      "empty": "Nothing needs you",
+      "pass": "{count} pass",
+      "fail": "{count} fail",
+      "review": "Review",
+      "reviewAria": "Review {id}",
+      "closeInspector": "Close the inspector",
+      "facts": {
+        "aria": "Today",
+        "running": "{count} running",
+        "queued": "{count} queued",
+        "tokens": "{count} tokens",
+        "spend": "{cost} today"
+      }
+    },
+    "age": {
+      "justNow": "now",
+      "second": "{n} s",
+      "minute": "{n} min",
+      "hour": "{n} h",
+      "day": "{n} d",
+      "week": "{n} w",
+      "month": "{n} mo",
+      "year": "{n} y"
     }
   }
 }

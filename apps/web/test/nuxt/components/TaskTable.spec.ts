@@ -3,96 +3,116 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it, vi } from 'vitest';
 import TaskTable from '~~/modules/dashboard/components/task/Table.vue';
 
-const QUEUED: DashboardTask[] = [
-  {
-    id: 'cz_alpha_0001',
-    repository: 'acme/checkout',
-    status: 'running',
-    createdAt: '2026-08-09T09:00:00.000Z',
-    updatedAt: '2026-08-09T10:00:00.000Z',
-    events: [],
-  },
-  {
-    id: 'cz_beta_0002',
-    repository: 'acme/billing',
-    status: 'queued',
-    createdAt: '2026-08-09T08:00:00.000Z',
-    updatedAt: '2026-08-09T09:00:00.000Z',
-    events: [],
-  },
-];
+import { legacyTask, minutesAgo, pullRequestTask, resultOf } from '../fixtures/inbox-tasks';
 
-function repositoryCells(wrapper: { findAll: (selector: string) => { text: () => string }[] }) {
-  return wrapper.findAll('tbody tr td:nth-child(2) p:first-child').map((cell) => cell.text());
+const CHECKOUT = pullRequestTask('cz_alpha_0001', 'acme/checkout', 482, 'Refresh tokens', {
+  status: 'running',
+  updatedAt: minutesAgo(4),
+  result: resultOf('Working.', 2, 1),
+});
+const BILLING = pullRequestTask('cz_beta_0002', 'acme/billing', 77, 'Round invoice totals', {
+  status: 'needs-human',
+  updatedAt: minutesAgo(30),
+});
+const LEGACY = legacyTask('cz_old_0003', 'acme/docs');
+const TASKS: DashboardTask[] = [CHECKOUT, BILLING, LEGACY];
+
+function mountTable(tasks: DashboardTask[] = TASKS) {
+  return mountSuspended(TaskTable, { props: { tasks, label: 'All Tasks' } });
+}
+
+function repositories(wrapper: Awaited<ReturnType<typeof mountTable>>): string[] {
+  return wrapper.findAll('tbody tr td:nth-child(2)').map((cell) => cell.text());
 }
 
 describe('TaskTable', () => {
-  it('renders one row per task, newest first', async () => {
-    const wrapper = await mountSuspended(TaskTable, { props: { tasks: QUEUED } });
+  it('shows each Task with its pull request, Mode, state, Findings, Checks and age', async () => {
+    const wrapper = await mountTable();
 
-    expect(wrapper.findAll('tbody tr')).toHaveLength(2);
-    expect(repositoryCells(wrapper)).toEqual(['checkout', 'billing']);
+    expect(wrapper.get('table').attributes('aria-label')).toBe('All Tasks');
+    const cells = wrapper
+      .findAll('tbody tr')[0]
+      ?.findAll('td')
+      .map((cell) => cell.text());
+    expect(cells).toEqual([
+      'cz_alpha_0001',
+      'acme/checkout',
+      '#482 Refresh tokens',
+      'suggest',
+      'running',
+      '1',
+      '2 pass · 1 fail',
+      '4 min',
+    ]);
   });
 
-  it('reorders the queue when a column header is used', async () => {
-    const wrapper = await mountSuspended(TaskTable, { props: { tasks: QUEUED } });
+  it('labels a waiting Task needs you', async () => {
+    const wrapper = await mountTable();
 
-    // Second header is Repository; ascending puts billing above checkout.
-    await wrapper.findAll('thead button')[1]?.trigger('click');
+    expect(wrapper.findAll('tbody tr')[1]?.text()).toContain('needs you');
+  });
 
+  it('leaves the pull request and Mode of a legacy Task empty, without a dash', async () => {
+    const wrapper = await mountTable();
+
+    const cells = wrapper
+      .findAll('tbody tr')[2]
+      ?.findAll('td')
+      .map((cell) => cell.text());
+    expect(cells?.slice(2, 4)).toEqual(['', '']);
+    expect(wrapper.findAll('tbody tr')[2]?.text()).not.toContain('—');
+  });
+
+  it('narrows the rows by id and by repository', async () => {
+    const wrapper = await mountTable();
+    const filter = wrapper.get('input[type="search"], input');
+
+    await filter.setValue('billing');
     await vi.waitFor(() => {
-      expect(repositoryCells(wrapper)).toEqual(['billing', 'checkout']);
+      expect(repositories(wrapper)).toEqual(['acme/billing']);
+    });
+
+    await filter.setValue('cz_old');
+    await vi.waitFor(() => {
+      expect(repositories(wrapper)).toEqual(['acme/docs']);
     });
   });
 
-  it('marks the sorted column for assistive technology', async () => {
-    const wrapper = await mountSuspended(TaskTable, { props: { tasks: QUEUED } });
+  it('says so when the filter matches nothing', async () => {
+    const wrapper = await mountTable();
 
-    await wrapper.findAll('thead button')[1]?.trigger('click');
-
-    await vi.waitFor(() => {
-      expect(wrapper.findAll('thead th')[1]?.attributes('aria-sort')).toBe('ascending');
-    });
-  });
-
-  it('narrows the queue to what the filter matches', async () => {
-    const wrapper = await mountSuspended(TaskTable, { props: { tasks: QUEUED } });
-
-    await wrapper.get('input[type="search"]').setValue('billing');
-
-    await vi.waitFor(() => {
-      expect(repositoryCells(wrapper)).toEqual(['billing']);
-    });
-  });
-
-  it('says so when the filter matches nothing, rather than looking empty', async () => {
-    const wrapper = await mountSuspended(TaskTable, { props: { tasks: QUEUED } });
-
-    await wrapper.get('input[type="search"]').setValue('nothing-matches-this');
+    await wrapper.get('input').setValue('nothing-matches-this');
 
     await vi.waitFor(() => {
       expect(wrapper.text()).toContain('No rows match this filter.');
     });
   });
 
-  it('selects the task the reader clicks', async () => {
-    const wrapper = await mountSuspended(TaskTable, { props: { tasks: QUEUED } });
+  it('selects the Task the reader clicks', async () => {
+    const wrapper = await mountTable();
 
     await wrapper.findAll('tbody tr')[1]?.trigger('click');
 
-    expect(wrapper.emitted('select')).toEqual([['cz_beta_0002']]);
+    expect(wrapper.emitted('update:selected')).toEqual([['cz_beta_0002']]);
   });
 
   it('exposes the ids in display order, which is what keyboard selection walks', async () => {
-    const wrapper = await mountSuspended(TaskTable, { props: { tasks: QUEUED } });
+    const wrapper = await mountTable();
 
-    expect(wrapper.vm.orderedIds).toEqual(['cz_alpha_0001', 'cz_beta_0002']);
+    expect(wrapper.vm.orderedIds).toEqual(['cz_alpha_0001', 'cz_beta_0002', 'cz_old_0003']);
 
-    // Sorting by repository ascending flips them, and the exposed order has to follow.
-    await wrapper.findAll('thead button')[1]?.trigger('click');
-
+    await wrapper.get('input').setValue('acme/b');
     await vi.waitFor(() => {
-      expect(wrapper.vm.orderedIds).toEqual(['cz_beta_0002', 'cz_alpha_0001']);
+      expect(wrapper.vm.orderedIds).toEqual(['cz_beta_0002']);
     });
+  });
+
+  it('puts the state label, the repository and the age on one line for a phone', async () => {
+    const wrapper = await mountTable([CHECKOUT]);
+
+    const line = wrapper.get('ul li');
+    expect(line.text()).toContain('running');
+    expect(line.text()).toContain('acme/checkout');
+    expect(line.text()).toContain('4 min');
   });
 });

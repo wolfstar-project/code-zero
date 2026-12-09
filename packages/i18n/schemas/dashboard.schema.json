@@ -64,37 +64,10 @@
           },
           "additionalProperties": false
         },
-        "metrics": {
-          "type": "object",
-          "properties": {
-            "aria": {
-              "type": "string"
-            },
-            "activeRunners": {
-              "type": "string"
-            },
-            "queuedTasks": {
-              "type": "string"
-            },
-            "awaitingApproval": {
-              "type": "string"
-            },
-            "tokens": {
-              "type": "string"
-            },
-            "recordedCost": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
         "queue": {
           "type": "object",
           "properties": {
             "title": {
-              "type": "string"
-            },
-            "caption": {
               "type": "string"
             },
             "columns": {
@@ -106,7 +79,19 @@
                 "repository": {
                   "type": "string"
                 },
-                "status": {
+                "pullRequest": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "findings": {
+                  "type": "string"
+                },
+                "checks": {
                   "type": "string"
                 },
                 "updated": {
@@ -145,21 +130,6 @@
           },
           "additionalProperties": false
         },
-        "timeline": {
-          "type": "object",
-          "properties": {
-            "title": {
-              "type": "string"
-            },
-            "events": {
-              "type": "string"
-            },
-            "empty": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
         "inspector": {
           "type": "object",
           "properties": {
@@ -187,40 +157,76 @@
             "summary": {
               "type": "string"
             },
+            "findings": {
+              "type": "string"
+            },
+            "checks": {
+              "type": "string"
+            },
+            "log": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string"
+            },
+            "pullRequest": {
+              "type": "string"
+            },
+            "issue": {
+              "type": "string"
+            },
+            "duration": {
+              "type": "string"
+            },
+            "loadFailed": {
+              "type": "string"
+            },
             "emptyTitle": {
               "type": "string"
             },
             "emptyBody": {
               "type": "string"
             },
-            "approval": {
+            "severity": {
               "type": "object",
               "properties": {
-                "title": {
+                "critical": {
                   "type": "string"
                 },
-                "body": {
+                "high": {
                   "type": "string"
                 },
-                "comment": {
+                "medium": {
                   "type": "string"
                 },
-                "approve": {
+                "low": {
                   "type": "string"
-                },
-                "reject": {
-                  "type": "string"
-                },
-                "decided": {
-                  "type": "string"
-                },
-                "approved": {
+                }
+              },
+              "additionalProperties": false
+            },
+            "verdict": {
+              "type": "object",
+              "properties": {
+                "accepted": {
                   "type": "string"
                 },
                 "rejected": {
                   "type": "string"
                 },
-                "failed": {
+                "inconclusive": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "outcome": {
+              "type": "object",
+              "properties": {
+                "pass": {
+                  "type": "string"
+                },
+                "fail": {
                   "type": "string"
                 }
               },
@@ -882,6 +888,150 @@
                 }
               },
               "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "decision": {
+          "type": "object",
+          "properties": {
+            "comment": {
+              "type": "string"
+            },
+            "approve": {
+              "type": "string"
+            },
+            "reject": {
+              "type": "string"
+            },
+            "recorded": {
+              "type": "string"
+            },
+            "approved": {
+              "type": "string"
+            },
+            "rejected": {
+              "type": "string"
+            },
+            "closed": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "administratorsOnly": {
+                  "type": "string"
+                },
+                "notAwaitingReview": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "failure": {
+              "type": "object",
+              "properties": {
+                "forbidden": {
+                  "type": "string"
+                },
+                "gone": {
+                  "type": "string"
+                },
+                "notWaiting": {
+                  "type": "string"
+                },
+                "conflict": {
+                  "type": "string"
+                },
+                "unavailable": {
+                  "type": "string"
+                },
+                "unknown": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "inbox": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "string"
+            },
+            "oldestFirst": {
+              "type": "string"
+            },
+            "empty": {
+              "type": "string"
+            },
+            "pass": {
+              "type": "string"
+            },
+            "fail": {
+              "type": "string"
+            },
+            "review": {
+              "type": "string"
+            },
+            "reviewAria": {
+              "type": "string"
+            },
+            "closeInspector": {
+              "type": "string"
+            },
+            "facts": {
+              "type": "object",
+              "properties": {
+                "aria": {
+                  "type": "string"
+                },
+                "running": {
+                  "type": "string"
+                },
+                "queued": {
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "string"
+                },
+                "spend": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "age": {
+          "type": "object",
+          "properties": {
+            "justNow": {
+              "type": "string"
+            },
+            "second": {
+              "type": "string"
+            },
+            "minute": {
+              "type": "string"
+            },
+            "hour": {
+              "type": "string"
+            },
+            "day": {
+              "type": "string"
+            },
+            "week": {
+              "type": "string"
+            },
+            "month": {
+              "type": "string"
+            },
+            "year": {
+              "type": "string"
             }
           },
           "additionalProperties": false

@@ -10,6 +10,7 @@
           animate &&
           'transition-[opacity,transform] duration-200 ease-out starting:scale-99 starting:opacity-0'
         "
+        aria-modal="true"
         :aria-describedby="undefined"
       >
         <header
