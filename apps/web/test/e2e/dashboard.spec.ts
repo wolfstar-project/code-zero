@@ -1,3 +1,4 @@
+import { BUSY_FIRST_ID, seedDashboard } from './fixtures/dashboard.js';
 import { expect, mockAuthSession, test } from './test-utils.js';
 
 test.describe('Dashboard', () => {
@@ -19,6 +20,13 @@ test.describe('Dashboard', () => {
     await expect(page.getByRole('heading', { name: 'No tasks recorded', level: 3 })).toBeVisible();
     expect(hydrationErrors).toHaveLength(0);
     expect(consoleErrors).toHaveLength(0);
+  });
+
+  test('shows seeded Tasks', async ({ page, goto }) => {
+    await seedDashboard(page, 'busy');
+    await goto('/', { waitUntil: 'networkidle' });
+
+    await expect(page.getByText(BUSY_FIRST_ID).first()).toBeVisible();
   });
 
   test('switches between persistent light and dark themes', async ({

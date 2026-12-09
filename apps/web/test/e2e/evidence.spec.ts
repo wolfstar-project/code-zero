@@ -1,0 +1,52 @@
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import process from 'node:process';
+
+import { seedDashboard, type DashboardScenario } from './fixtures/dashboard.js';
+import { mockAuthSession, test } from './test-utils.js';
+
+/**
+ * Screenshots for pull request evidence, written to `EVIDENCE_DIR` as `<route>-<width>.png`.
+ *
+ * Runs only when `EVIDENCE_DIR` is set. `EVIDENCE_ROUTES` is a comma list (default `/`) and
+ * `EVIDENCE_SCENARIO` is `busy`, `empty` or `member` (default `busy`). The files never belong in
+ * the repository: point `EVIDENCE_DIR` at the session scratchpad.
+ */
+const evidenceDir = process.env.EVIDENCE_DIR;
+const routes = (process.env.EVIDENCE_ROUTES ?? '/')
+  .split(',')
+  .map((route) => route.trim())
+  .filter((route) => route.length > 0);
+const scenarios: readonly DashboardScenario[] = ['busy', 'empty', 'member'];
+const scenario =
+  scenarios.find((candidate) => candidate === process.env.EVIDENCE_SCENARIO) ?? 'busy';
+
+const viewports = [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+] as const;
+
+/** `/tasks/task-0001?tab=diff` becomes `tasks-task-0001-tab-diff`; `/` becomes `home`. */
+function fileStem(route: string): string {
+  const stem = route.replaceAll(/[^a-z0-9]+/giu, '-').replaceAll(/^-+|-+$/gu, '');
+  return stem === '' ? 'home' : stem;
+}
+
+test.describe('Evidence', () => {
+  test.skip(evidenceDir === undefined, 'Set EVIDENCE_DIR to capture screenshots');
+
+  for (const route of routes) {
+    for (const { width, height } of viewports) {
+      test(`captures ${route} at ${width} x ${height}`, async ({ page, goto }) => {
+        await mockAuthSession(page, true);
+        await seedDashboard(page, scenario);
+        await page.setViewportSize({ width, height });
+        await goto(route, { waitUntil: 'networkidle' });
+
+        const dir = evidenceDir ?? '';
+        await mkdir(dir, { recursive: true });
+        await page.screenshot({ path: path.join(dir, `${fileStem(route)}-${width}.png`) });
+      });
+    }
+  }
+});
