@@ -104,6 +104,8 @@ test.describe('Inbox', () => {
     page,
     goto,
   }) => {
+    // The sheet scales in; a measurement taken mid transition reads a fraction short.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 390, height: 844 });
     await seedDashboard(page, 'busy');
     await goto('/', { waitUntil: 'networkidle' });
@@ -122,5 +124,33 @@ test.describe('Inbox', () => {
 
     await page.getByRole('button', { name: 'Close the inspector' }).click();
     await expect(inspector).toBeHidden();
+  });
+
+  test('makes the phone sheet a modal dialog that keeps focus and the keys', async ({
+    page,
+    goto,
+  }) => {
+    // The sheet scales in; a measurement taken mid transition reads a fraction short.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedDashboard(page, 'busy');
+    await goto('/', { waitUntil: 'networkidle' });
+
+    const review = page.getByRole('button', { name: `Review ${SECOND_WAITING_ID}` });
+    await review.focus();
+    await review.press('Enter');
+
+    const sheet = page.getByRole('dialog', { name: 'Task inspector' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute('aria-modal', 'true');
+    await expect(sheet.getByRole('button', { name: 'Close the inspector' })).toBeFocused();
+
+    // `j` would step the selection behind the sheet; it must stand down.
+    await page.keyboard.press('j');
+    await expect(sheet.getByText(SECOND_WAITING_ID, { exact: true })).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(review).toBeFocused();
   });
 });

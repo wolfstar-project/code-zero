@@ -9,7 +9,8 @@ import { mockAuthSession, test } from './test-utils.js';
  * Screenshots for pull request evidence, written to `EVIDENCE_DIR` as `<route>-<width>.png`.
  *
  * Runs only when `EVIDENCE_DIR` is set. `EVIDENCE_ROUTES` is a comma list (default `/`) and
- * `EVIDENCE_SCENARIO` is `busy`, `empty` or `member` (default `busy`). The files never belong in
+ * `EVIDENCE_SCENARIO` is `busy`, `empty` or `member` (default `busy`). `EVIDENCE_SCHEME=dark`
+ * captures the dark scheme and adds a `-dark` suffix to the file names. The files never belong in
  * the repository: point `EVIDENCE_DIR` at the session scratchpad.
  */
 const evidenceDir = process.env.EVIDENCE_DIR;
@@ -20,6 +21,9 @@ const routes = (process.env.EVIDENCE_ROUTES ?? '/')
 const scenarios: readonly DashboardScenario[] = ['busy', 'empty', 'member'];
 const requestedScenario = process.env.EVIDENCE_SCENARIO ?? 'busy';
 const scenario = scenarios.find((candidate) => candidate === requestedScenario);
+
+const scheme = process.env.EVIDENCE_SCHEME === 'dark' ? 'dark' : 'light';
+const suffix = scheme === 'dark' ? '-dark' : '';
 
 const viewports = [
   { width: 1440, height: 900 },
@@ -47,12 +51,12 @@ test.describe('Evidence', () => {
         await seedDashboard(page, scenario);
         await page.setViewportSize({ width, height });
         // Reduced motion, so a screenshot never catches a menu or a drawer mid fade.
-        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });
         await goto(route, { waitUntil: 'networkidle' });
 
         const dir = evidenceDir ?? '';
         await mkdir(dir, { recursive: true });
-        await page.screenshot({ path: path.join(dir, `${fileStem(route)}-${width}.png`) });
+        await page.screenshot({ path: path.join(dir, `${fileStem(route)}-${width}${suffix}.png`) });
       });
     }
   }

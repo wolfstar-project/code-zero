@@ -28,26 +28,9 @@
       />
     </div>
 
-    <!-- Beside the table from `xl`; below it, a sheet that covers the page while a Task is open. -->
-    <div
-      :class="
-        sheetOpen
-          ? 'max-xl:fixed max-xl:inset-0 max-xl:z-40 max-xl:flex max-xl:flex-col max-xl:bg-canvas'
-          : 'max-xl:hidden'
-      "
-    >
-      <div class="flex justify-end border-b border-line xl:hidden">
-        <button
-          class="h-11 w-11 grid place-items-center text-ink hover:bg-raised"
-          type="button"
-          :aria-label="$t('dashboard.inbox.closeInspector')"
-          @click="sheetOpen = false"
-        >
-          <Icon aria-hidden="true" class="h-4 w-4" name="lucide:x" />
-        </button>
-      </div>
-      <TaskInspector :task-id="selectedId" />
-    </div>
+    <!-- Beside the table from `xl`; below it, a modal sheet that covers the page while a Task is
+         open. One inspector is mounted at a time. -->
+    <TaskInspector v-if="!compact" :task-id="selectedId" />
   </div>
 
   <div v-else class="p-4 sm:p-6">
@@ -56,6 +39,15 @@
       :body="$t('dashboard.queue.emptyBody')"
     />
   </div>
+
+  <CzScreenOverlay
+    v-if="compact"
+    v-model:open="sheetOpen"
+    :title="$t('dashboard.inspector.title')"
+    :close-label="$t('dashboard.inbox.closeInspector')"
+  >
+    <TaskInspector :task-id="selectedId" />
+  </CzScreenOverlay>
 
   <NewTaskDialog
     v-model:open="newTaskOpen"
@@ -67,7 +59,7 @@
 
 <script setup lang="ts">
 import { useHotkeys } from '@tanstack/vue-hotkeys';
-import { onKeyStroke, useMediaQuery } from '@vueuse/core';
+import { useMediaQuery } from '@vueuse/core';
 import type { NewTaskRequest } from '~~/modules/dashboard/components/NewTaskForm.vue';
 import { inboxTasks, recentTasks } from '~~/modules/dashboard/utils/task-view';
 
@@ -94,8 +86,9 @@ function select(id: string | undefined): void {
   if (compact.value) sheetOpen.value = true;
 }
 
-onKeyStroke('Escape', () => {
-  sheetOpen.value = false;
+// Growing past `xl` puts the inspector beside the table; the sheet must not reopen on the way back.
+watch(compact, (isCompact) => {
+  if (!isCompact) sheetOpen.value = false;
 });
 
 // The inspector starts on the Task that needs the Member most, else on the newest.
@@ -144,7 +137,7 @@ async function createTask(request: NewTaskRequest): Promise<void> {
   }
 }
 
-/** Refetches rather than clearing: the button says refresh, and it used to only blank the page. */
+/** Refetches the overview in place, so the page keeps showing the rows while it loads. */
 function refreshDashboard(): void {
   void refresh();
 }
@@ -173,12 +166,14 @@ function moveSelection(offset: number): void {
   selectedId.value = ids[next];
 }
 
-// Stands down while the new-task dialog or the shortcut sheet is open, so keys meant for them leave
+// Stands down while the new-task dialog, the shortcut sheet or the phone inspector sheet is open, so keys meant for them leave
 // the page alone. Keys typed in a field, such as the filter or the comment, never reach these
 // bindings: single keys ignore text inputs by default.
 const modalOpen = useModalDialogOpen();
 const sheetShown = useShortcutsDialog();
-const notWhileModalOpen = { enabled: () => !modalOpen.value && !sheetShown.value };
+const notWhileModalOpen = {
+  enabled: () => !modalOpen.value && !sheetShown.value && !(sheetOpen.value && compact.value),
+};
 
 // The sheet under `?` lists these; keep the two in step when either changes.
 useHotkeys([
