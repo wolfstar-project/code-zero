@@ -14,6 +14,7 @@
       v-if="tasks.length > 0"
       :tasks="tasks"
       :label="$t('dashboard.tasks.table')"
+      hide-filter
       @update:selected="open"
     />
 

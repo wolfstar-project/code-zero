@@ -103,6 +103,7 @@ import {
   queryFromTaskFilters,
   taskModes,
   taskStatuses,
+  withDay,
   type QueryOutput,
   type TaskFilters,
 } from '~~/modules/dashboard/utils/task-filters';
@@ -136,6 +137,10 @@ const repository = ref(filters.repository ?? '');
 watch(
   () => filters.repository,
   (next) => {
+    // The URL caught up with what the reader typed: nothing to undo.
+    if ((next ?? '') === repository.value.trim()) return;
+    // The URL moved elsewhere (Back): a pause still running is stale.
+    changeRepository.cancel();
     repository.value = next ?? '';
   },
 );
@@ -164,10 +169,11 @@ function toggle(key: 'state' | 'mode', value: string, on: boolean | 'indetermina
 }
 
 function setDay(key: 'from' | 'to', day: string | undefined): void {
-  put(key, day);
+  emit('change', withDay(query.value, key, day ?? ''));
 }
 
 function clear(): void {
+  changeRepository.cancel();
   repository.value = '';
   emit('change', {});
 }

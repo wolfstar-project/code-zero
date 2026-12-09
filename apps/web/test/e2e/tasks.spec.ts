@@ -50,7 +50,7 @@ test.describe('Tasks page', () => {
     await expect(page.getByRole('checkbox', { name: 'needs you' })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: 'autonomous' })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: 'observe' })).not.toBeChecked();
-    await expect(page.getByLabel('From')).toHaveValue('2026-12-01');
+    await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-12-01');
     await expect(page.getByText('No Tasks match')).toBeVisible();
   });
 
@@ -149,6 +149,43 @@ test.describe('Tasks page', () => {
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('sends no dates for a range that ends before it starts', async ({ page, goto }) => {
+    const list = listRecorder(() => ({ tasks: [], nextCursor: null }));
+    await seedDashboard(page, 'busy', { 'tasks.list': list.answer });
+    await goto('/tasks?from=2026-12-05&to=2026-12-01&state=failed', { waitUntil: 'networkidle' });
+
+    expect(list.calls.at(-1)).toEqual({ status: ['failed'], limit: 50 });
+  });
+
+  test('moves the end date when the start date passes it', async ({ page, goto }) => {
+    await seedDashboard(page, 'busy');
+    await goto('/tasks?from=2026-12-01&to=2026-12-03', { waitUntil: 'networkidle' });
+
+    await page.getByLabel('From', { exact: true }).fill('2026-12-09');
+
+    await expect(page.getByLabel('To', { exact: true })).toHaveValue('2026-12-09');
+    await expect.poll(() => new URL(page.url()).searchParams.get('to')).toBe('2026-12-09');
+  });
+
+  test('shows the empty state when no Task is recorded', async ({ page, goto }) => {
+    await seedDashboard(page, 'empty');
+    await goto('/tasks', { waitUntil: 'networkidle' });
+
+    await expect(page.getByText('No tasks recorded')).toBeVisible();
+    await expect(page.getByRole('table')).toHaveCount(0);
+  });
+
+  test('opens the Tasks page with g then t', async ({ page, goto }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedDashboard(page, 'busy');
+    await goto('/', { waitUntil: 'networkidle' });
+
+    await page.locator('body').press('g');
+    await page.locator('body').press('t');
+
+    await expect(page).toHaveURL(TASKS_URL);
   });
 
   test('sends a guest from /tasks to the sign-in page', async ({ page, goto }) => {

@@ -135,3 +135,24 @@ export function queryFromTaskFilters(filters: TaskFilters): QueryOutput {
   if (filters.cursor !== undefined) query.after = filters.cursor;
   return query;
 }
+
+/**
+ * The URL query with one day bound set (an empty day clears it). A day that crosses the other
+ * bound moves that bound to the same day, so the range stays valid and the page never drops it.
+ */
+export function withDay(query: QueryOutput, key: 'from' | 'to', day: string): QueryOutput {
+  const next: QueryOutput = { ...query };
+  if (day === '') {
+    delete next[key];
+    return next;
+  }
+  next[key] = day;
+  const otherKey = key === 'from' ? 'to' : 'from';
+  const other = next[otherKey];
+  // `YYYY-MM-DD` sorts as text.
+  if (typeof other === 'string') {
+    const crossed = key === 'from' ? day > other : day < other;
+    if (crossed) next[otherKey] = day;
+  }
+  return next;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { queryFromTaskFilters, taskFiltersFromQuery } from './task-filters';
+import { queryFromTaskFilters, taskFiltersFromQuery, withDay } from './task-filters';
 
 /** The local start and end of a day, as the Tasks page sends them. */
 const startOf = (year: number, month: number, day: number): string =>
@@ -98,5 +98,33 @@ describe('queryFromTaskFilters', () => {
 
     const filters = taskFiltersFromQuery(url);
     expect(taskFiltersFromQuery(queryFromTaskFilters(filters))).toEqual(filters);
+  });
+});
+
+describe('withDay', () => {
+  it('sets one bound and keeps the other', () => {
+    expect(withDay({ from: '2026-12-01', to: '2026-12-05' }, 'from', '2026-12-02')).toEqual({
+      from: '2026-12-02',
+      to: '2026-12-05',
+    });
+  });
+
+  it('moves the end to the new start when the start passes it', () => {
+    expect(withDay({ from: '2026-12-01', to: '2026-12-05' }, 'from', '2026-12-09')).toEqual({
+      from: '2026-12-09',
+      to: '2026-12-09',
+    });
+  });
+
+  it('moves the start to the new end when the end comes before it', () => {
+    expect(withDay({ from: '2026-12-05', state: ['failed'] }, 'to', '2026-12-01')).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-01',
+      state: ['failed'],
+    });
+  });
+
+  it('clears a bound for an empty day', () => {
+    expect(withDay({ from: '2026-12-01' }, 'from', '')).toEqual({});
   });
 });
