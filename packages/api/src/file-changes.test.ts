@@ -29,42 +29,33 @@ describe('taskFileChanges', () => {
   it('reports a file whose content is not UTF-8 as unavailable', () => {
     const invalid = Buffer.from([0x61, 0xff, 0x62]).toString('base64');
     expect(taskFileChanges([{ path: 'a.bin', contentBase64: invalid, base: text('a') }])).toEqual([
-      { _tag: 'Unavailable', path: 'a.bin', reason: expect.any(String) },
+      { _tag: 'Unavailable', path: 'a.bin', code: 'not-utf8' },
     ]);
   });
 
   it('reports a binary file as unavailable', () => {
-    expect(
-      taskFileChanges([{ path: 'a.bin', contentBase64: b64('a\0b'), base: absent }]),
-    ).toMatchObject([{ _tag: 'Unavailable', path: 'a.bin' }]);
+    expect(taskFileChanges([{ path: 'a.bin', contentBase64: b64('a\0b'), base: absent }])).toEqual([
+      { _tag: 'Unavailable', path: 'a.bin', code: 'binary' },
+    ]);
   });
 
   it('reports a file above 512 KiB after the change as unavailable', () => {
     const large = b64('a'.repeat(512 * 1024 + 1));
-    expect(
-      taskFileChanges([{ path: 'a.txt', contentBase64: large, base: text('a') }]),
-    ).toMatchObject([{ _tag: 'Unavailable', path: 'a.txt' }]);
+    expect(taskFileChanges([{ path: 'a.txt', contentBase64: large, base: text('a') }])).toEqual([
+      { _tag: 'Unavailable', path: 'a.txt', code: 'too-large' },
+    ]);
   });
 
-  it('keeps the reason the runner gave for a base it could not read', () => {
+  it('gives a code, not the runner text, for a base it could not read', () => {
     expect(
       taskFileChanges([
         {
           path: 'a.ts',
           contentBase64: b64('new'),
-          base: {
-            _tag: 'Unavailable',
-            reason: 'The file is larger than 512 KiB at the base commit.',
-          },
+          base: { _tag: 'Unavailable', reason: 'git could not read the file at the base commit.' },
         },
       ]),
-    ).toEqual([
-      {
-        _tag: 'Unavailable',
-        path: 'a.ts',
-        reason: 'The file is larger than 512 KiB at the base commit.',
-      },
-    ]);
+    ).toEqual([{ _tag: 'Unavailable', path: 'a.ts', code: 'unreadable' }]);
   });
 
   it('redacts credentials on both sides of the change', () => {
