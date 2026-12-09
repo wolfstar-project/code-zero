@@ -19,8 +19,14 @@ export interface DataTableColumn {
   align?: 'start' | 'end';
 }
 
-/** One line of a `CzDiff`. The tag decides the marker: `+` added, `-` removed, a space otherwise. */
+/**
+ * One line of a `CzDiff`. The tag decides the marker: `+` added, `-` removed, a space otherwise.
+ * The 1-based line numbers are optional: a `CzDiff` shows a number gutter when any line has one.
+ * A removed line has only `oldLine`, an added line only `newLine`.
+ */
 export interface DiffLine {
   _tag: 'context' | 'added' | 'removed';
   text: string;
+  oldLine?: number;
+  newLine?: number;
 }

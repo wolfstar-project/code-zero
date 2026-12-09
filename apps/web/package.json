@@ -48,6 +48,7 @@
     "@tanstack/vue-table": "^9.1.2",
     "@vueuse/core": "^14.4.0",
     "better-auth": "^1.7.10",
+    "diff": "^8",
     "evlog": "^2.26.0",
     "h3": "^1.15.11",
     "nuxt": "^4.5.2",
