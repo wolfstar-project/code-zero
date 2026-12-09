@@ -30,6 +30,38 @@
     },
     "errors": {
       "generic": "That organization action could not be completed."
+    },
+    "installCallback": {
+      "working": "Connecting GitHub…",
+      "back": "Back to the Dashboard",
+      "requested": {
+        "title": "Waiting for a GitHub owner",
+        "body": "A GitHub owner must approve this Installation. Come back after the owner approves it."
+      },
+      "invalid": {
+        "title": "This link is not complete",
+        "body": "Start the Installation again from Code Zero."
+      },
+      "forbidden": {
+        "title": "The Installation was not connected",
+        "body": "The link expired, or it belongs to another Member. Start the Installation again."
+      },
+      "conflict": {
+        "title": "The Installation is taken",
+        "body": "Another Organization already holds this Installation."
+      },
+      "unreachable": {
+        "title": "GitHub did not answer",
+        "body": "Code Zero could not reach GitHub. Try again in a few minutes."
+      },
+      "unavailable": {
+        "title": "GitHub is not set up",
+        "body": "This deployment cannot connect GitHub yet. Ask whoever runs it to set up the GitHub App."
+      },
+      "generic": {
+        "title": "The Installation was not connected",
+        "body": "Something went wrong. Start the Installation again."
+      }
     }
   }
 }

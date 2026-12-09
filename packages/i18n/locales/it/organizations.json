@@ -30,6 +30,38 @@
     },
     "errors": {
       "generic": "Non è stato possibile completare l'operazione sull'organizzazione."
+    },
+    "installCallback": {
+      "working": "Collegamento di GitHub in corso…",
+      "back": "Torna alla dashboard",
+      "requested": {
+        "title": "In attesa di un proprietario GitHub",
+        "body": "Un proprietario GitHub deve approvare questa installazione. Torna qui dopo la sua approvazione."
+      },
+      "invalid": {
+        "title": "Questo link non è completo",
+        "body": "Avvia di nuovo l'installazione da Code Zero."
+      },
+      "forbidden": {
+        "title": "L'installazione non è stata collegata",
+        "body": "Il link è scaduto oppure appartiene a un altro membro. Avvia di nuovo l'installazione."
+      },
+      "conflict": {
+        "title": "L'installazione è già in uso",
+        "body": "Un'altra organizzazione detiene già questa installazione."
+      },
+      "unreachable": {
+        "title": "GitHub non ha risposto",
+        "body": "Code Zero non ha raggiunto GitHub. Riprova tra qualche minuto."
+      },
+      "unavailable": {
+        "title": "GitHub non è configurato",
+        "body": "Questa distribuzione non può ancora collegare GitHub. Chiedi a chi la gestisce di configurare la GitHub App."
+      },
+      "generic": {
+        "title": "L'installazione non è stata collegata",
+        "body": "Qualcosa è andato storto. Avvia di nuovo l'installazione."
+      }
     }
   }
 }

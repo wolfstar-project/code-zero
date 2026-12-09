@@ -304,6 +304,9 @@ export default defineNuxtConfig({
     // than being shown the form. The auth layout, not the shell, because the visitor arriving here
     // typed a code off a terminal and has no business in the navigation.
     '/device': { auth: { only: 'user' } },
+    // The GitHub App install callback. A transit page outside the shell: it attaches the
+    // Installation and moves on, so it has no `appLayout`. The Member's session proves who claims it.
+    '/onboarding/**': { auth: { only: 'user' } },
   },
 
   vite: {
