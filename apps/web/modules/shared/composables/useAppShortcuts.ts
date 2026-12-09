@@ -30,7 +30,9 @@ export interface AppShortcut {
  */
 export const APP_SHORTCUTS: readonly AppShortcut[] = [
   { chords: ['G', 'I'], labelKey: 'dashboard.shortcuts.inbox' },
+  { chords: ['G', 'C'], labelKey: 'dashboard.shortcuts.inboxAlias' },
   { chords: ['G', 'L'], labelKey: 'dashboard.shortcuts.audit' },
+  { chords: ['G', 'A'], labelKey: 'dashboard.shortcuts.auditAlias' },
   { chords: ['G', 'O'], labelKey: 'dashboard.shortcuts.organization' },
   { chords: ['G', 'S'], labelKey: 'dashboard.shortcuts.settings' },
   { chords: ['B'], labelKey: 'dashboard.shortcuts.sidebar' },
@@ -50,7 +52,7 @@ export function useShortcutsDialog(): Ref<boolean> {
 /**
  * Whether a native modal `dialog` (such as the new-task form) is open.
  *
- * `showModal()` makes the rest of the document inert, but document-wide shortcuts still fire: `g l`
+ * `showModal()` makes the rest of the document inert, but document-wide shortcuts still fire: `g a`
  * would navigate away and discard a draft, and `?` would open the sheet behind the modal. Every
  * binding outside the modal stands down while this is set; the modal component sets it.
  */
@@ -62,7 +64,7 @@ export function useModalDialogOpen(): Ref<boolean> {
  * Binds the shortcuts that work on every dashboard page.
  *
  * Called from the default layout rather than from a plugin, so the bindings live and die with the
- * dashboard shell: the sign-in pages use a different layout and should not answer to `g l`.
+ * dashboard shell: the sign-in pages use a different layout and should not answer to `g a`.
  * Registration happens on the client only — the composables attach to `document`, which does not
  * exist during SSR.
  */
@@ -72,7 +74,7 @@ export function useAppShortcuts(): void {
   const dialogOpen = useShortcutsDialog();
   const modalOpen = useModalDialogOpen();
 
-  // Gated on the sheet being closed: it is a modal overlay, and without the guard `g l`
+  // Gated on the sheet being closed: it is a modal overlay, and without the guard `g a`/`g c`
   // would still navigate and `b` would still move the sidebar out from under it while the reader
   // is looking at the sheet instead of the page it would obscure.
   const notWhileDialogOpen = { enabled: () => !dialogOpen.value && !modalOpen.value };
@@ -82,7 +84,9 @@ export function useAppShortcuts(): void {
   useHotkeySequences(
     [
       { sequence: ['G', 'I'], callback: () => void router.push('/') },
+      { sequence: ['G', 'C'], callback: () => void router.push('/') },
       { sequence: ['G', 'L'], callback: () => void router.push('/audit') },
+      { sequence: ['G', 'A'], callback: () => void router.push('/audit') },
       { sequence: ['G', 'O'], callback: () => void router.push('/organization') },
       { sequence: ['G', 'S'], callback: () => void router.push('/settings/profile') },
     ],

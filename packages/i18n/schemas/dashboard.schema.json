@@ -364,7 +364,13 @@
             "inbox": {
               "type": "string"
             },
+            "inboxAlias": {
+              "type": "string"
+            },
             "audit": {
+              "type": "string"
+            },
+            "auditAlias": {
               "type": "string"
             },
             "organization": {
