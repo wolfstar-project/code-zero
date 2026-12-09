@@ -16,12 +16,18 @@
         :class="LINES[line._tag].row"
       >
         <template v-if="numbered">
-          <span data-gutter-old class="w-[4ch] shrink-0 select-none pr-2 text-right text-muted">{{
-            line.oldLine
-          }}</span>
-          <span data-gutter-new class="w-[4ch] shrink-0 select-none pr-2 text-right text-muted">{{
-            line.newLine
-          }}</span>
+          <span
+            data-gutter-old
+            aria-hidden="true"
+            class="w-[4ch] shrink-0 select-none pr-2 text-right text-muted"
+            >{{ line.oldLine }}</span
+          >
+          <span
+            data-gutter-new
+            aria-hidden="true"
+            class="w-[4ch] shrink-0 select-none pr-2 text-right text-muted"
+            >{{ line.newLine }}</span
+          >
         </template>
         <span class="w-3 shrink-0 select-none" :class="LINES[line._tag].marker">{{
           LINES[line._tag].symbol

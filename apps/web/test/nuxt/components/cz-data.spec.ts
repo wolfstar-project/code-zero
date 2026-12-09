@@ -197,6 +197,9 @@ describe('Cz data components', () => {
     expect(rows[1]?.find('[data-gutter-old]').text()).toBe('2');
     expect(rows[1]?.find('[data-gutter-new]').text()).toBe('');
     expect(rows[2]?.find('[data-gutter-new]').text()).toBe('2');
+    // The marker says what a line is; a screen reader skips the numbers.
+    expect(rows[1]?.find('[data-gutter-old]').attributes('aria-hidden')).toBe('true');
+    expect(rows[2]?.find('[data-gutter-new]').attributes('aria-hidden')).toBe('true');
   });
 
   it('renders no gutter when no line has a number', async () => {

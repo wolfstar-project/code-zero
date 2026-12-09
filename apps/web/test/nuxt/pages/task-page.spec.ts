@@ -143,6 +143,14 @@ describe('Task page', () => {
     expect(showErrorMock).not.toHaveBeenCalled();
   });
 
+  it('names the Task in the document title', async () => {
+    await mountPage();
+
+    await vi.waitFor(() => {
+      expect(document.title).toBe('Refresh tokens on session resume · Code Zero');
+    });
+  });
+
   it('shows the not-found page for a Task the control plane does not hold', async () => {
     get.mockResolvedValue(undefined);
 

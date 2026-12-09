@@ -94,6 +94,8 @@ const hasEvidence = computed(
 );
 
 const title = computed(() => subjectLine(detail.value?.subject)?.title ?? id.value ?? '');
+// The route announcer reads the document title, so each Task names itself.
+useHead({ title: () => `${title.value} · Code Zero` });
 
 // Every file is compared once per Task detail, here: the diff and the Finding lookup share it, so
 // selecting a Finding costs no new comparison.
