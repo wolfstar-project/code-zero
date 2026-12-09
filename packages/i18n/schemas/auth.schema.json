@@ -475,6 +475,9 @@
                 "started": {
                   "type": "string"
                 },
+                "device": {
+                  "type": "string"
+                },
                 "unknownDevice": {
                   "type": "string"
                 },

@@ -15,19 +15,25 @@ const SYSTEMS: readonly (readonly [RegExp, string])[] = [
   [/Linux|X11/u, 'Linux'],
 ];
 
+/** The browser and the operating system of a session. Each is null when the user agent omits it. */
+export interface DeviceParts {
+  browser: string | null;
+  system: string | null;
+}
+
 /**
- * A short name for the device of a session, such as `Chrome on Linux`. Null when the user agent
- * names neither, so the caller picks the words for an unknown device.
+ * The browser and system a session came from, such as `Chrome` and `Linux`. Null when the user
+ * agent names neither, so the caller picks the words for an unknown device. The caller also joins
+ * the two, because "on" belongs to the page's language, not to this module.
  *
  * The user agent is client input stored with the session, so only a name from the lists above
  * reaches the page, never the raw string.
  */
-export function deviceLabel(userAgent: string | null | undefined): string | null {
+export function deviceParts(userAgent: string | null | undefined): DeviceParts | null {
   if (!userAgent) return null;
-  const browser = BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1];
-  const system = SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1];
-  if (browser && system) return `${browser} on ${system}`;
-  return browser ?? system ?? null;
+  const browser = BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1] ?? null;
+  const system = SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1] ?? null;
+  return browser || system ? { browser, system } : null;
 }
 
 /**

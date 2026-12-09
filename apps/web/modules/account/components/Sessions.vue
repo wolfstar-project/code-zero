@@ -25,7 +25,7 @@
       >
         <div class="min-w-0">
           <p class="m-0 truncate text-xs font-650">
-            {{ deviceLabel(row.userAgent) ?? $t('auth.settings.sessions.unknownDevice') }}
+            {{ label(row.userAgent) }}
             <span v-if="row.current" class="ms-1 text-muted font-400">
               {{ $t('auth.settings.sessions.current') }}
             </span>
@@ -62,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { deviceLabel } from '../utils/device';
+import { deviceParts } from '../utils/device';
 
 interface SessionRow {
   id: string;
@@ -112,8 +112,13 @@ function startedAt(row: SessionRow): string {
   );
 }
 
+// "{browser} on {system}" is a message, not code, so the connecting word follows the language.
 function label(userAgent: string | null): string {
-  return deviceLabel(userAgent) ?? t('auth.settings.sessions.unknownDevice');
+  const parts = deviceParts(userAgent);
+  if (parts?.browser && parts.system) {
+    return t('auth.settings.sessions.device', { browser: parts.browser, system: parts.system });
+  }
+  return parts?.browser ?? parts?.system ?? t('auth.settings.sessions.unknownDevice');
 }
 
 /** A failed revoke stays on screen until the next action starts, then gives way to its result. */
