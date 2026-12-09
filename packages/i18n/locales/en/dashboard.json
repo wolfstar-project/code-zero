@@ -77,6 +77,33 @@
         "fail": "fail"
       }
     },
+    "task": {
+      "facts": {
+        "pullRequestBy": "pull request #{number} by {author}",
+        "attempts": "{count} attempt | {count} attempts",
+        "tokens": "{count} tokens",
+        "updated": "updated {age}",
+        "viewOnGithub": "View on GitHub"
+      },
+      "findings": {
+        "title": "Findings"
+      },
+      "fix": {
+        "title": "Proposed fix",
+        "files": "{count} file | {count} files",
+        "empty": "Empty file",
+        "noChange": "No change proposed for {subject}.",
+        "newlineAdded": "A newline was added at the end of the file.",
+        "newlineRemoved": "The newline at the end of the file was removed."
+      },
+      "checks": {
+        "title": "Checks"
+      },
+      "log": {
+        "title": "Task log",
+        "count": "{count} event | {count} events"
+      }
+    },
     "audit": {
       "header": {
         "title": "Audit log"

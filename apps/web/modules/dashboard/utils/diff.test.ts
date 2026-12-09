@@ -124,6 +124,27 @@ describe('fileDiff', () => {
     expect(view.hunks[0]?.lines.map((line) => line.text)).toEqual(['a', 'b', 'B']);
   });
 
+  it('names a change of the final newline instead of leaving a no-op pair', () => {
+    const added = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\nb', after: 'a\nb\n' }),
+    );
+    const removed = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\nb\n', after: 'a\nb' }),
+    );
+    const real = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\nb', after: 'a\nB\n' }),
+    );
+    const none = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\nb\n', after: 'a\nB\n' }),
+    );
+
+    expect(added.finalNewline).toBe('added');
+    expect(removed.finalNewline).toBe('removed');
+    // The last line changed too, so the pair is a real change.
+    expect(real.finalNewline).toBeNull();
+    expect(none.finalNewline).toBeNull();
+  });
+
   it('answers no hunks for an unchanged file', () => {
     const view = diffOf(fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\n', after: 'a\n' }));
 

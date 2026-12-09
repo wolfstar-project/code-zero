@@ -77,6 +77,33 @@
         "fail": "fallito"
       }
     },
+    "task": {
+      "facts": {
+        "pullRequestBy": "pull request #{number} di {author}",
+        "attempts": "{count} tentativo | {count} tentativi",
+        "tokens": "{count} token",
+        "updated": "aggiornato {age}",
+        "viewOnGithub": "Apri su GitHub"
+      },
+      "findings": {
+        "title": "Rilievi"
+      },
+      "fix": {
+        "title": "Correzione proposta",
+        "files": "{count} file | {count} file",
+        "empty": "File vuoto",
+        "noChange": "Nessuna modifica proposta per {subject}.",
+        "newlineAdded": "È stato aggiunto un a capo alla fine del file.",
+        "newlineRemoved": "L'a capo alla fine del file è stato rimosso."
+      },
+      "checks": {
+        "title": "Controlli"
+      },
+      "log": {
+        "title": "Registro del task",
+        "count": "{count} evento | {count} eventi"
+      }
+    },
     "audit": {
       "header": {
         "title": "Registro di audit"

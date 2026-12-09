@@ -235,6 +235,87 @@
           },
           "additionalProperties": false
         },
+        "task": {
+          "type": "object",
+          "properties": {
+            "facts": {
+              "type": "object",
+              "properties": {
+                "pullRequestBy": {
+                  "type": "string"
+                },
+                "attempts": {
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "viewOnGithub": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "findings": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fix": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "string"
+                },
+                "empty": {
+                  "type": "string"
+                },
+                "noChange": {
+                  "type": "string"
+                },
+                "newlineAdded": {
+                  "type": "string"
+                },
+                "newlineRemoved": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "checks": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "log": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "audit": {
           "type": "object",
           "properties": {

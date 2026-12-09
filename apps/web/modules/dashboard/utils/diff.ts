@@ -18,6 +18,11 @@ export type FileDiffView =
       readonly added: number;
       readonly removed: number;
       readonly hunks: readonly DiffHunk[];
+      /**
+       * Set when the only change at the end of the file is its final line break: the last line
+       * reads the same on both sides, so the hunk shows an identical `-`/`+` pair.
+       */
+      readonly finalNewline: 'added' | 'removed' | null;
     }
   | { readonly _tag: 'Unavailable'; readonly path: string; readonly reason: string };
 
@@ -72,7 +77,30 @@ export function fileDiff(change: TaskFileChange, context: number = DEFAULT_CONTE
       lines,
     };
   });
-  return { _tag: 'Diff', path: change.path, added, removed, hunks };
+  return {
+    _tag: 'Diff',
+    path: change.path,
+    added,
+    removed,
+    hunks,
+    finalNewline: finalNewlineChange(before, after),
+  };
+}
+
+const TRAILING_BREAK = /\r?\n$/;
+const LINE_BREAK = /\r?\n/;
+
+function lastLine(text: string): string {
+  return text.replace(TRAILING_BREAK, '').split(LINE_BREAK).at(-1) ?? '';
+}
+
+function finalNewlineChange(before: string, after: string): 'added' | 'removed' | null {
+  if (before === '' || after === '') return null;
+  if (lastLine(before) !== lastLine(after)) return null;
+  const hadBreak = TRAILING_BREAK.test(before);
+  const hasBreak = TRAILING_BREAK.test(after);
+  if (hadBreak === hasBreak) return null;
+  return hasBreak ? 'added' : 'removed';
 }
 
 function range(start: number, count: number): string {
@@ -98,8 +126,8 @@ export function hunkFor(
         // A hunk with no base lines never covers a line.
         candidate.lines.some((line) => line.oldLine !== undefined),
     );
-    if (hunk === -1) continue;
     const found = diff.hunks[hunk];
+    if (found === undefined) continue;
     return {
       path: diff.path,
       hunk,
