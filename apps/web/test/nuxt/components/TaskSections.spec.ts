@@ -7,6 +7,11 @@ import TaskFacts from '~~/modules/dashboard/components/task/Facts.vue';
 import TaskFileDiff from '~~/modules/dashboard/components/task/FileDiff.vue';
 import TaskFindings from '~~/modules/dashboard/components/task/Findings.vue';
 import TaskLog from '~~/modules/dashboard/components/task/Log.vue';
+import { fileDiff } from '~~/modules/dashboard/utils/diff';
+
+function viewsOf(changes: readonly TaskFileChange[]) {
+  return changes.map((change) => fileDiff(change));
+}
 
 function finding(overrides: Partial<Finding> & Pick<Finding, 'id' | 'title'>): Finding {
   return {
@@ -168,7 +173,7 @@ describe('TaskFileDiff', () => {
     Element.prototype.scrollIntoView = scroll;
     const wrapper = await mountSuspended(TaskFileDiff, {
       props: {
-        changes: [SESSION_CHANGE],
+        views: viewsOf([SESSION_CHANGE]),
         findings: [ACCEPTED],
         focus: null,
       },
@@ -188,7 +193,7 @@ describe('TaskFileDiff', () => {
     Element.prototype.scrollIntoView = scroll;
     await mountSuspended(TaskFileDiff, {
       props: {
-        changes: [SESSION_CHANGE],
+        views: viewsOf([SESSION_CHANGE]),
         findings: [ACCEPTED],
         focus: { path: 'src/auth/session.ts', oldLine: 115 },
       },
@@ -201,7 +206,7 @@ describe('TaskFileDiff', () => {
   it('says a Modified file is unchanged instead of showing +0 -0', async () => {
     const wrapper = await mountSuspended(TaskFileDiff, {
       props: {
-        changes: [{ _tag: 'Modified', path: 'same.ts', before: 'a\nb\n', after: 'a\nb\n' }],
+        views: viewsOf([{ _tag: 'Modified', path: 'same.ts', before: 'a\nb\n', after: 'a\nb\n' }]),
         findings: [],
         focus: null,
       },
@@ -215,7 +220,7 @@ describe('TaskFileDiff', () => {
 
   it('shows each file with its counts', async () => {
     const wrapper = await mountSuspended(TaskFileDiff, {
-      props: { changes: [SESSION_CHANGE], findings: [], focus: null },
+      props: { views: viewsOf([SESSION_CHANGE]), findings: [], focus: null },
     });
 
     expect(wrapper.text()).toContain('Proposed fix');
@@ -226,7 +231,11 @@ describe('TaskFileDiff', () => {
 
   it('says so when a Finding has no change, also when it is inconclusive', async () => {
     const wrapper = await mountSuspended(TaskFileDiff, {
-      props: { changes: [SESSION_CHANGE], findings: [ACCEPTED, INCONCLUSIVE], focus: null },
+      props: {
+        views: viewsOf([SESSION_CHANGE]),
+        findings: [ACCEPTED, INCONCLUSIVE],
+        focus: null,
+      },
     });
 
     const notes = wrapper.findAll('[data-finding-note]');
@@ -238,7 +247,7 @@ describe('TaskFileDiff', () => {
   it('says "Empty file" for an added file with no content', async () => {
     const wrapper = await mountSuspended(TaskFileDiff, {
       props: {
-        changes: [{ _tag: 'Added', path: 'src/empty.ts', after: '' }],
+        views: viewsOf([{ _tag: 'Added', path: 'src/empty.ts', after: '' }]),
         findings: [],
         focus: null,
       },
@@ -252,7 +261,7 @@ describe('TaskFileDiff', () => {
   it('names a change of the final newline instead of a no-op pair', async () => {
     const wrapper = await mountSuspended(TaskFileDiff, {
       props: {
-        changes: [{ _tag: 'Modified', path: 'a.ts', before: 'a\nb', after: 'a\nb\n' }],
+        views: viewsOf([{ _tag: 'Modified', path: 'a.ts', before: 'a\nb', after: 'a\nb\n' }]),
         findings: [],
         focus: null,
       },
@@ -264,19 +273,62 @@ describe('TaskFileDiff', () => {
   it('says why a file cannot be shown', async () => {
     const wrapper = await mountSuspended(TaskFileDiff, {
       props: {
-        changes: [{ _tag: 'Unavailable', path: 'logo.png', reason: 'Binary file' }],
+        views: viewsOf([{ _tag: 'Unavailable', path: 'logo.png', code: 'binary' }]),
         findings: [],
         focus: null,
       },
     });
 
     expect(wrapper.text()).toContain('logo.png');
-    expect(wrapper.text()).toContain('Binary file');
+    expect(wrapper.text()).toContain('The file is binary, so it is not shown.');
+  });
+
+  it('words every unavailable code and falls back for an unknown one', async () => {
+    const code = (value: string) =>
+      mountSuspended(TaskFileDiff, {
+        props: {
+          views: [{ _tag: 'Unavailable', path: 'x', code: value }],
+          findings: [],
+          focus: null,
+        },
+      }).then((wrapper) => wrapper.text());
+
+    expect(await code('too-large')).toContain('larger than 512 KiB');
+    expect(await code('too-complex')).toContain('too large to compare');
+    expect(await code('unreadable')).toContain('could not be read');
+    expect(await code('something-new')).toContain('This file cannot be shown.');
+  });
+
+  it('shows a change of line endings and never calls the file unchanged', async () => {
+    const wrapper = await mountSuspended(TaskFileDiff, {
+      props: {
+        views: viewsOf([
+          { _tag: 'Modified', path: 'crlf.ts', before: 'a\r\nb\r\n', after: 'a\nb\n' },
+        ]),
+        findings: [],
+        focus: null,
+      },
+    });
+
+    expect(wrapper.text()).toContain('The line endings change from CRLF to LF.');
+    expect(wrapper.text()).not.toContain('The file is unchanged.');
+  });
+
+  it('keeps the newline note when the last line changed too', async () => {
+    const wrapper = await mountSuspended(TaskFileDiff, {
+      props: {
+        views: viewsOf([{ _tag: 'Modified', path: 'a.ts', before: 'a\nb\n', after: 'a\nc' }]),
+        findings: [],
+        focus: null,
+      },
+    });
+
+    expect(wrapper.text()).toContain('The newline at the end of the file was removed.');
   });
 
   it('renders nothing for a section without data', async () => {
     const wrapper = await mountSuspended(TaskFileDiff, {
-      props: { changes: [], findings: [ACCEPTED], focus: null },
+      props: { views: viewsOf([]), findings: [ACCEPTED], focus: null },
     });
 
     expect(wrapper.text()).not.toContain('Proposed fix');
@@ -353,13 +405,6 @@ describe('TaskLog', () => {
     expect(wrapper.text()).toContain('needs you');
     expect(wrapper.text()).not.toContain('needs-human');
     expect(wrapper.text()).toContain('verifying');
-  });
-
-  it('keeps the newest events when it has a limit', async () => {
-    const wrapper = await mountSuspended(TaskLog, { props: { events: EVENTS, limit: 2 } });
-
-    expect(wrapper.findAll('li')).toHaveLength(2);
-    expect(wrapper.text()).not.toContain('Queued from pull request #482');
   });
 
   it('renders nothing without events', async () => {

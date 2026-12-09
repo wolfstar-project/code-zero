@@ -53,12 +53,51 @@ describe('fileDiff', () => {
     expect(view.hunks[0]).toMatchObject({ oldStart: 1, oldEnd: 2 });
   });
 
-  it('passes an unavailable change through with its reason', () => {
-    expect(fileDiff({ _tag: 'Unavailable', path: 'big.bin', reason: 'binary file' })).toEqual({
+  it('passes an unavailable change through with its code', () => {
+    expect(fileDiff({ _tag: 'Unavailable', path: 'big.bin', code: 'binary' })).toEqual({
       _tag: 'Unavailable',
       path: 'big.bin',
-      reason: 'binary file',
+      code: 'binary',
     });
+  });
+
+  it('gives up on a change too large to compare and says so', () => {
+    const view = fileDiff(
+      {
+        _tag: 'Modified',
+        path: 'gen.ts',
+        before: numbered(200, 'old'),
+        after: numbered(200, 'new'),
+      },
+      3,
+      50,
+    );
+
+    expect(view).toEqual({ _tag: 'Unavailable', path: 'gen.ts', code: 'too-complex' });
+  });
+
+  it('compares a change inside the limit', () => {
+    const view = fileDiff(
+      {
+        _tag: 'Modified',
+        path: 'a.ts',
+        before: numbered(200),
+        after: numbered(200).replace('line9\n', 'nine\n'),
+      },
+      3,
+      50,
+    );
+
+    expect(view._tag).toBe('Diff');
+  });
+
+  it('shows a very large added file without comparing it', () => {
+    const view = diffOf(
+      fileDiff({ _tag: 'Added', path: 'gen.ts', after: numbered(60_000) }, 3, 10),
+    );
+
+    expect(view).toMatchObject({ added: 60_000, removed: 0 });
+    expect(view.hunks[0]).toMatchObject({ header: '@@ -0,0 +1,60000 @@' });
   });
 
   it('keeps hunks apart when the changes are far from each other', () => {
@@ -140,9 +179,48 @@ describe('fileDiff', () => {
 
     expect(added.finalNewline).toBe('added');
     expect(removed.finalNewline).toBe('removed');
-    // The last line changed too, so the pair is a real change.
-    expect(real.finalNewline).toBeNull();
+    // The last line changed too: the hunk shows that change, and the note adds the line break.
+    expect(real.finalNewline).toBe('added');
     expect(none.finalNewline).toBeNull();
+  });
+
+  it('keeps the removed final newline when the last line changed too', () => {
+    const view = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\nb\n', after: 'a\nc' }),
+    );
+
+    expect(view.finalNewline).toBe('removed');
+  });
+
+  it('names a line-ending-only change instead of an empty diff', () => {
+    const toLf = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\r\nb\r\n', after: 'a\nb\n' }),
+    );
+    const toCrlf = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\nb\n', after: 'a\r\nb\r\n' }),
+    );
+
+    expect(toLf).toMatchObject({ added: 0, removed: 0, hunks: [], lineEndings: 'crlf-to-lf' });
+    expect(toCrlf.lineEndings).toBe('lf-to-crlf');
+  });
+
+  it('keeps the line-ending note beside real edits', () => {
+    const view = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\r\nb\r\n', after: 'a\nB\n' }),
+    );
+
+    expect(view.added).toBe(1);
+    expect(view.lineEndings).toBe('crlf-to-lf');
+  });
+
+  it('reports no line-ending change when both sides use the same ending', () => {
+    const crlf = diffOf(
+      fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a\r\nb\r\n', after: 'a\r\nB\r\n' }),
+    );
+    const none = diffOf(fileDiff({ _tag: 'Modified', path: 'a.ts', before: 'a', after: 'b' }));
+
+    expect(crlf.lineEndings).toBeNull();
+    expect(none.lineEndings).toBeNull();
   });
 
   it('answers no hunks for an unchanged file', () => {

@@ -50,11 +50,7 @@
           :selected-id="selectedId"
           @select="select"
         />
-        <TaskFileDiff
-          :changes="detail.fileChanges"
-          :findings="detail.result?.findings ?? []"
-          :focus="focus"
-        />
+        <TaskFileDiff :views="views" :findings="detail.result?.findings ?? []" :focus="focus" />
       </div>
       <div class="min-w-0 flex flex-col gap-4 sm:gap-6">
         <TaskChecks v-if="detail.result" :checks="detail.result.checks" />
@@ -99,19 +95,19 @@ const hasEvidence = computed(
 
 const title = computed(() => subjectLine(detail.value?.subject)?.title ?? id.value ?? '');
 
+// Every file is compared once per Task detail, here: the diff and the Finding lookup share it, so
+// selecting a Finding costs no new comparison.
+const views = computed(() => detail.value?.fileChanges.map((change) => fileDiff(change)) ?? []);
+
 const selectedId = ref<string>();
 const focus = ref<{ path: string; oldLine: number } | null>(null);
 
 // A new object per selection, so selecting the same Finding again scrolls again.
 function select(findingId: string): void {
   selectedId.value = findingId;
-  const current = detail.value;
-  const finding = current?.result?.findings.find((candidate) => candidate.id === findingId);
-  if (current === undefined || finding === undefined) return;
-  const hit = hunkFor(
-    current.fileChanges.map((change) => fileDiff(change)),
-    finding.location,
-  );
+  const finding = detail.value?.result?.findings.find((candidate) => candidate.id === findingId);
+  if (finding === undefined) return;
+  const hit = hunkFor(views.value, finding.location);
   focus.value = hit === null ? null : { path: hit.path, oldLine: hit.oldLine };
 }
 

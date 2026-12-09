@@ -29,6 +29,13 @@
             {{ $t('dashboard.task.fix.empty') }}
           </p>
           <template v-else>
+            <p v-if="item.view.lineEndings" class="m-0 pb-2 text-xs text-muted">
+              {{
+                item.view.lineEndings === 'crlf-to-lf'
+                  ? $t('dashboard.task.fix.lineEndingsToLf')
+                  : $t('dashboard.task.fix.lineEndingsToCrlf')
+              }}
+            </p>
             <div v-for="(hunk, index) in item.view.hunks" :key="index" class="mb-2">
               <p class="m-0 pb-1 font-mono text-3xs text-muted">{{ hunk.header }}</p>
               <CzDiff :lines="hunk.lines" />
@@ -44,7 +51,7 @@
         </template>
         <div v-else class="border border-line rounded-md p-3 text-xs text-muted">
           <span class="font-mono text-ink">{{ item.view.path }}</span>
-          <p class="mb-0 mt-1">{{ item.view.reason }}</p>
+          <p class="mb-0 mt-1">{{ unavailableLabel(item.view.code) }}</p>
         </div>
       </div>
       <p
@@ -60,12 +67,12 @@
 </template>
 
 <script setup lang="ts">
-import type { TaskFileChange } from '@code-zero/api';
 import type { Finding } from '@code-zero/shared';
-import { fileDiff, hunkFor } from '~~/modules/dashboard/utils/diff';
+import { hunkFor, type FileDiffView } from '~~/modules/dashboard/utils/diff';
 
-const { changes, findings, focus } = defineProps<{
-  changes: readonly TaskFileChange[];
+const { views, findings, focus } = defineProps<{
+  /** Computed once by the page, which also reads them to find a Finding's hunk. */
+  views: readonly FileDiffView[];
   findings: readonly Finding[];
   /**
    * The line of the base file to bring into view, set when a Member selects a Finding. A focus set
@@ -77,25 +84,39 @@ const { changes, findings, focus } = defineProps<{
 
 const root = useTemplateRef<HTMLElement>('root');
 
-const views = computed(() => changes.map((change) => fileDiff(change)));
+const { t } = useI18n();
+
 // An added or deleted file with no content has no hunk; an empty figure would say nothing.
 const items = computed(() =>
-  views.value.map((view, index) => {
+  views.map((view) => {
     const bare = view._tag === 'Diff' && view.hunks.length === 0;
-    const added = changes[index]?._tag === 'Added' || changes[index]?._tag === 'Deleted';
     return {
       view,
-      empty: bare && added,
-      // A Modified file whose text did not change has no hunk and no newline note: `+0 -0` alone
-      // would say nothing.
-      unchanged: bare && !added && view.finalNewline === null,
+      empty: bare && view.kind !== 'Modified',
+      // A Modified file whose text did not change has no hunk and no note: `+0 -0` alone would
+      // say nothing. A change of line endings or of the final newline is a change.
+      unchanged:
+        bare && view.kind === 'Modified' && view.finalNewline === null && view.lineEndings === null,
     };
   }),
 );
+
+// The server sends a code, never a sentence. A code this build does not know reads generically.
+const unavailableLabels = computed<Record<string, string>>(() => ({
+  'too-large': t('dashboard.task.fix.unavailable.tooLarge'),
+  binary: t('dashboard.task.fix.unavailable.binary'),
+  'not-utf8': t('dashboard.task.fix.unavailable.notUtf8'),
+  unreadable: t('dashboard.task.fix.unavailable.unreadable'),
+  'too-complex': t('dashboard.task.fix.unavailable.tooComplex'),
+}));
+
+function unavailableLabel(code: string): string {
+  return unavailableLabels.value[code] ?? t('dashboard.task.fix.unavailable.generic');
+}
 const total = computed(() => {
   let added = 0;
   let removed = 0;
-  for (const view of views.value) {
+  for (const view of views) {
     if (view._tag !== 'Diff') continue;
     added += view.added;
     removed += view.removed;
@@ -108,10 +129,8 @@ const notes = computed(() =>
   findings
     .filter(
       (finding) =>
-        hunkFor(views.value, finding.location) === null &&
-        !views.value.some(
-          (view) => view._tag === 'Unavailable' && view.path === finding.location?.path,
-        ),
+        hunkFor(views, finding.location) === null &&
+        !views.some((view) => view._tag === 'Unavailable' && view.path === finding.location?.path),
     )
     .map((finding) => ({
       id: finding.id,

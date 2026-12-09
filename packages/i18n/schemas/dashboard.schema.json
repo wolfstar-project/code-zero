@@ -327,6 +327,36 @@
                 },
                 "newlineRemoved": {
                   "type": "string"
+                },
+                "lineEndingsToLf": {
+                  "type": "string"
+                },
+                "lineEndingsToCrlf": {
+                  "type": "string"
+                },
+                "unavailable": {
+                  "type": "object",
+                  "properties": {
+                    "tooLarge": {
+                      "type": "string"
+                    },
+                    "binary": {
+                      "type": "string"
+                    },
+                    "notUtf8": {
+                      "type": "string"
+                    },
+                    "unreadable": {
+                      "type": "string"
+                    },
+                    "tooComplex": {
+                      "type": "string"
+                    },
+                    "generic": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "additionalProperties": false
@@ -374,6 +404,9 @@
                   "type": "string"
                 },
                 "dismiss": {
+                  "type": "string"
+                },
+                "region": {
                   "type": "string"
                 }
               },

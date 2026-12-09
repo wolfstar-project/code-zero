@@ -107,7 +107,17 @@
         "noChange": "No change proposed for {subject}.",
         "unchanged": "The file is unchanged.",
         "newlineAdded": "A newline was added at the end of the file.",
-        "newlineRemoved": "The newline at the end of the file was removed."
+        "newlineRemoved": "The newline at the end of the file was removed.",
+        "lineEndingsToLf": "The line endings change from CRLF to LF.",
+        "lineEndingsToCrlf": "The line endings change from LF to CRLF.",
+        "unavailable": {
+          "tooLarge": "The file is larger than 512 KiB, so it is not shown.",
+          "binary": "The file is binary, so it is not shown.",
+          "notUtf8": "The file is not UTF-8 text, so it is not shown.",
+          "unreadable": "The file could not be read, so it is not shown.",
+          "tooComplex": "The change is too large to compare, so it is not shown.",
+          "generic": "This file cannot be shown."
+        }
       },
       "checks": {
         "title": "Checks"
@@ -123,7 +133,8 @@
         "checksPass": "{passed} of {count} Check passes. | {passed} of {count} Checks pass.",
         "audit": "Your decision goes to the Audit log with your name.",
         "recorded": "Decision recorded",
-        "dismiss": "Dismiss"
+        "dismiss": "Dismiss",
+        "region": "Decision on this Task"
       }
     },
     "audit": {

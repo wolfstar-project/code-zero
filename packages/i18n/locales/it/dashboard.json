@@ -61,7 +61,7 @@
       "summary": "Riepilogo",
       "findings": "Rilievi",
       "checks": "Controlli",
-      "log": "Registro del task",
+      "log": "Cronologia del Task",
       "mode": "Modalità {mode}",
       "pullRequest": "pull request #{number}",
       "issue": "issue #{number}",
@@ -107,13 +107,23 @@
         "noChange": "Nessuna modifica proposta per {subject}.",
         "unchanged": "Il file non è cambiato.",
         "newlineAdded": "È stato aggiunto un a capo alla fine del file.",
-        "newlineRemoved": "L'a capo alla fine del file è stato rimosso."
+        "newlineRemoved": "L'a capo alla fine del file è stato rimosso.",
+        "lineEndingsToLf": "Le terminazioni di riga cambiano da CRLF a LF.",
+        "lineEndingsToCrlf": "Le terminazioni di riga cambiano da LF a CRLF.",
+        "unavailable": {
+          "tooLarge": "Il file supera 512 KiB, quindi non viene mostrato.",
+          "binary": "Il file è binario, quindi non viene mostrato.",
+          "notUtf8": "Il file non è testo UTF-8, quindi non viene mostrato.",
+          "unreadable": "Il file non si è potuto leggere, quindi non viene mostrato.",
+          "tooComplex": "La modifica è troppo grande da confrontare, quindi non viene mostrata.",
+          "generic": "Questo file non può essere mostrato."
+        }
       },
       "checks": {
         "title": "Controlli"
       },
       "log": {
-        "title": "Registro del task",
+        "title": "Cronologia del Task",
         "count": "{count} evento | {count} eventi"
       },
       "decision": {
@@ -123,7 +133,8 @@
         "checksPass": "{passed} Controllo su {count} superato. | {passed} Controlli su {count} superati.",
         "audit": "La tua decisione va nel Registro di audit con il tuo nome.",
         "recorded": "Decisione registrata",
-        "dismiss": "Chiudi"
+        "dismiss": "Chiudi",
+        "region": "Decisione su questo Task"
       }
     },
     "audit": {

@@ -1,4 +1,4 @@
-import type { TaskFileChange } from '@code-zero/api';
+import type { TaskFileChange, UnavailableCode } from '@code-zero/api';
 import type { FindingLocation } from '@code-zero/shared';
 import type { DiffLine } from '@code-zero/ui/layer/types';
 import { structuredPatch } from 'diff';
@@ -15,6 +15,8 @@ export type FileDiffView =
   | {
       readonly _tag: 'Diff';
       readonly path: string;
+      /** What the change did to the file; a file with no hunk reads differently by kind. */
+      readonly kind: TaskFileChange['_tag'];
       readonly added: number;
       readonly removed: number;
       readonly hunks: readonly DiffHunk[];
@@ -23,26 +25,49 @@ export type FileDiffView =
        * reads the same on both sides, so the hunk shows an identical `-`/`+` pair.
        */
       readonly finalNewline: 'added' | 'removed' | null;
+      /**
+       * Set when the dominant line ending differs between the two sides. The hunks read lines
+       * without their endings, so a rewrite of every ending shows no hunk at all.
+       */
+      readonly lineEndings: 'crlf-to-lf' | 'lf-to-crlf' | null;
     }
-  | { readonly _tag: 'Unavailable'; readonly path: string; readonly reason: string };
+  | { readonly _tag: 'Unavailable'; readonly path: string; readonly code: UnavailableViewCode };
+
+/** The server's codes, plus the one this module adds when a comparison costs too much. */
+export type UnavailableViewCode = UnavailableCode | 'too-complex';
 
 const DEFAULT_CONTEXT = 3;
+/**
+ * The most added plus removed lines a comparison may take. The cost grows with its square, so a
+ * generated file rewritten in full cannot hold the tab. A bail-out shows as `too-complex`.
+ */
+const MAX_EDIT_LENGTH = 4_000;
 
 /**
  * One changed file as numbered hunks. `context` is the number of unchanged lines kept around each
  * change. Line endings do not count as a change: a CRLF file reads as the same lines as an LF one.
  * An added file has one hunk of added lines, and a deleted file one hunk of removed lines.
  */
-export function fileDiff(change: TaskFileChange, context: number = DEFAULT_CONTEXT): FileDiffView {
+export function fileDiff(
+  change: TaskFileChange,
+  context: number = DEFAULT_CONTEXT,
+  maxEditLength: number = MAX_EDIT_LENGTH,
+): FileDiffView {
   if (change._tag === 'Unavailable') {
-    return { _tag: 'Unavailable', path: change.path, reason: change.reason };
+    return { _tag: 'Unavailable', path: change.path, code: change.code };
   }
   const before = change._tag === 'Added' ? '' : change.before;
   const after = change._tag === 'Deleted' ? '' : change.after;
-  const patch = structuredPatch(change.path, change.path, before, after, undefined, undefined, {
-    context,
-    stripTrailingCr: true,
-  });
+  // An added or deleted file is one hunk by definition: no comparison, so no cost to bound.
+  const patch =
+    change._tag === 'Modified'
+      ? structuredPatch(change.path, change.path, before, after, undefined, undefined, {
+          context,
+          stripTrailingCr: true,
+          maxEditLength,
+        })
+      : wholeFilePatch(before, after);
+  if (patch === undefined) return { _tag: 'Unavailable', path: change.path, code: 'too-complex' };
 
   let added = 0;
   let removed = 0;
@@ -80,27 +105,65 @@ export function fileDiff(change: TaskFileChange, context: number = DEFAULT_CONTE
   return {
     _tag: 'Diff',
     path: change.path,
+    kind: change._tag,
     added,
     removed,
     hunks,
     finalNewline: finalNewlineChange(before, after),
+    lineEndings: lineEndingChange(before, after),
+  };
+}
+
+interface Patch {
+  hunks: readonly {
+    oldStart: number;
+    oldLines: number;
+    newStart: number;
+    newLines: number;
+    lines: string[];
+  }[];
+}
+
+/** The patch of a file that has no other side: every line is added, or every line is removed. */
+function wholeFilePatch(before: string, after: string): Patch {
+  const marker = before === '' ? '+' : '-';
+  const text = before === '' ? after : before;
+  if (text === '') return { hunks: [] };
+  const lines = text.replace(TRAILING_BREAK, '').split(LINE_BREAK);
+  const body = lines.map((line) => `${marker}${line.replace(/\r$/, '')}`);
+  return {
+    hunks: [
+      marker === '+'
+        ? { oldStart: 0, oldLines: 0, newStart: 1, newLines: lines.length, lines: body }
+        : { oldStart: 1, oldLines: lines.length, newStart: 0, newLines: 0, lines: body },
+    ],
   };
 }
 
 const TRAILING_BREAK = /\r?\n$/;
 const LINE_BREAK = /\r?\n/;
 
-function lastLine(text: string): string {
-  return text.replace(TRAILING_BREAK, '').split(LINE_BREAK).at(-1) ?? '';
-}
-
 function finalNewlineChange(before: string, after: string): 'added' | 'removed' | null {
   if (before === '' || after === '') return null;
-  if (lastLine(before) !== lastLine(after)) return null;
   const hadBreak = TRAILING_BREAK.test(before);
   const hasBreak = TRAILING_BREAK.test(after);
   if (hadBreak === hasBreak) return null;
   return hasBreak ? 'added' : 'removed';
+}
+
+/** The ending most of the lines use, or null when the text has no line break. */
+function dominantEnding(text: string): 'crlf' | 'lf' | null {
+  const crlf = text.match(/\r\n/g)?.length ?? 0;
+  const lf = (text.match(/\n/g)?.length ?? 0) - crlf;
+  if (crlf === 0 && lf === 0) return null;
+  return crlf > lf ? 'crlf' : 'lf';
+}
+
+function lineEndingChange(before: string, after: string): 'crlf-to-lf' | 'lf-to-crlf' | null {
+  const was = dominantEnding(before);
+  const is = dominantEnding(after);
+  if (was === null || is === null || was === is) return null;
+  return was === 'crlf' ? 'crlf-to-lf' : 'lf-to-crlf';
 }
 
 function range(start: number, count: number): string {
