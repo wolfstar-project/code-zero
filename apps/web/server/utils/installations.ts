@@ -9,6 +9,7 @@ import {
   type RepositoryModeChange,
   type SelectedRepositoryView,
 } from '@code-zero/api';
+import { editionFromEnvironment } from '@code-zero/config';
 import {
   attachInstallation,
   findInstallation,
@@ -32,7 +33,6 @@ import {
 } from '@code-zero/forge';
 
 import { database } from './database.js';
-import { deploymentIdentity } from './deployment.js';
 import { organizationMemberships } from './memberships.js';
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -113,8 +113,11 @@ export function installationSettingsFromEnvironment(
 export function deploymentInstallationSettings(environment: Environment): InstallationSettings {
   const settings = installationSettingsFromEnvironment(environment);
   if (settings._tag !== 'On') return settings;
+  // Only an edition the environment names as `cloud` reaches Postgres through Hyperdrive. A
+  // mistyped edition resolves to `cloud` in `deploymentIdentity`, which must not skip the check.
+  const edition = editionFromEnvironment(environment);
   const reachesStore =
-    deploymentIdentity(environment).edition === 'cloud' ||
+    (edition.ok && edition.value === 'cloud') ||
     optionalDatabaseUrlFromEnvironment(environment) !== undefined;
   return reachesStore ? settings : { _tag: 'Incomplete', missing: [DATABASE_VARIABLE] };
 }
@@ -208,16 +211,20 @@ export function installationProvider(github: GithubAppInstallations): Installati
   return {
     installUrl: (state) => github.installUrl(state),
     async verify(input) {
-      const claim = await github.verifyUser(input).catch((error: unknown) => {
-        if (error instanceof ForgeConfigurationError)
-          throw new InstallationConfigurationError(error.message);
-        throw error;
-      });
+      const claim = await github.verifyUser(input).catch(refuseMisconfiguration);
       if (claim._tag === 'NotVerified') throw new InstallationVerificationError();
       return { login: claim.account.login, type: claim.account.type };
     },
-    repositories: (installationId) => github.repositories(installationId),
+    repositories: (installationId) =>
+      github.repositories(installationId).catch(refuseMisconfiguration),
   };
+}
+
+/** A refused App credential is a server fault, whichever GitHub call found it. */
+function refuseMisconfiguration(error: unknown): never {
+  if (error instanceof ForgeConfigurationError)
+    throw new InstallationConfigurationError(error.message);
+  throw error;
 }
 
 /** Messages already logged, so a misconfiguration is reported once and not on every request. */

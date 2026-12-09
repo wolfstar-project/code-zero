@@ -122,6 +122,15 @@ describe('deploymentInstallationSettings', () => {
   });
 });
 
+describe('deploymentInstallationSettings edition rule', () => {
+  it('needs a database when the edition is mistyped', () => {
+    expect(deploymentInstallationSettings({ ...COMPLETE, CODE_ZERO_EDITION: 'clould' })).toEqual({
+      _tag: 'Incomplete',
+      missing: ['DATABASE_URL'],
+    });
+  });
+});
+
 describe('installationProvider', () => {
   it('returns the account of a verified installation', async () => {
     const provider = installationProvider(
@@ -149,6 +158,29 @@ describe('installationProvider', () => {
     await expect(
       installationProvider(fakeGithub(refused)).verify({ installationId: '42', userCode: 'c' }),
     ).rejects.toBeInstanceOf(InstallationConfigurationError);
+  });
+});
+
+describe('installationProvider repositories', () => {
+  it('turns a refused App credential into InstallationConfigurationError', async () => {
+    const github: GithubAppInstallations = {
+      ...fakeGithub({ _tag: 'NotVerified' }),
+      repositories: () =>
+        Promise.reject(new ForgeConfigurationError('github', 'GitHub refused the App key')),
+    };
+
+    await expect(installationProvider(github).repositories('42')).rejects.toBeInstanceOf(
+      InstallationConfigurationError,
+    );
+  });
+
+  it('lets other failures through', async () => {
+    const github: GithubAppInstallations = {
+      ...fakeGithub({ _tag: 'NotVerified' }),
+      repositories: () => Promise.reject(new Error('socket closed')),
+    };
+
+    await expect(installationProvider(github).repositories('42')).rejects.toThrow('socket closed');
   });
 });
 
