@@ -68,6 +68,7 @@
       "pullRequest": "pull request #{number}",
       "issue": "issue #{number}",
       "duration": "{seconds} s",
+      "loadFailed": "The Task did not load. Refresh the page.",
       "emptyTitle": "No task selected",
       "emptyBody": "Select a Task to see its evidence and its decision.",
       "severity": {
@@ -314,7 +315,7 @@
       "rejected": "Rejected",
       "closed": {
         "role": "Owners and admins decide.",
-        "administratorsOnly": "App administrators decide.",
+        "administratorsOnly": "Only app administrators decide a Task with no Organization.",
         "notAwaitingReview": "This Task does not wait for a decision."
       },
       "failure": {
@@ -322,7 +323,7 @@
         "gone": "This Task is no longer available.",
         "notWaiting": "This Task no longer waits for a decision.",
         "conflict": "Another decision is in progress. Try again.",
-        "unavailable": "This deployment cannot record decisions.",
+        "unavailable": "This deployment cannot record decisions yet.",
         "unknown": "The decision was not recorded. Nothing changed."
       }
     }

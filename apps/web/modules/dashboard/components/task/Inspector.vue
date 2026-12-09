@@ -128,6 +128,17 @@
         </section>
       </div>
 
+      <p v-if="failure" class="m-0 border-t border-line p-3 text-xs text-danger" role="alert">
+        {{ failureLabel[failure] }}
+      </p>
+      <p
+        v-else-if="loadFailed"
+        class="m-0 border-t border-line p-3 text-xs text-danger"
+        role="alert"
+      >
+        {{ $t('dashboard.inspector.loadFailed') }}
+      </p>
+
       <!--
         The decision is the one thing on this page that cannot resolve itself. The server decides
         whether this Member may take it (`decision`); the bar only shows that answer. A `member`
@@ -136,7 +147,7 @@
       <form
         v-if="view._tag === 'Open' || view._tag === 'Disabled'"
         class="flex flex-col gap-2 border-t border-line p-3"
-        @submit.prevent="submit('approved')"
+        @submit.prevent
       >
         <label class="sr-only" :for="commentId">{{ $t('dashboard.decision.comment') }}</label>
         <CzTextarea
@@ -149,9 +160,6 @@
         />
         <p v-if="view._tag === 'Disabled'" class="m-0 text-xs text-muted">
           {{ reasonLabel[view.reasonKey] }}
-        </p>
-        <p v-if="failure" class="m-0 text-xs text-danger" role="alert">
-          {{ failureLabel[failure] }}
         </p>
         <div class="grid grid-cols-2 gap-2">
           <CzButton
@@ -214,7 +222,7 @@ const commentId = useId();
 const comment = ref('');
 
 const { overview } = useDashboardOverview();
-const { detail, view, pending, failure, decide } = useTaskDecision(() => taskId);
+const { detail, loadFailed, view, pending, failure, decide } = useTaskDecision(() => taskId);
 
 // The overview row shows at once; the detail replaces it when `tasks.get` answers.
 const task = computed(

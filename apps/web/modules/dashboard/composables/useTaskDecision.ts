@@ -21,7 +21,14 @@ import {
 } from '../utils/decision.js';
 import { useDashboardOverview } from './useDashboardOverview.js';
 
+/** The query key of one Task detail, so another task can invalidate it. */
+export function taskDetailKey(id: string | undefined): readonly unknown[] {
+  return ['tasks', 'detail', id];
+}
+
 export interface TaskDecisionState {
+  /** `tasks.get` failed and no earlier answer exists: the Inspector says so. */
+  loadFailed: ComputedRef<boolean>;
   detail: ComputedRef<TaskDetail | undefined>;
   view: ComputedRef<DecisionView>;
   pending: Readonly<Ref<boolean>>;
@@ -47,7 +54,8 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): T
   // The answer is wrapped: `tasks.get` answers `undefined` for a Task out of scope, and a query
   // may not resolve to `undefined`.
   const query = useQuery({
-    queryKey: computed(() => ['tasks', 'detail', toValue(taskId)]),
+    queryKey: computed(() => taskDetailKey(toValue(taskId))),
+    retry: false,
     queryFn: async () => ({ detail: await client.tasks.get({ id: toValue(taskId) ?? '' }) }),
     enabled: computed(() => toValue(taskId) !== undefined),
   });
@@ -55,6 +63,7 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): T
   const detail = computed(() =>
     toValue(taskId) === undefined ? undefined : query.data.value?.detail,
   );
+  const loadFailed = computed(() => query.isError.value && detail.value === undefined);
   const view = computed<DecisionView>(() =>
     detail.value === undefined ? { _tag: 'None' } : decisionView(detail.value),
   );
@@ -103,5 +112,12 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): T
     pending.value = false;
   }
 
-  return { detail, view, pending: readonly(pending), failure: readonly(failure), decide };
+  return {
+    detail,
+    loadFailed,
+    view,
+    pending: readonly(pending),
+    failure: readonly(failure),
+    decide,
+  };
 }

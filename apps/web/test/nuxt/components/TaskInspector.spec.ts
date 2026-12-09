@@ -1,7 +1,9 @@
 import type { DashboardOverview, TaskApproval, TaskDetail } from '@code-zero/api';
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { ORPCError } from '@orpc/client';
+import { useQueryClient } from '@tanstack/vue-query';
 import { flushPromises } from '@vue/test-utils';
+import { useNuxtApp } from 'nuxt/app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TaskInspector from '~~/modules/dashboard/components/task/Inspector.vue';
 
@@ -114,6 +116,7 @@ const RECORDED: TaskApproval = {
   decidedAt: '2026-08-09T11:00:00.000Z',
 };
 
+const OVERVIEW_KEY = ['inspector-spec', 'overview'];
 const OVERVIEW: DashboardOverview = {
   tasks: [OPEN],
   active: 0,
@@ -132,7 +135,7 @@ const fakes = {
     dashboard: {
       overview: {
         queryOptions: () => ({
-          queryKey: ['inspector-spec', 'overview'],
+          queryKey: OVERVIEW_KEY,
           queryFn: () => Promise.resolve(OVERVIEW),
         }),
       },
@@ -149,6 +152,11 @@ mockNuxtImport('useNuxtApp', (original) => () => {
       key === '$orpc' || key === '$orpcQuery' ? fakes[key] : Reflect.get(target, key, receiver),
   });
 });
+
+function overviewClient() {
+  const app = useNuxtApp();
+  return app.vueApp.runWithContext(() => useQueryClient());
+}
 
 async function mountInspector() {
   const wrapper = await mountSuspended(TaskInspector, { props: { taskId: ID } });
@@ -168,6 +176,67 @@ describe('TaskInspector', () => {
   beforeEach(() => {
     get.mockReset().mockResolvedValue(OPEN);
     decide.mockReset().mockResolvedValue(undefined);
+    overviewClient().clear();
+    overviewClient().setQueryData(OVERVIEW_KEY, OVERVIEW);
+  });
+
+  it('refetches when the overview updatedAt of the shown Task changes, and not for another Task', async () => {
+    await mountInspector();
+    expect(get).toHaveBeenCalledTimes(1);
+
+    const other = { ...OPEN, id: 'cz_other', updatedAt: '2026-08-09T12:00:00.000Z' };
+    overviewClient().setQueryData(OVERVIEW_KEY, { ...OVERVIEW, tasks: [OPEN, other] });
+    await flushPromises();
+    expect(get).toHaveBeenCalledTimes(1);
+
+    overviewClient().setQueryData(OVERVIEW_KEY, {
+      ...OVERVIEW,
+      tasks: [{ ...OPEN, updatedAt: '2026-08-09T12:30:00.000Z' }, other],
+    });
+    await flushPromises();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('refetches after a decision that succeeded', async () => {
+    const wrapper = await mountInspector();
+
+    await button(wrapper, 'Approve').trigger('click');
+    await flushPromises();
+
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the refusal visible when the refetch removes the bar', async () => {
+    get.mockResolvedValueOnce(OPEN).mockResolvedValue({
+      ...OPEN,
+      status: 'completed',
+      decision: { _tag: 'Closed', reason: 'not-awaiting-review' },
+    });
+    decide.mockRejectedValue(new ORPCError('PRECONDITION_FAILED'));
+    const wrapper = await mountInspector();
+
+    await button(wrapper, 'Approve').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('form').exists()).toBe(false);
+    expect(wrapper.find('[role="alert"]').text()).toBe('This Task no longer waits for a decision.');
+  });
+
+  it('says so when the Task did not load, without the server message', async () => {
+    get.mockRejectedValue(new ORPCError('INTERNAL_SERVER_ERROR', { message: 'db down' }));
+    const wrapper = await mountInspector();
+
+    expect(wrapper.find('[role="alert"]').text()).toBe('The Task did not load. Refresh the page.');
+    expect(wrapper.text()).not.toContain('db down');
+  });
+
+  it('records nothing when the form is submitted without a button', async () => {
+    const wrapper = await mountInspector();
+
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(decide).not.toHaveBeenCalled();
   });
 
   it('shows state, title, repository, pull request, Mode and the facts grid', async () => {

@@ -68,6 +68,7 @@
       "pullRequest": "pull request #{number}",
       "issue": "issue #{number}",
       "duration": "{seconds} s",
+      "loadFailed": "Il Task non si è caricato. Aggiorna la pagina.",
       "emptyTitle": "Nessun task selezionato",
       "emptyBody": "Seleziona un Task per vedere le sue evidenze e la sua decisione.",
       "severity": {
@@ -82,8 +83,8 @@
         "inconclusive": "non conclusivo"
       },
       "outcome": {
-        "pass": "ok",
-        "fail": "ko"
+        "pass": "superato",
+        "fail": "fallito"
       }
     },
     "audit": {
@@ -314,7 +315,7 @@
       "rejected": "Rifiutata",
       "closed": {
         "role": "Decidono i proprietari e gli amministratori.",
-        "administratorsOnly": "Decidono gli amministratori dell'app.",
+        "administratorsOnly": "Solo gli amministratori dell'app decidono un Task senza Organizzazione.",
         "notAwaitingReview": "Questo Task non attende una decisione."
       },
       "failure": {
@@ -322,7 +323,7 @@
         "gone": "Questo Task non è più disponibile.",
         "notWaiting": "Questo Task non attende più una decisione.",
         "conflict": "Un'altra decisione è in corso. Riprova.",
-        "unavailable": "Questa installazione non può registrare decisioni.",
+        "unavailable": "Questo deployment non può ancora registrare decisioni.",
         "unknown": "La decisione non è stata registrata. Nulla è cambiato."
       }
     }

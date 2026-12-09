@@ -208,6 +208,9 @@
             "duration": {
               "type": "string"
             },
+            "loadFailed": {
+              "type": "string"
+            },
             "emptyTitle": {
               "type": "string"
             },
