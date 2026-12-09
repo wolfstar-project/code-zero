@@ -7,6 +7,7 @@ const PAGES = [
   '/organization/general',
   '/organization/members',
   '/organization/deployment',
+  '/settings',
 ];
 
 const LOGIN_URL = /\/login/;
@@ -94,6 +95,18 @@ test.describe('Shell routes', () => {
       await sidebar.getByRole('link', { name: 'Audit log' }).click();
       await expect(page).toHaveURL(AUDIT_URL);
       await expect(sidebar).toBeHidden();
+    });
+
+    test('gives the Organization tabs a 44 px touch target', async ({ page, goto }) => {
+      await mockAuthSession(page, true);
+      await goto('/organization/general', { waitUntil: 'networkidle' });
+
+      const tabs = page.getByRole('tab');
+      expect(await tabs.count()).toBe(3);
+      for (let index = 0; index < 3; index += 1) {
+        const box = await tabs.nth(index).boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
     });
   });
 });
