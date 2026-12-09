@@ -7,6 +7,8 @@ import { computed, ref } from 'vue';
 
 import UserSettingsPage from '~/pages/(dashboard)/settings/[section].vue';
 
+import { useModalDialogOpen } from '../../../modules/shared/composables/useAppShortcuts.js';
+
 /**
  * The overlay drives Better Auth through `useAuthClientAction`, which `/api/auth/**` would answer.
  * The fetch stub in `test/nuxt/setup.ts` keeps that route off the network, so the handle is
@@ -16,6 +18,7 @@ const state = vi.hoisted(() => ({
   section: 'profile',
   twoFactor: true,
   navigate: vi.fn<(to: string, options?: unknown) => Promise<void>>(),
+  fetchSession: vi.fn<(options?: unknown) => Promise<void>>(),
   sessions: [] as {
     id: string;
     token: string;
@@ -64,10 +67,13 @@ mockNuxtImport(
       computed(() => ({ twoFactor: state.twoFactor }) as unknown as AuthCapabilities),
     ),
 );
+// Module scope, read only when a component sets up: a spec flips `twoFactorEnabled` the way a
+// refetched session would.
+const sessionUser = ref({ name: 'Ada', email: 'ada@example.test', twoFactorEnabled: false });
 mockNuxtImport('useUserSession', () => () => ({
   session: ref({ id: 's1' }),
-  user: ref({ name: 'Ada', email: 'ada@example.test', twoFactorEnabled: false }),
-  fetchSession: vi.fn<() => Promise<void>>(),
+  user: sessionUser,
+  fetchSession: state.fetchSession,
 }));
 mockNuxtImport('navigateTo', () => state.navigate);
 // Mocked rather than reached through `mountSuspended`'s `route` option: a real navigation runs the
@@ -113,6 +119,8 @@ describe('user settings overlay', () => {
       },
     ];
     vi.clearAllMocks();
+    sessionUser.value = { name: 'Ada', email: 'ada@example.test', twoFactorEnabled: false };
+    state.fetchSession.mockResolvedValue();
     state.client.listSessions.mockImplementation(() =>
       Promise.resolve({ data: state.sessions, error: null }),
     );
@@ -137,6 +145,18 @@ describe('user settings overlay', () => {
     await vi.waitFor(() => {
       expect(dialog?.textContent).toContain('This session');
     });
+    expect(dialog?.textContent).toContain('Chrome on Linux');
+  });
+
+  it('stands the app shortcuts down while it is open and restores them on close', async () => {
+    const modalOpen = useModalDialogOpen();
+    modalOpen.value = false;
+
+    const wrapper = await openSettings('profile');
+    expect(modalOpen.value).toBe(true);
+
+    wrapper.unmount();
+    expect(modalOpen.value).toBe(false);
   });
 
   it('changes the URL when another section is chosen', async () => {
@@ -295,5 +315,66 @@ describe('user settings overlay', () => {
 
     const text = bodyQuery('[role="dialog"]')?.textContent ?? '';
     expect(text).not.toContain('Revoke');
+  });
+
+  describe('turning two-factor off', () => {
+    async function submitDisable(password: string) {
+      await openSettings('security');
+      await vi.waitFor(() => {
+        expect(bodyQuery('[role="dialog"]')?.textContent).toContain(
+          'Two-factor authentication is on.',
+        );
+      });
+      const inputs = document.body.querySelectorAll<HTMLInputElement>(
+        'input[autocomplete="current-password"]',
+      );
+      const confirm = inputs[inputs.length - 1] as HTMLInputElement;
+      confirm.value = password;
+      confirm.dispatchEvent(new Event('input', { bubbles: true }));
+      const forms = document.body.querySelectorAll('form');
+      forms[forms.length - 1]?.dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true }),
+      );
+    }
+
+    beforeEach(() => {
+      sessionUser.value = { name: 'Ada', email: 'ada@example.test', twoFactorEnabled: true };
+    });
+
+    it('disables with the password, refetches the session and then shows "off"', async () => {
+      state.client.twoFactor.disable.mockResolvedValue({ data: { status: true }, error: null });
+      state.fetchSession.mockImplementation(() => {
+        sessionUser.value = { ...sessionUser.value, twoFactorEnabled: false };
+        return Promise.resolve();
+      });
+
+      await submitDisable('correct horse');
+
+      await vi.waitFor(() => {
+        expect(bodyQuery('[role="dialog"]')?.textContent).toContain(
+          'Two-factor authentication is off.',
+        );
+      });
+      expect(state.client.twoFactor.disable).toHaveBeenCalledWith({ password: 'correct horse' });
+      expect(state.fetchSession).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('keeps "on" and shows the error when the server refuses', async () => {
+      state.client.twoFactor.disable.mockResolvedValue({
+        data: null,
+        error: { code: 'INVALID_PASSWORD', status: 400 },
+      });
+
+      await submitDisable('wrong');
+
+      await vi.waitFor(() => {
+        expect(bodyQuery('[role="dialog"] [role="alert"]')).not.toBeNull();
+      });
+      expect(state.client.twoFactor.disable).toHaveBeenCalledWith({ password: 'wrong' });
+      expect(state.fetchSession).not.toHaveBeenCalled();
+      const text = bodyQuery('[role="dialog"]')?.textContent ?? '';
+      expect(text).toContain('Two-factor authentication is on.');
+      expect(text).not.toContain('Two-factor authentication is off.');
+    });
   });
 });

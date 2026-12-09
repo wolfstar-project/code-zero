@@ -22,7 +22,7 @@ import {
   parseUserSettingsSection,
   userSettingsSections,
   type UserSettingsSection,
-} from '../../../../modules/shared/utils/navigation';
+} from '~~/modules/shared/utils/navigation';
 
 /**
  * The user's own settings, a full-screen overlay at `/settings/<section>`. An unknown section is a
@@ -62,6 +62,16 @@ const section = computed<string | undefined>({
       void navigateTo(`/settings/${target}`, { replace: true });
     }
   },
+});
+
+// The overlay is modal, so the app shortcuts (`g a`, `b`, `?`) stand down behind it, as they do
+// for the new-task dialog. Set on the client only: the flag is per tab and not for the payload.
+const modalOpen = useModalDialogOpen();
+onMounted(() => {
+  modalOpen.value = true;
+});
+onBeforeUnmount(() => {
+  modalOpen.value = false;
 });
 
 // Always open: the route is what shows or hides the overlay, so closing means leaving it.
