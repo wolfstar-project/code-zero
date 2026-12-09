@@ -128,6 +128,7 @@ const OVERVIEW: DashboardOverview = {
 
 const get = vi.fn<(input: { id: string }) => Promise<TaskDetail | undefined>>();
 const decide = vi.fn<(input: Record<string, unknown>) => Promise<unknown>>();
+const fetchOverview = vi.fn<() => void>();
 
 const fakes = {
   $orpc: { tasks: { get }, approvals: { decide } },
@@ -136,7 +137,10 @@ const fakes = {
       overview: {
         queryOptions: () => ({
           queryKey: OVERVIEW_KEY,
-          queryFn: () => Promise.resolve(OVERVIEW),
+          queryFn: () => {
+            fetchOverview();
+            return Promise.resolve(OVERVIEW);
+          },
         }),
       },
     },
@@ -176,6 +180,7 @@ describe('TaskInspector', () => {
   beforeEach(() => {
     get.mockReset().mockResolvedValue(OPEN);
     decide.mockReset().mockResolvedValue(undefined);
+    fetchOverview.mockReset();
     overviewClient().clear();
     overviewClient().setQueryData(OVERVIEW_KEY, OVERVIEW);
   });
@@ -204,6 +209,81 @@ describe('TaskInspector', () => {
     await flushPromises();
 
     expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('refetches the overview after a decision, so the strip does not wait for the stream', async () => {
+    const wrapper = await mountInspector();
+    const before = fetchOverview.mock.calls.length;
+
+    await button(wrapper, 'Approve').trigger('click');
+    await flushPromises();
+
+    expect(fetchOverview.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it('refetches the overview after a CONFLICT too', async () => {
+    decide.mockRejectedValue(new ORPCError('CONFLICT'));
+    const wrapper = await mountInspector();
+    const before = fetchOverview.mock.calls.length;
+
+    await button(wrapper, 'Approve').trigger('click');
+    await flushPromises();
+
+    expect(fetchOverview.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it('does not claim nothing changed when the refetch after a decision fails', async () => {
+    get.mockResolvedValueOnce(OPEN).mockRejectedValue(new ORPCError('INTERNAL_SERVER_ERROR'));
+    decide.mockRejectedValue(new ORPCError('INTERNAL_SERVER_ERROR'));
+    const wrapper = await mountInspector();
+
+    await button(wrapper, 'Approve').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toBe('The Task did not load. Refresh the page.');
+    expect(wrapper.text()).not.toContain('Nothing changed');
+  });
+
+  it('spins only the button of the decision in flight', async () => {
+    decide.mockReturnValue(new Promise(() => undefined));
+    const wrapper = await mountInspector();
+
+    await button(wrapper, 'Reject').trigger('click');
+    await flushPromises();
+
+    expect(button(wrapper, 'Reject').attributes('aria-busy')).toBe('true');
+    expect(button(wrapper, 'Approve').attributes('aria-busy')).toBeUndefined();
+    expect(button(wrapper, 'Approve').attributes('disabled')).toBeDefined();
+  });
+
+  describe('when the selection changes before the answer', () => {
+    const OTHER_ID = 'cz_other';
+
+    it('shows B no pending decision and no error of A, and refetches A', async () => {
+      get.mockImplementation(({ id }) =>
+        Promise.resolve(id === ID ? OPEN : { ...OPEN, id: OTHER_ID }),
+      );
+      let fail: (error: unknown) => void = () => undefined;
+      decide.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      const wrapper = await mountInspector();
+
+      await button(wrapper, 'Approve').trigger('click');
+      await wrapper.setProps({ taskId: OTHER_ID });
+      await flushPromises();
+      const before = get.mock.calls.filter(([input]) => input.id === ID).length;
+
+      fail(new ORPCError('FORBIDDEN'));
+      await flushPromises();
+
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+      expect(button(wrapper, 'Approve').attributes('aria-busy')).toBeUndefined();
+      expect(button(wrapper, 'Approve').attributes('disabled')).toBeUndefined();
+      expect(get.mock.calls.filter(([input]) => input.id === ID).length).toBeGreaterThan(before);
+    });
   });
 
   it('keeps the refusal visible when the refetch removes the bar', async () => {

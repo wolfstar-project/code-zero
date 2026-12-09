@@ -34,7 +34,7 @@ export interface DashboardOverviewState {
   /** The empty overview until the first answer, so a caller renders a populated shape. */
   overview: ComputedRef<DashboardOverview>;
   live: ComputedRef<LiveState>;
-  refresh(): Promise<void>;
+  refresh: () => Promise<void>;
 }
 
 /**

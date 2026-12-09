@@ -45,6 +45,8 @@ export type DecisionFailure =
   | 'conflict'
   /** `NOT_IMPLEMENTED`: the deployment has no atomic Approval claims. */
   | 'unavailable'
+  /** The refetch after the call failed: the server may have committed, so nothing is claimed. */
+  | 'unconfirmed'
   | 'unknown';
 
 const FAILURES: Readonly<Record<string, DecisionFailure>> = {

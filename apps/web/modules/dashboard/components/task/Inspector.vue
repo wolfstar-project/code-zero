@@ -3,7 +3,8 @@
     class="panel flex flex-col overflow-hidden max-xl:min-h-0 max-xl:flex-1 xl:sticky xl:top-22 xl:max-h-[calc(100dvh-7rem)] xl:min-h-120"
   >
     <div class="section-title">
-      <h2 class="m-0 text-xs font-650">
+      <!-- Inside the phone sheet the dialog title already names this; a second one is heard twice. -->
+      <h2 class="m-0 text-xs font-650" :aria-hidden="inDialog || undefined">
         {{ $t('dashboard.inspector.title') }}
       </h2>
       <span class="h-1.5 w-1.5 rounded-full" :class="task ? 'bg-ink' : 'bg-muted'" />
@@ -155,7 +156,7 @@
           v-model="comment"
           :placeholder="$t('dashboard.decision.comment')"
           :maxlength="COMMENT_LIMIT"
-          :disabled="view._tag === 'Disabled' || pending"
+          :disabled="view._tag === 'Disabled' || pending !== null"
           rows="2"
         />
         <p v-if="view._tag === 'Disabled'" class="m-0 text-xs text-muted">
@@ -164,7 +165,8 @@
         <div class="grid grid-cols-2 gap-2">
           <CzButton
             class="max-md:h-11"
-            :disabled="view._tag === 'Disabled' || pending"
+            :disabled="view._tag === 'Disabled' || pending !== null"
+            :loading="pending === 'rejected'"
             @click="submit('rejected')"
           >
             {{ $t('dashboard.decision.reject') }}
@@ -172,8 +174,8 @@
           <CzButton
             class="max-md:h-11"
             variant="primary"
-            :disabled="view._tag === 'Disabled'"
-            :loading="pending"
+            :disabled="view._tag === 'Disabled' || pending !== null"
+            :loading="pending === 'approved'"
             @click="submit('approved')"
           >
             <Icon aria-hidden="true" class="h-3.5 w-3.5" name="lucide:check" />
@@ -211,7 +213,11 @@
 <script setup lang="ts">
 import { subjectLine } from '~~/modules/dashboard/utils/task-view';
 
-const { taskId } = defineProps<{ taskId?: string }>();
+const { taskId, inDialog = false } = defineProps<{
+  taskId?: string;
+  /** The dialog around the inspector carries its name, so the heading is hidden from assistive tech. */
+  inDialog?: boolean;
+}>();
 
 /** `approvalInput` caps the comment at the same length; the field says so before the server does. */
 const COMMENT_LIMIT = 2_000;
@@ -290,12 +296,13 @@ const failureLabel = computed(() => ({
   'not-waiting': t('dashboard.decision.failure.notWaiting'),
   conflict: t('dashboard.decision.failure.conflict'),
   unavailable: t('dashboard.decision.failure.unavailable'),
+  unconfirmed: t('dashboard.inspector.loadFailed'),
   unknown: t('dashboard.decision.failure.unknown'),
 }));
 
 /** Only an `Open` bar decides: a disabled control and a submit both end here. */
 async function submit(decision: 'approved' | 'rejected'): Promise<void> {
-  if (view.value._tag !== 'Open' || pending.value) return;
+  if (view.value._tag !== 'Open' || pending.value !== null) return;
   await decide({ decision, comment: comment.value.trim() });
 }
 

@@ -1,17 +1,8 @@
 import type { RpcRouter, TaskDetail } from '@code-zero/api';
 import type { RouterClient } from '@orpc/server';
-import { useQuery } from '@tanstack/vue-query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useNuxtApp } from 'nuxt/app';
-import {
-  computed,
-  readonly,
-  ref,
-  toValue,
-  watch,
-  type ComputedRef,
-  type MaybeRefOrGetter,
-  type Ref,
-} from 'vue';
+import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 
 import {
   decisionFailure,
@@ -26,21 +17,28 @@ export function taskDetailKey(id: string | undefined): readonly unknown[] {
   return ['tasks', 'detail', id];
 }
 
+type Decision = 'approved' | 'rejected';
+
 export interface TaskDecisionState {
   /** `tasks.get` failed and no earlier answer exists: the Inspector says so. */
   loadFailed: ComputedRef<boolean>;
   detail: ComputedRef<TaskDetail | undefined>;
   view: ComputedRef<DecisionView>;
-  pending: Readonly<Ref<boolean>>;
-  failure: Readonly<Ref<DecisionFailure | null>>;
-  decide(input: { decision: 'approved' | 'rejected'; comment: string }): Promise<void>;
+  /** The decision in flight for the shown Task, so only its button spins. */
+  pending: ComputedRef<Decision | null>;
+  failure: ComputedRef<DecisionFailure | null>;
+  decide(input: { decision: Decision; comment: string }): Promise<void>;
 }
 
 /**
  * One Task as `tasks.get` answers it, and the decision on it.
  *
  * The detail is refetched when the overview's `updatedAt` of that Task changes, and after every
- * `decide`, success or failure: the refetch, not the error, tells whether an Approval exists.
+ * `decide`, success or failure: the refetch, not the error, tells whether an Approval exists. The
+ * refetch targets the Task that was decided, and the overview is refetched too, so the strip does
+ * not wait for the live stream. A refetch that fails shows the load failure: the server may have
+ * committed. `pending` and `failure` belong to the Task they were raised for and show only while
+ * that Task is selected.
  * After a `conflict` a recorded Approval shows with no error; a Task still `Open` keeps the
  * `conflict` failure, so the bar asks to try again and the controls are enabled.
  */
@@ -49,14 +47,18 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): T
   // `unknown` here; both plugins provide exactly this shape.
   // oxlint-disable-next-line no-unsafe-type-assertion -- see above
   const client = useNuxtApp().$orpc as RouterClient<RpcRouter>;
-  const { overview } = useDashboardOverview();
+  const { overview, refresh } = useDashboardOverview();
+  const queryClient = useQueryClient();
 
   // The answer is wrapped: `tasks.get` answers `undefined` for a Task out of scope, and a query
   // may not resolve to `undefined`.
   const query = useQuery({
     queryKey: computed(() => taskDetailKey(toValue(taskId))),
     retry: false,
-    queryFn: async () => ({ detail: await client.tasks.get({ id: toValue(taskId) ?? '' }) }),
+    // The id comes from the key: a refetch of another Task's entry must fetch that Task.
+    queryFn: async ({ queryKey }) => ({
+      detail: await client.tasks.get({ id: String(queryKey[2]) }),
+    }),
     enabled: computed(() => toValue(taskId) !== undefined),
   });
 
@@ -68,8 +70,16 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): T
     detail.value === undefined ? { _tag: 'None' } : decisionView(detail.value),
   );
 
-  const pending = ref(false);
-  const failure = ref<DecisionFailure | null>(null);
+  // Keyed by Task id: an answer for a Task the reader has left must not land on the next one.
+  const pendingBy = ref<Readonly<Record<string, Decision>>>({});
+  const failureBy = ref<Readonly<Record<string, DecisionFailure>>>({});
+  const pending = computed(() => pendingBy.value[toValue(taskId) ?? ''] ?? null);
+  const failure = computed(() => failureBy.value[toValue(taskId) ?? ''] ?? null);
+
+  function setFailure(id: string, next: DecisionFailure | null): void {
+    const { [id]: _dropped, ...rest } = failureBy.value;
+    failureBy.value = next === null ? rest : { ...rest, [id]: next };
+  }
 
   const updatedAt = computed(
     () => overview.value.tasks.find((task) => task.id === toValue(taskId))?.updatedAt,
@@ -81,22 +91,19 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): T
       if (next.id === previous.id && next.at !== previous.at) void query.refetch();
     },
   );
-  // A failure belongs to the Task it was about.
+  // A failure is shown while its Task is selected; coming back to a Task starts without it.
   watch(
     () => toValue(taskId),
-    () => {
-      failure.value = null;
+    (_next, previous) => {
+      if (previous !== undefined) setFailure(previous, null);
     },
   );
 
-  async function decide(input: {
-    decision: 'approved' | 'rejected';
-    comment: string;
-  }): Promise<void> {
+  async function decide(input: { decision: Decision; comment: string }): Promise<void> {
     const id = toValue(taskId);
-    if (id === undefined || pending.value) return;
-    pending.value = true;
-    failure.value = null;
+    if (id === undefined || pendingBy.value[id] !== undefined) return;
+    pendingBy.value = { ...pendingBy.value, [id]: input.decision };
+    setFailure(id, null);
     try {
       await client.approvals.decide({
         taskId: id,
@@ -104,20 +111,27 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): T
         ...(input.comment === '' ? {} : { comment: input.comment }),
       });
     } catch (error) {
-      failure.value = decisionFailure(error);
+      setFailure(id, decisionFailure(error));
     }
-    await query.refetch();
+    // The decided Task, not the current selection; the overview follows, in case the stream is down.
+    const key = taskDetailKey(id);
+    await Promise.all([queryClient.refetchQueries({ queryKey: key, exact: true }), refresh()]);
+    const state = queryClient.getQueryState<{ detail: TaskDetail | undefined }>(key);
+    const recorded =
+      state?.data?.detail !== undefined && decisionView(state.data.detail)._tag === 'Recorded';
+    if (state?.status === 'error') setFailure(id, 'unconfirmed');
     // The Task shows its recorded Approval: the decision stands, whatever the call answered.
-    if (view.value._tag === 'Recorded') failure.value = null;
-    pending.value = false;
+    else if (recorded) setFailure(id, null);
+    const { [id]: _done, ...rest } = pendingBy.value;
+    pendingBy.value = rest;
   }
 
   return {
     detail,
     loadFailed,
     view,
-    pending: readonly(pending),
-    failure: readonly(failure),
+    pending,
+    failure,
     decide,
   };
 }
