@@ -260,6 +260,50 @@ describe('TaskDecisionBar', () => {
     });
   });
 
+  it('moves focus to the recorded decision, which a screen reader announces', async () => {
+    get.mockResolvedValueOnce(OPEN).mockResolvedValue({
+      ...OPEN,
+      approval: RECORDED,
+      decision: { _tag: 'Decided', approval: RECORDED },
+    });
+    const wrapper = await mountBar();
+    const approve = button(wrapper, 'Approve');
+    approve.element.focus();
+
+    await approve.trigger('click');
+    await flushPromises();
+
+    const recorded = wrapper.find('[role="status"]');
+    expect(recorded.text()).toContain('Approved · Mara Okafor');
+    expect(document.activeElement).toBe(recorded.element);
+    wrapper.unmount();
+  });
+
+  it('returns focus to the clicked button after a failed decision', async () => {
+    // A disabled control loses focus in the browser; the mock does the same.
+    decide.mockImplementation(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      return Promise.reject(new ORPCError('INTERNAL_SERVER_ERROR'));
+    });
+    const wrapper = await mountBar();
+    const reject = button(wrapper, 'Reject');
+    reject.element.focus();
+
+    await reject.trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+    expect(document.activeElement).toBe(button(wrapper, 'Reject').element);
+    wrapper.unmount();
+  });
+
+  it('names the bar as a region', async () => {
+    const wrapper = await mountBar();
+
+    expect(wrapper.find('[role="region"]').attributes('aria-label')).toBe('Decision on this Task');
+    wrapper.unmount();
+  });
+
   it('limits the comment to the length the server accepts', async () => {
     const wrapper = await mountBar();
 

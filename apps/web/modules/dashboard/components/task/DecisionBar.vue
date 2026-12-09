@@ -6,6 +6,9 @@
   -->
   <div
     v-if="view._tag !== 'None'"
+    ref="bar"
+    role="region"
+    :aria-label="$t('dashboard.task.decision.region')"
     class="fixed bottom-0 end-0 z-10 border-t border-line bg-canvas pb-[env(safe-area-inset-bottom)]"
     :class="collapsed ? 'start-0 md:start-16' : 'start-0 md:start-52'"
   >
@@ -43,6 +46,7 @@
       <div class="grid grid-cols-2 gap-2">
         <CzButton
           class="max-md:h-11"
+          data-decision="rejected"
           :disabled="view._tag === 'Disabled' || pending !== null"
           :loading="pending === 'rejected'"
           @click="submit('rejected')"
@@ -52,6 +56,7 @@
         <CzButton
           class="max-md:h-11"
           variant="primary"
+          data-decision="approved"
           :disabled="view._tag === 'Disabled' || pending !== null"
           :loading="pending === 'approved'"
           @click="submit('approved')"
@@ -62,7 +67,8 @@
       </div>
     </form>
 
-    <div v-else class="px-4 py-3">
+    <!-- Focus lands here after a decision: the form that held it is gone, and the toast fades. -->
+    <div v-else ref="recorded" class="px-4 py-3 outline-offset-[-2px]" role="status" tabindex="-1">
       <p class="m-0 text-xs text-ink">
         <span class="label-upper">{{ $t('dashboard.decision.recorded') }}</span>
         ·
@@ -105,6 +111,8 @@ const commentId = useId();
 const comment = ref('');
 const toastOpen = ref(false);
 const collapsed = useSidebarCollapsed();
+const bar = useTemplateRef<HTMLElement>('bar');
+const recorded = useTemplateRef<HTMLElement>('recorded');
 
 const { detail, loadFailed, view, pending, failure, decide } = useTaskDecision(() => taskId);
 
@@ -163,6 +171,11 @@ async function submit(decision: 'approved' | 'rejected'): Promise<void> {
   // `view` is read again: the refetch changed it, which TypeScript's narrowing above cannot see.
   const after: string = view.value._tag;
   if (after === 'Recorded' && failure.value === null) toastOpen.value = true;
+  await nextTick();
+  // The Approve or Reject button is disabled while the call runs, which drops its focus, and a
+  // recorded decision removes the form. Either way a keyboard user would restart from the page top.
+  if (after === 'Recorded') recorded.value?.focus();
+  else bar.value?.querySelector<HTMLElement>(`[data-decision="${decision}"]`)?.focus();
 }
 
 watch(
