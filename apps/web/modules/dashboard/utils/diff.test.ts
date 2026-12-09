@@ -270,7 +270,7 @@ describe('hunkFor', () => {
     expect(hunkFor([other], at('src/other.ts', 1, 1))).toBeNull();
     expect(
       hunkFor(
-        [{ _tag: 'Unavailable', path: 'src/other.ts', reason: 'binary' }],
+        [{ _tag: 'Unavailable', path: 'src/other.ts', code: 'binary' }],
         at('src/other.ts', 1, 1),
       ),
     ).toBeNull();

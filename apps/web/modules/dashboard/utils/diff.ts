@@ -130,7 +130,7 @@ function wholeFilePatch(before: string, after: string): Patch {
   const text = before === '' ? after : before;
   if (text === '') return { hunks: [] };
   const lines = text.replace(TRAILING_BREAK, '').split(LINE_BREAK);
-  const body = lines.map((line) => `${marker}${line.replace(/\r$/, '')}`);
+  const body = lines.map((line) => `${marker}${line.replace(TRAILING_CR, '')}`);
   return {
     hunks: [
       marker === '+'
@@ -142,6 +142,7 @@ function wholeFilePatch(before: string, after: string): Patch {
 
 const TRAILING_BREAK = /\r?\n$/;
 const LINE_BREAK = /\r?\n/;
+const TRAILING_CR = /\r$/;
 
 function finalNewlineChange(before: string, after: string): 'added' | 'removed' | null {
   if (before === '' || after === '') return null;

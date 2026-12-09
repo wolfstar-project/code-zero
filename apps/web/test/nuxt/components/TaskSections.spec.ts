@@ -7,7 +7,7 @@ import TaskFacts from '~~/modules/dashboard/components/task/Facts.vue';
 import TaskFileDiff from '~~/modules/dashboard/components/task/FileDiff.vue';
 import TaskFindings from '~~/modules/dashboard/components/task/Findings.vue';
 import TaskLog from '~~/modules/dashboard/components/task/Log.vue';
-import { fileDiff } from '~~/modules/dashboard/utils/diff';
+import { fileDiff, type UnavailableViewCode } from '~~/modules/dashboard/utils/diff';
 
 function viewsOf(changes: readonly TaskFileChange[]) {
   return changes.map((change) => fileDiff(change));
@@ -284,7 +284,7 @@ describe('TaskFileDiff', () => {
   });
 
   it('words every unavailable code and falls back for an unknown one', async () => {
-    const code = (value: string) =>
+    const code = (value: UnavailableViewCode) =>
       mountSuspended(TaskFileDiff, {
         props: {
           views: [{ _tag: 'Unavailable', path: 'x', code: value }],
@@ -296,7 +296,11 @@ describe('TaskFileDiff', () => {
     expect(await code('too-large')).toContain('larger than 512 KiB');
     expect(await code('too-complex')).toContain('too large to compare');
     expect(await code('unreadable')).toContain('could not be read');
-    expect(await code('something-new')).toContain('This file cannot be shown.');
+    // A newer server may send a code this build does not know.
+    // oxlint-disable-next-line no-unsafe-type-assertion -- see above
+    expect(await code('something-new' as UnavailableViewCode)).toContain(
+      'This file cannot be shown.',
+    );
   });
 
   it('shows a change of line endings and never calls the file unchanged', async () => {
