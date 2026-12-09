@@ -18,8 +18,8 @@ const routes = (process.env.EVIDENCE_ROUTES ?? '/')
   .map((route) => route.trim())
   .filter((route) => route.length > 0);
 const scenarios: readonly DashboardScenario[] = ['busy', 'empty', 'member'];
-const scenario =
-  scenarios.find((candidate) => candidate === process.env.EVIDENCE_SCENARIO) ?? 'busy';
+const requestedScenario = process.env.EVIDENCE_SCENARIO ?? 'busy';
+const scenario = scenarios.find((candidate) => candidate === requestedScenario);
 
 const viewports = [
   { width: 1440, height: 900 },
@@ -38,6 +38,11 @@ test.describe('Evidence', () => {
   for (const route of routes) {
     for (const { width, height } of viewports) {
       test(`captures ${route} at ${width} x ${height}`, async ({ page, goto }) => {
+        // A typo must fail the run: evidence of the wrong scenario would pass review unnoticed.
+        if (scenario === undefined)
+          throw new Error(
+            `EVIDENCE_SCENARIO must be one of ${scenarios.join(', ')}; got "${requestedScenario}"`,
+          );
         await mockAuthSession(page, true);
         await seedDashboard(page, scenario);
         await page.setViewportSize({ width, height });

@@ -386,7 +386,7 @@ function finding(id: string, spec: TaskSpec): Finding {
 }
 
 /** The Dashboard overview of a scenario, with its counters as the API derives them. */
-export function scenarioOverview(scenario: DashboardScenario, now: Date): DashboardOverview {
+function scenarioOverview(scenario: DashboardScenario, now: Date): DashboardOverview {
   if (scenario === 'empty')
     return { tasks: [], active: 0, queued: 0, awaitingApproval: 0, totalTokens: 0, costUsd: 0 };
   const tasks = buildTasks(now);
@@ -411,8 +411,12 @@ export function scenarioOverview(scenario: DashboardScenario, now: Date): Dashbo
  * Finding is the one that carries the verdict, and a member who is not an owner or admin may not
  * decide.
  */
-export function scenarioDetail(scenario: DashboardScenario, id: string): TaskDetail | undefined {
-  const task = buildTasks(new Date()).find((candidate) => candidate.id === id);
+function scenarioDetail(
+  scenario: DashboardScenario,
+  id: string,
+  now: Date,
+): TaskDetail | undefined {
+  const task = buildTasks(now).find((candidate) => candidate.id === id);
   if (scenario === 'empty' || task === undefined) return undefined;
   const { result, ...summary } = task;
   const fileChanges = TASK_SPECS.at(Number(id.slice(-4)) - 1)?.changes ?? [];
@@ -550,7 +554,7 @@ export async function seedDashboard(
     if (procedure === 'dashboard.overview') return rpc(route, scenarioOverview(scenario, now));
     if (procedure === 'tasks.get') {
       const id = taskIdOf(route);
-      return rpc(route, id === undefined ? undefined : scenarioDetail(scenario, id));
+      return rpc(route, id === undefined ? undefined : scenarioDetail(scenario, id, now));
     }
     return rpcError(route, 'NOT_FOUND', 404, `No seeded answer for ${procedure}`);
   });
