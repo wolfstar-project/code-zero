@@ -119,10 +119,12 @@
               :key="`${event.timestamp}-${index}`"
               class="py-1.5 text-xs"
             >
-              <span class="font-mono text-3xs text-muted">
-                {{ new Date(event.timestamp).toLocaleTimeString(locale) }}
-              </span>
-              <span class="ms-2 font-mono text-3xs text-ink">{{ event.state }}</span>
+              <ClientOnly>
+                <span class="font-mono text-3xs text-muted">
+                  {{ new Date(event.timestamp).toLocaleTimeString(locale) }}
+                </span>
+              </ClientOnly>
+              <span class="ms-2 font-mono text-3xs text-ink">{{ stateLabel(event.state) }}</span>
               <p class="m-0 text-muted leading-relaxed">{{ event.message }}</p>
             </li>
           </ol>
@@ -193,6 +195,16 @@
         <p v-if="view.approval.comment" class="mb-0 mt-2 text-xs text-muted leading-relaxed">
           {{ view.approval.comment }}
         </p>
+      </div>
+
+      <div class="border-t border-line px-3 py-2">
+        <NuxtLink
+          class="min-h-8 inline-flex items-center gap-1 text-xs text-ink underline underline-offset-2 max-md:min-h-11"
+          :to="`/tasks/${encodeURIComponent(task.id)}`"
+        >
+          {{ $t('dashboard.inspector.openTask') }}
+          <Icon aria-hidden="true" class="h-3 w-3" name="lucide:arrow-right" />
+        </NuxtLink>
       </div>
     </template>
 

@@ -197,6 +197,7 @@
             <h2 class="m-0 border-b border-line pb-2 text-sm font-700">Diff</h2>
             <CzDiff file="packages/core/runner/src/paths.ts" :lines="DIFF" />
             <CzDiff :lines="DIFF.slice(0, 3)" />
+            <CzDiff file="packages/core/runner/src/paths.ts" :lines="DIFF_NUMBERED" />
           </section>
 
           <section id="identity" class="scroll-mt-20 flex flex-col gap-3">
@@ -531,6 +532,18 @@ const DIFF: readonly DiffLine[] = [
   { _tag: 'added', text: '  }' },
   { _tag: 'added', text: '  return resolved;' },
   { _tag: 'context', text: '}' },
+];
+
+// The same lines with their numbers on both sides of the change.
+const DIFF_NUMBERED: readonly DiffLine[] = [
+  { _tag: 'context', text: DIFF[0]!.text, oldLine: 41, newLine: 41 },
+  { _tag: 'removed', text: DIFF[1]!.text, oldLine: 42 },
+  { _tag: 'added', text: DIFF[2]!.text, newLine: 42 },
+  { _tag: 'added', text: DIFF[3]!.text, newLine: 43 },
+  { _tag: 'added', text: DIFF[4]!.text, newLine: 44 },
+  { _tag: 'added', text: DIFF[5]!.text, newLine: 45 },
+  { _tag: 'added', text: DIFF[6]!.text, newLine: 46 },
+  { _tag: 'context', text: DIFF[7]!.text, oldLine: 43, newLine: 47 },
 ];
 
 const MENU_ITEMS: readonly MenuItem[] = [

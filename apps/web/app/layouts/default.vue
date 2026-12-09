@@ -1,16 +1,18 @@
 <template>
-  <div class="min-h-dvh bg-canvas text-ink">
-    <AppSidebar />
-    <!-- Inert while the narrow-screen drawer is open, so focus and screen readers stay in it. -->
-    <main
-      class="min-h-dvh flex flex-col transition-[margin]"
-      :class="collapsed ? 'md:ms-16' : 'md:ms-52'"
-      :inert="open"
-    >
-      <slot />
-    </main>
-    <AppShortcutsDialog />
-  </div>
+  <CzToastViewport :label="$t('dashboard.notifications')">
+    <div class="min-h-dvh bg-canvas text-ink">
+      <AppSidebar />
+      <!-- Inert while the narrow-screen drawer is open, so focus and screen readers stay in it. -->
+      <main
+        class="min-h-dvh flex flex-col transition-[margin]"
+        :class="collapsed ? 'md:ms-16' : 'md:ms-52'"
+        :inert="open"
+      >
+        <slot />
+      </main>
+      <AppShortcutsDialog />
+    </div>
+  </CzToastViewport>
 </template>
 
 <script setup lang="ts">

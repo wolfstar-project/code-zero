@@ -317,6 +317,9 @@ importers:
       better-call:
         specifier: 1.4.2
         version: 1.4.2(zod@4.4.3)
+      diff:
+        specifier: ^8
+        version: 8.0.4
       evlog:
         specifier: ^2.26.0
         version: 2.26.0(@nestjs/common@11.2.1(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nuxt/kit@4.5.2)(ai@6.0.228(zod@4.4.3))(express@5.2.1)(h3@1.15.11)(hono@4.13.2)(nitropack@2.13.4)(ofetch@1.5.1)(react@19.2.8)(vite@8.2.1(@types/node@24.13.3)(@vitejs/devtools@0.4.12)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.12)(yaml@2.9.0))

@@ -181,6 +181,36 @@ describe('Cz data components', () => {
     expect(diff.find('[aria-hidden="true"]').exists()).toBe(false);
   });
 
+  it('numbers the lines and marks the base line when any line has a number', async () => {
+    const diff = await mountSuspended(CzDiff, {
+      props: {
+        lines: [
+          { _tag: 'context', text: 'a', oldLine: 1, newLine: 1 },
+          { _tag: 'removed', text: 'b', oldLine: 2 },
+          { _tag: 'added', text: 'B', newLine: 2 },
+        ],
+      },
+    });
+
+    const rows = diff.findAll('[data-line]');
+    expect(rows.map((row) => row.attributes('data-old-line'))).toEqual(['1', '2', undefined]);
+    expect(rows[1]?.find('[data-gutter-old]').text()).toBe('2');
+    expect(rows[1]?.find('[data-gutter-new]').text()).toBe('');
+    expect(rows[2]?.find('[data-gutter-new]').text()).toBe('2');
+    // The marker says what a line is; a screen reader skips the numbers.
+    expect(rows[1]?.find('[data-gutter-old]').attributes('aria-hidden')).toBe('true');
+    expect(rows[2]?.find('[data-gutter-new]').attributes('aria-hidden')).toBe('true');
+  });
+
+  it('renders no gutter when no line has a number', async () => {
+    const diff = await mountSuspended(CzDiff, {
+      props: { lines: [{ _tag: 'added', text: 'x' }] },
+    });
+
+    expect(diff.find('[data-gutter-old]').exists()).toBe(false);
+    expect(diff.find('[data-line]').attributes('data-old-line')).toBeUndefined();
+  });
+
   it('shows the initials of a name without an image', async () => {
     const two = await mountSuspended(CzAvatar, { props: { name: 'Ren Ito' } });
     expect(two.text()).toBe('RI');

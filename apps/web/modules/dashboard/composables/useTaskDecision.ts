@@ -6,6 +6,7 @@ import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter 
 
 import {
   decisionFailure,
+  isTaskGone,
   decisionView,
   type DecisionFailure,
   type DecisionView,
@@ -22,6 +23,8 @@ type Decision = 'approved' | 'rejected';
 export interface TaskDecisionState {
   /** `tasks.get` failed and no earlier answer exists: the Inspector says so. */
   loadFailed: ComputedRef<boolean>;
+  /** The control plane answered that no such Task is readable: `undefined`, or `BAD_REQUEST`. */
+  notFound: ComputedRef<boolean>;
   detail: ComputedRef<TaskDetail | undefined>;
   view: ComputedRef<DecisionView>;
   /** The decision in flight for the shown Task, so only its button spins. */
@@ -66,6 +69,12 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): T
     toValue(taskId) === undefined ? undefined : query.data.value?.detail,
   );
   const loadFailed = computed(() => query.isError.value && detail.value === undefined);
+  const notFound = computed(
+    () =>
+      toValue(taskId) !== undefined &&
+      ((query.isSuccess.value && query.data.value?.detail === undefined) ||
+        (query.isError.value && isTaskGone(query.error.value))),
+  );
   const view = computed<DecisionView>(() =>
     detail.value === undefined ? { _tag: 'None' } : decisionView(detail.value),
   );
@@ -137,6 +146,7 @@ export function useTaskDecision(taskId: MaybeRefOrGetter<string | undefined>): T
   return {
     detail,
     loadFailed,
+    notFound,
     view,
     pending,
     failure,

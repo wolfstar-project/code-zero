@@ -28,6 +28,9 @@
           },
           "additionalProperties": false
         },
+        "notifications": {
+          "type": "string"
+        },
         "nav": {
           "type": "object",
           "properties": {
@@ -118,6 +121,27 @@
             "running": {
               "type": "string"
             },
+            "discovering": {
+              "type": "string"
+            },
+            "understanding": {
+              "type": "string"
+            },
+            "validating": {
+              "type": "string"
+            },
+            "planning": {
+              "type": "string"
+            },
+            "executing": {
+              "type": "string"
+            },
+            "verifying": {
+              "type": "string"
+            },
+            "reviewing": {
+              "type": "string"
+            },
             "completed": {
               "type": "string"
             },
@@ -178,6 +202,9 @@
             "duration": {
               "type": "string"
             },
+            "openTask": {
+              "type": "string"
+            },
             "loadFailed": {
               "type": "string"
             },
@@ -227,6 +254,162 @@
                   "type": "string"
                 },
                 "fail": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "task": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "object",
+              "properties": {
+                "breadcrumb": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "facts": {
+              "type": "object",
+              "properties": {
+                "pullRequestBy": {
+                  "type": "string"
+                },
+                "attempts": {
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "viewOnGithub": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "findings": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fix": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "string"
+                },
+                "empty": {
+                  "type": "string"
+                },
+                "noChange": {
+                  "type": "string"
+                },
+                "unchanged": {
+                  "type": "string"
+                },
+                "newlineAdded": {
+                  "type": "string"
+                },
+                "newlineRemoved": {
+                  "type": "string"
+                },
+                "lineEndingsToLf": {
+                  "type": "string"
+                },
+                "lineEndingsToCrlf": {
+                  "type": "string"
+                },
+                "lineEndingsMixed": {
+                  "type": "string"
+                },
+                "unavailable": {
+                  "type": "object",
+                  "properties": {
+                    "tooLarge": {
+                      "type": "string"
+                    },
+                    "binary": {
+                      "type": "string"
+                    },
+                    "notUtf8": {
+                      "type": "string"
+                    },
+                    "unreadable": {
+                      "type": "string"
+                    },
+                    "tooComplex": {
+                      "type": "string"
+                    },
+                    "generic": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "checks": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "log": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "decision": {
+              "type": "object",
+              "properties": {
+                "findingsAccepted": {
+                  "type": "string"
+                },
+                "findingsRejected": {
+                  "type": "string"
+                },
+                "findingsInconclusive": {
+                  "type": "string"
+                },
+                "checksPass": {
+                  "type": "string"
+                },
+                "audit": {
+                  "type": "string"
+                },
+                "recorded": {
+                  "type": "string"
+                },
+                "dismiss": {
+                  "type": "string"
+                },
+                "region": {
                   "type": "string"
                 }
               },

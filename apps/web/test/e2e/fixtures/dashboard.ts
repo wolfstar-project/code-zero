@@ -497,8 +497,17 @@ function rpc(route: Route, output: unknown): Promise<void> {
       });
 }
 
-function rpcError(route: Route, code: string, status: number, message: string): Promise<void> {
-  return json(route, { json: { defined: false, code, status, message, data: undefined } }, status);
+export function rpcError(
+  route: Route,
+  code: string,
+  status: number,
+  message: string,
+): Promise<void> {
+  return json(
+    route,
+    { json: { defined: false, inferable: false, code, message, data: undefined } },
+    status,
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

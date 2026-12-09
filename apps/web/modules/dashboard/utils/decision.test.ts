@@ -2,7 +2,7 @@ import type { TaskApproval, TaskDetail } from '@code-zero/api';
 import { ORPCError } from '@orpc/client';
 import { describe, expect, it } from 'vitest';
 
-import { decisionFailure, decisionView } from './decision';
+import { decisionFailure, decisionView, isTaskGone } from './decision';
 
 const approval: TaskApproval = {
   decision: 'approved',
@@ -80,5 +80,22 @@ describe('decisionFailure', () => {
 
   it('maps an error that is not an oRPC error to unknown', () => {
     expect(decisionFailure(new TypeError('Failed to fetch'))).toBe('unknown');
+  });
+});
+
+describe('isTaskGone', () => {
+  it('reads BAD_REQUEST as a Task that cannot be read', () => {
+    expect(isTaskGone(new ORPCError('BAD_REQUEST'))).toBe(true);
+  });
+
+  it.each(['INTERNAL_SERVER_ERROR', 'UNAUTHORIZED', 'SERVICE_UNAVAILABLE'] as const)(
+    'keeps %s as a failure that may pass',
+    (code) => {
+      expect(isTaskGone(new ORPCError(code))).toBe(false);
+    },
+  );
+
+  it('keeps a network failure as a failure that may pass', () => {
+    expect(isTaskGone(new TypeError('Failed to fetch'))).toBe(false);
   });
 });

@@ -61,3 +61,11 @@ const FAILURES: Readonly<Record<string, DecisionFailure>> = {
 export function decisionFailure(error: unknown): DecisionFailure {
   return error instanceof ORPCError ? (FAILURES[error.code] ?? 'unknown') : 'unknown';
 }
+
+/**
+ * Whether a failed `tasks.get` means the Task cannot be read: `taskIdInput` refuses an id of more
+ * than 128 characters with `BAD_REQUEST`, before any read. Any other failure may be transient.
+ */
+export function isTaskGone(error: unknown): boolean {
+  return error instanceof ORPCError && error.code === 'BAD_REQUEST';
+}

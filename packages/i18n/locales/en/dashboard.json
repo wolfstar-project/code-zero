@@ -8,6 +8,7 @@
       "liveAria": "Live updates connected",
       "staleAria": "Live updates stopped. The data may be out of date."
     },
+    "notifications": "Notifications",
     "nav": {
       "aria": "Primary",
       "inbox": "Inbox",
@@ -38,6 +39,13 @@
     "status": {
       "queued": "queued",
       "running": "running",
+      "discovering": "discovering",
+      "understanding": "understanding",
+      "validating": "validating",
+      "planning": "planning",
+      "executing": "executing",
+      "verifying": "verifying",
+      "reviewing": "reviewing",
       "completed": "completed",
       "needs-human": "needs you",
       "failed": "failed"
@@ -58,6 +66,7 @@
       "pullRequest": "pull request #{number}",
       "issue": "issue #{number}",
       "duration": "{seconds} s",
+      "openTask": "Open Task page",
       "loadFailed": "The Task did not load. Refresh the page.",
       "emptyTitle": "No task selected",
       "emptyBody": "Select a Task to see its evidence and its decision.",
@@ -75,6 +84,58 @@
       "outcome": {
         "pass": "pass",
         "fail": "fail"
+      }
+    },
+    "task": {
+      "page": {
+        "breadcrumb": "Breadcrumb"
+      },
+      "facts": {
+        "pullRequestBy": "pull request #{number} by {author}",
+        "attempts": "{count} attempt | {count} attempts",
+        "tokens": "{count} tokens",
+        "updated": "updated {age}",
+        "viewOnGithub": "View on GitHub"
+      },
+      "findings": {
+        "title": "Findings"
+      },
+      "fix": {
+        "title": "Proposed fix",
+        "files": "{count} file | {count} files",
+        "empty": "Empty file",
+        "noChange": "No change proposed for {subject}.",
+        "unchanged": "The file is unchanged.",
+        "newlineAdded": "A newline was added at the end of the file.",
+        "newlineRemoved": "The newline at the end of the file was removed.",
+        "lineEndingsToLf": "The line endings change from CRLF to LF.",
+        "lineEndingsToCrlf": "The line endings change from LF to CRLF.",
+        "lineEndingsMixed": "The line endings of some lines change.",
+        "unavailable": {
+          "tooLarge": "The file is larger than 512 KiB, so it is not shown.",
+          "binary": "The file is binary, so it is not shown.",
+          "notUtf8": "The file is not UTF-8 text, so it is not shown.",
+          "unreadable": "The file could not be read, so it is not shown.",
+          "tooComplex": "The change is too large to compare, so it is not shown.",
+          "generic": "This file cannot be shown."
+        }
+      },
+      "checks": {
+        "title": "Checks"
+      },
+      "log": {
+        "title": "Task log",
+        "count": "{count} event | {count} events"
+      },
+      "decision": {
+        "findingsAccepted": "{count} Finding accepted | {count} Findings accepted",
+        "findingsRejected": "{count} rejected",
+        "findingsInconclusive": "{count} inconclusive",
+        "checksPass": "{passed} of {count} Check passes. | {passed} of {count} Checks pass.",
+        "audit": "Your decision goes to the Audit log with your name.",
+        "recorded": "Decision recorded",
+        "dismiss": "Dismiss",
+        "region": "Decision on this Task"
       }
     },
     "audit": {
@@ -310,7 +371,7 @@
       },
       "failure": {
         "forbidden": "You may not decide this Task.",
-        "gone": "This Task is no longer available.",
+        "gone": "This Task is no longer visible to you.",
         "notWaiting": "This Task no longer waits for a decision.",
         "conflict": "Another decision is in progress. Try again.",
         "unavailable": "This deployment cannot record decisions yet.",
