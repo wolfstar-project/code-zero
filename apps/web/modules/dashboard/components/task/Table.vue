@@ -2,221 +2,135 @@
   <section class="panel overflow-hidden">
     <div class="section-title">
       <div class="flex items-center gap-2">
-        <h2 class="m-0 text-xs font-650">
-          {{ $t('dashboard.queue.title') }}
-        </h2>
-        <span class="border border-line bg-raised px-1.5 py-0.5 mono text-muted">
-          {{ rows.length }}
-        </span>
+        <h2 class="m-0 whitespace-nowrap text-xs font-650">{{ label }}</h2>
+        <CzCountBadge :count="tasks.length" tone="neutral" />
       </div>
 
-      <label class="flex items-center gap-2">
+      <label class="relative block w-32 sm:w-56">
         <span class="sr-only">{{ $t('common.table.filterLabel') }}</span>
-        <Icon aria-hidden="true" class="h-3.5 w-3.5 text-muted" name="lucide:search" />
-        <input
-          ref="filterInput"
+        <CzInput
+          ref="filterField"
           v-model="query"
-          class="input-field h-7 w-40 text-xs sm:w-56"
           type="search"
+          class="h-7 text-xs max-md:h-11"
           :placeholder="$t('common.table.filterPlaceholder')"
         />
+        <CzKbd class="pointer-events-none absolute end-1.5 top-1/2 -translate-y-1/2 max-md:hidden">
+          /
+        </CzKbd>
       </label>
     </div>
 
-    <div v-if="tasks.length > 0" class="overflow-x-auto">
-      <table class="w-full min-w-160 border-collapse text-start">
-        <caption class="sr-only">
-          {{
-            $t('dashboard.queue.caption')
-          }}
-        </caption>
-        <thead>
-          <tr class="border-b border-line bg-raised/55">
-            <th
-              v-for="header in headers"
-              :key="header.id"
-              scope="col"
-              class="px-3.5 py-2.5 label-upper"
-              :aria-sort="ariaSort(header.column.getIsSorted())"
-            >
-              <button
-                class="flex items-center gap-1.5 text-inherit"
-                type="button"
-                :aria-label="
-                  $t('common.table.sortBy', { column: $t(columnLabelKey(header.column.id)) })
-                "
-                @click="header.column.getToggleSortingHandler()?.($event)"
-              >
-                {{ $t(columnLabelKey(header.column.id)) }}
-                <Icon
-                  aria-hidden="true"
-                  class="h-3 w-3"
-                  :class="header.column.getIsSorted() ? 'text-ink' : 'text-muted/60'"
-                  :name="sortIcon(header.column.getIsSorted())"
-                />
-              </button>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="rows.length === 0">
-            <td class="px-3.5 py-10 text-center text-xs text-muted" :colspan="headers.length">
-              {{ $t('common.table.noMatches') }}
-            </td>
-          </tr>
-          <tr
-            v-for="row in rows"
-            :key="row.original.id"
-            tabindex="0"
-            class="cursor-pointer border-b border-line/70 transition last:border-b-0 hover:bg-raised/70"
-            :class="selectedId === row.original.id ? 'bg-raised' : ''"
-            @click="$emit('select', row.original.id)"
-            @keydown.enter="$emit('select', row.original.id)"
-          >
-            <td class="px-3.5 py-3 font-mono text-xs text-link">{{ shortId(row.original.id) }}</td>
-            <td class="px-3.5 py-3">
-              <p class="m-0 text-xs font-650">{{ repositoryName(row.original.repository) }}</p>
-              <p class="m-0 mt-1 max-w-72 truncate font-mono text-3xs text-muted">
-                {{ row.original.repository }}
-              </p>
-            </td>
-            <td class="px-3.5 py-3"><TaskStatus :status="row.original.status" /></td>
-            <td class="px-3.5 py-3 font-mono text-3xs text-muted">
-              {{ new Date(row.original.updatedAt).toLocaleString(locale) }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <p
+      v-if="rows.length === 0 && tasks.length > 0"
+      class="m-0 px-3 py-6 text-center text-xs text-muted"
+    >
+      {{ $t('common.table.noMatches') }}
+    </p>
 
-    <div v-else class="min-h-52 grid place-items-center px-5 py-10 text-center">
-      <div>
-        <div class="mx-auto h-9 w-9 grid place-items-center border border-line bg-raised">
-          <Icon aria-hidden="true" class="h-4 w-4 text-muted" name="lucide:inbox" />
-        </div>
-        <h3 class="mb-0 mt-4 text-sm font-650">{{ $t('dashboard.queue.emptyTitle') }}</h3>
-        <p class="mx-auto mb-0 mt-2 max-w-80 text-xs text-muted leading-relaxed">
-          {{ $t('dashboard.queue.emptyBody') }}
-        </p>
-      </div>
+    <!-- A phone has no room for eight columns: one line per Task, state label first. -->
+    <ul :aria-label="label" class="m-0 list-none p-0 md:hidden">
+      <li v-for="task in rows" :key="task.id" class="border-t border-line">
+        <button
+          class="min-h-11 w-full flex items-center gap-2 px-3 text-start text-xs text-ink"
+          :class="selected === task.id && 'bg-raised'"
+          type="button"
+          :aria-current="selected === task.id || undefined"
+          @click="selected = task.id"
+        >
+          <CzStateLabel :state="task.status" :label="stateLabel(task.status)" />
+          <span class="min-w-0 flex-1 truncate font-650">
+            {{ task.repository }}
+            <span v-if="subjectOf(task)" class="font-mono text-muted font-normal">
+              #{{ subjectOf(task)?.number }}
+            </span>
+          </span>
+          <span class="shrink-0 font-mono text-3xs text-muted">{{ age(task.updatedAt) }}</span>
+        </button>
+      </li>
+    </ul>
+
+    <div class="overflow-x-auto max-md:hidden">
+      <CzDataTable
+        v-model:selected="selected"
+        :columns="columns"
+        :rows="rows"
+        :row-key="rowKey"
+        :label="label"
+      >
+        <template #id="{ row }">
+          <span class="font-mono text-link">{{ row.id }}</span>
+        </template>
+        <template #repository="{ row }">{{ row.repository }}</template>
+        <template #pullRequest="{ row }">
+          <span v-if="subjectOf(row)" class="block max-w-36 truncate">
+            <span class="font-mono text-muted">#{{ subjectOf(row)?.number }}</span>
+            {{ subjectOf(row)?.title }}
+          </span>
+        </template>
+        <template #mode="{ row }">
+          <span class="font-mono text-3xs text-muted">{{ row.mode }}</span>
+        </template>
+        <template #state="{ row }">
+          <CzStateLabel :state="row.status" :label="stateLabel(row.status)" />
+        </template>
+        <template #findings="{ row }">
+          <span v-if="row.result" class="font-mono">{{ row.result.findings.length }}</span>
+        </template>
+        <template #checks="{ row }"><TaskCheckTally :task="row" /></template>
+        <template #updated="{ row }">
+          <span class="font-mono text-3xs text-muted">{{ age(row.updatedAt) }}</span>
+        </template>
+      </CzDataTable>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import type { DashboardTask } from '@code-zero/api';
-import {
-  columnFilteringFeature,
-  columnVisibilityFeature,
-  createFilteredRowModel,
-  createSortedRowModel,
-  filterFn_includesString,
-  rowSortingFeature,
-  sortFn_text,
-  tableFeatures,
-  useTable,
-} from '@tanstack/vue-table';
+import { matchesTask, subjectLine } from '~~/modules/dashboard/utils/task-view';
 
-const props = defineProps<{ tasks: DashboardTask[]; selectedId?: string }>();
-defineEmits<{ select: [id: string] }>();
+/** The table of Tasks, as many as the page gives it, in the order it gives them. */
+const { tasks, label } = defineProps<{
+  tasks: readonly DashboardTask[];
+  /** The table's accessible name and its heading. */
+  label: string;
+}>();
 
-const { locale } = useI18n();
+const selected = defineModel<string>('selected');
 
-// Looked up by column id, so the keys are spelled out here for `i18n:report` to find.
-const COLUMN_LABEL_KEYS: Readonly<Record<string, string>> = {
-  id: 'dashboard.queue.columns.id',
-  repository: 'dashboard.queue.columns.repository',
-  status: 'dashboard.queue.columns.status',
-  updatedAt: 'dashboard.queue.columns.updated',
-};
+const { t } = useI18n();
+const stateLabel = useStateLabel();
+const age = useAge();
 
-const SORT_ICONS = {
-  asc: 'lucide:arrow-up',
-  desc: 'lucide:arrow-down',
-  none: 'lucide:chevrons-up-down',
-} as const;
-
-/** Total lookups: `noUncheckedIndexedAccess` is on, and a column without a label is a bug, not a
- * blank header — falling back to the id makes that visible instead of rendering nothing. */
-function columnLabelKey(id: string): string {
-  return COLUMN_LABEL_KEYS[id] ?? id;
-}
-
-function sortIcon(direction: false | 'asc' | 'desc'): string {
-  return SORT_ICONS[direction || 'none'] ?? SORT_ICONS.none;
-}
-
-function shortId(id: string): string {
-  return id.length > 12 ? `${id.slice(0, 8)}…` : id;
-}
-
-function repositoryName(repository: string): string {
-  const normalized = repository.replaceAll('\\', '/');
-  return normalized.split('/').findLast((segment) => segment.length > 0) ?? repository;
-}
-
-// Registered explicitly: v9 ships no row models by default, and a feature that is not listed here
-// leaves its state atoms undefined rather than silently doing nothing.
-const features = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: { text: sortFn_text },
-  columnFilteringFeature,
-  filteredRowModel: createFilteredRowModel(),
-  filterFns: { includesString: filterFn_includesString },
-  columnVisibilityFeature,
-});
-
-// `updatedAt` is ISO-8601, so lexicographic text sorting is already chronological. The trailing
-// `search` column is never rendered; it exists so one filter box can match across every field the
-// reader can see, which v9 has no global filter for.
-const columns = [
-  { id: 'id', accessorKey: 'id', sortFn: 'text' as const },
-  { id: 'repository', accessorKey: 'repository', sortFn: 'text' as const },
-  { id: 'status', accessorKey: 'status', sortFn: 'text' as const },
-  { id: 'updatedAt', accessorKey: 'updatedAt', sortFn: 'text' as const },
-  {
-    id: 'search',
-    accessorFn: (task: DashboardTask) => `${task.id} ${task.repository} ${task.status}`,
-    filterFn: 'includesString' as const,
-    enableSorting: false,
-  },
-];
-
-const data = computed(() => props.tasks);
-
-const table = useTable({
-  features,
-  columns,
-  data,
-  // Matches the order the control plane hands us, so the default view is unchanged.
-  initialState: { sorting: [{ id: 'updatedAt', desc: true }], columnVisibility: { search: false } },
-});
-
-const headers = computed(() => table.getHeaderGroups()[0]?.headers ?? []);
-const rows = computed(() => table.getRowModel().rows);
+const columns = computed(() => [
+  { key: 'id', label: t('dashboard.queue.columns.id') },
+  { key: 'repository', label: t('dashboard.queue.columns.repository') },
+  { key: 'pullRequest', label: t('dashboard.queue.columns.pullRequest') },
+  { key: 'mode', label: t('dashboard.queue.columns.mode') },
+  { key: 'state', label: t('dashboard.queue.columns.state') },
+  { key: 'findings', label: t('dashboard.queue.columns.findings') },
+  { key: 'checks', label: t('dashboard.queue.columns.checks') },
+  { key: 'updated', label: t('dashboard.queue.columns.updated'), align: 'end' as const },
+]);
 
 const query = ref('');
-watch(query, (value) => {
-  table.getColumn('search')?.setFilterValue(value);
-});
+const rows = computed(() => tasks.filter((task) => matchesTask(task, query.value)));
 
-function ariaSort(direction: false | 'asc' | 'desc'): 'ascending' | 'descending' | 'none' {
-  if (direction === 'asc') return 'ascending';
-  if (direction === 'desc') return 'descending';
-  return 'none';
-}
+const rowKey = (task: DashboardTask): string => task.id;
+const subjectOf = (task: DashboardTask) => subjectLine(task.subject);
 
-const filterInput = useTemplateRef<HTMLInputElement>('filterInput');
+const filterField = useTemplateRef<{ $el: unknown }>('filterField');
 
 /**
- * The ids in the order they are on screen. Keyboard selection has to walk what the reader sees,
- * which sorting and filtering both change — the unsorted `tasks` prop is the wrong list.
+ * The ids in the order they are on screen. Keyboard selection walks what the reader sees, which
+ * the filter changes.
  */
-const orderedIds = computed(() => rows.value.map((row) => row.original.id));
+const orderedIds = computed(() => rows.value.map(rowKey));
 
 function focusFilter(): void {
-  filterInput.value?.focus();
+  const field = filterField.value?.$el;
+  if (field instanceof HTMLElement) field.focus();
 }
 
 defineExpose({ focusFilter, orderedIds });

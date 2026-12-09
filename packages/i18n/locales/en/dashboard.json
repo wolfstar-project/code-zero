@@ -20,21 +20,16 @@
       "open": "Open navigation",
       "close": "Close navigation"
     },
-    "metrics": {
-      "aria": "Runner metrics",
-      "activeRunners": "Active runners",
-      "queuedTasks": "Queued tasks",
-      "awaitingApproval": "needs you",
-      "tokens": "Tokens",
-      "recordedCost": "Recorded cost"
-    },
     "queue": {
-      "title": "Task queue",
-      "caption": "Tasks known to Code Zero.",
+      "title": "All Tasks",
       "columns": {
         "id": "ID",
         "repository": "Repository",
-        "status": "Status",
+        "pullRequest": "Pull request",
+        "mode": "Mode",
+        "state": "Status",
+        "findings": "Findings",
+        "checks": "Checks",
         "updated": "Updated"
       },
       "emptyTitle": "No tasks recorded",
@@ -46,11 +41,6 @@
       "completed": "completed",
       "needs-human": "needs you",
       "failed": "failed"
-    },
-    "timeline": {
-      "title": "Execution timeline",
-      "events": "{count} events",
-      "empty": "Select a task to inspect its state transitions."
     },
     "inspector": {
       "title": "Task inspector",
@@ -326,6 +316,33 @@
         "unavailable": "This deployment cannot record decisions yet.",
         "unknown": "The decision was not recorded. Nothing changed."
       }
+    },
+    "inbox": {
+      "count": "{count} Task | {count} Tasks",
+      "oldestFirst": "oldest first",
+      "empty": "Nothing needs you",
+      "pass": "{count} pass",
+      "fail": "{count} fail",
+      "review": "Review",
+      "reviewAria": "Review {id}",
+      "closeInspector": "Close the inspector",
+      "facts": {
+        "aria": "Today",
+        "running": "{count} running",
+        "queued": "{count} queued",
+        "tokens": "{count} tokens",
+        "spend": "{cost} today"
+      }
+    },
+    "age": {
+      "justNow": "now",
+      "second": "{n} s",
+      "minute": "{n} min",
+      "hour": "{n} h",
+      "day": "{n} d",
+      "week": "{n} w",
+      "month": "{n} mo",
+      "year": "{n} y"
     }
   }
 }

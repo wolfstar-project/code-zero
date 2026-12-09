@@ -60,6 +60,19 @@ export function subjectLine(
     : { kind: 'issue', number: subject.number, title: subject.title };
 }
 
+/** Whether the filter text matches the id, the repository, the pull request number or its title. */
+export function matchesTask(task: DashboardTask, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return true;
+  const line = subjectLine(task.subject);
+  const haystack = [
+    task.id,
+    task.repository,
+    line === null ? '' : `#${line.number} ${line.title ?? ''}`,
+  ];
+  return haystack.join(' ').toLowerCase().includes(needle);
+}
+
 function sameLocalDay(a: Date, b: Date): boolean {
   return (
     a.getFullYear() === b.getFullYear() &&

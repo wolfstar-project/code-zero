@@ -1,47 +1,60 @@
 <template>
   <AppNavbar :title="$t('dashboard.header.title')">
     <AppLiveIndicator :state="live" />
-    <ClientOnly>
-      <div class="hidden h-8.5 items-center gap-2 border border-line bg-raised px-3 xl:flex">
-        <Icon aria-hidden="true" class="h-3.5 w-3.5 text-muted" name="lucide:clock-3" />
-        <span class="mono text-ink">{{ now.toISOString().slice(0, 19) }}Z</span>
-      </div>
-    </ClientOnly>
-    <button
-      class="btn-subtle gap-2 px-3 max-sm:h-11 max-sm:w-11 max-sm:px-0"
-      type="button"
-      @click="refreshDashboard"
-    >
-      <Icon aria-hidden="true" class="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4" name="lucide:refresh-cw" />
-      <span class="max-sm:sr-only">{{ $t('common.actions.refresh') }}</span>
-    </button>
-    <button
-      class="btn-primary gap-2 px-3 max-sm:h-11 max-sm:w-11 max-sm:px-0"
-      type="button"
+    <InboxHeaderFacts :overview="overview" />
+    <CzButton
+      class="max-sm:h-11 max-sm:w-11 max-sm:px-0"
+      variant="primary"
       aria-haspopup="dialog"
       @click="newTaskOpen = true"
     >
       <Icon aria-hidden="true" class="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4" name="lucide:plus" />
       <span class="max-sm:sr-only">{{ $t('dashboard.newTask.title') }}</span>
-    </button>
+    </CzButton>
   </AppNavbar>
 
-  <div class="flex flex-col gap-4 p-4 sm:gap-6 sm:p-6">
-    <RunnerMetrics :overview="overview" />
+  <div
+    v-if="overview.tasks.length > 0"
+    class="grid gap-4 p-4 sm:gap-6 sm:p-6 xl:grid-cols-[minmax(0,1fr)_20rem]"
+  >
+    <div class="min-w-0 flex flex-col gap-4 sm:gap-6">
+      <InboxStrip :tasks="overview.tasks" @review="select" />
+      <TaskTable
+        ref="taskTable"
+        :tasks="recent"
+        :selected="selectedId"
+        :label="$t('dashboard.queue.title')"
+        @update:selected="select"
+      />
+    </div>
 
-    <section class="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <div class="min-w-0 flex flex-col gap-4 sm:gap-6">
-        <TaskTable
-          ref="taskTable"
-          :tasks="overview.tasks"
-          :selected-id="selectedId"
-          @select="selectedId = $event"
-        />
-        <TaskTimeline :task="selectedTask" />
+    <!-- Beside the table from `xl`; below it, a sheet that covers the page while a Task is open. -->
+    <div
+      :class="
+        sheetOpen
+          ? 'max-xl:fixed max-xl:inset-0 max-xl:z-40 max-xl:flex max-xl:flex-col max-xl:bg-canvas'
+          : 'max-xl:hidden'
+      "
+    >
+      <div class="flex justify-end border-b border-line xl:hidden">
+        <button
+          class="h-11 w-11 grid place-items-center text-ink hover:bg-raised"
+          type="button"
+          :aria-label="$t('dashboard.inbox.closeInspector')"
+          @click="sheetOpen = false"
+        >
+          <Icon aria-hidden="true" class="h-4 w-4" name="lucide:x" />
+        </button>
       </div>
-
       <TaskInspector :task-id="selectedId" />
-    </section>
+    </div>
+  </div>
+
+  <div v-else class="p-4 sm:p-6">
+    <CzEmptyState
+      :title="$t('dashboard.queue.emptyTitle')"
+      :body="$t('dashboard.queue.emptyBody')"
+    />
   </div>
 
   <NewTaskDialog
@@ -54,39 +67,50 @@
 
 <script setup lang="ts">
 import { useHotkeys } from '@tanstack/vue-hotkeys';
+import { onKeyStroke, useMediaQuery } from '@vueuse/core';
 import type { NewTaskRequest } from '~~/modules/dashboard/components/NewTaskForm.vue';
+import { inboxTasks, recentTasks } from '~~/modules/dashboard/utils/task-view';
+
+import { useShortcutsDialog } from '../../../modules/shared/composables/useAppShortcuts';
+
+/** The Tasks the table lists; the Tasks page holds the rest. */
+const RECENT_LIMIT = 20;
 
 const { $orpc } = useNuxtApp();
 const { t } = useI18n();
 const { overview, live, refresh } = useDashboardOverview();
 
+const recent = computed(() => recentTasks(overview.value.tasks, RECENT_LIMIT));
+
 const selectedId = ref<string>();
-const now = ref(new Date());
+// Below `xl` the inspector is a sheet. It opens when the reader picks a Task, never by itself.
+const compact = useMediaQuery('(max-width: 1279px)');
+const sheetOpen = ref(false);
 
-const selectedTask = computed(() =>
-  overview.value.tasks.find((task) => task.id === selectedId.value),
-);
+/** A Task the reader picked: the inspector shows it, and on a phone the sheet opens. */
+function select(id: string | undefined): void {
+  if (id === undefined) return;
+  selectedId.value = id;
+  if (compact.value) sheetOpen.value = true;
+}
 
+onKeyStroke('Escape', () => {
+  sheetOpen.value = false;
+});
+
+// The inspector starts on the Task that needs the Member most, else on the newest.
 watch(
   () => overview.value.tasks,
   (tasks) => {
-    if (tasks.length === 0) selectedId.value = undefined;
-    else if (!tasks.some((task) => task.id === selectedId.value)) selectedId.value = tasks[0]?.id;
+    if (tasks.length === 0) {
+      selectedId.value = undefined;
+      sheetOpen.value = false;
+    } else if (!tasks.some((task) => task.id === selectedId.value)) {
+      selectedId.value = (inboxTasks(tasks)[0] ?? recentTasks(tasks, 1)[0])?.id;
+    }
   },
   { immediate: true },
 );
-
-let clockTimer: ReturnType<typeof setInterval> | undefined;
-
-onMounted(() => {
-  clockTimer = setInterval(() => {
-    now.value = new Date();
-  }, 1_000);
-});
-
-onBeforeUnmount(() => {
-  if (clockTimer) clearInterval(clockTimer);
-});
 
 const createPending = ref(false);
 const createError = ref<string>();
@@ -122,7 +146,6 @@ async function createTask(request: NewTaskRequest): Promise<void> {
 
 /** Refetches rather than clearing: the button says refresh, and it used to only blank the page. */
 function refreshDashboard(): void {
-  now.value = new Date();
   void refresh();
 }
 
@@ -150,9 +173,12 @@ function moveSelection(offset: number): void {
   selectedId.value = ids[next];
 }
 
-// Stands down while the new-task dialog is open, so keys meant for the form leave the board alone.
+// Stands down while the new-task dialog or the shortcut sheet is open, so keys meant for them leave
+// the page alone. Keys typed in a field, such as the filter or the comment, never reach these
+// bindings: single keys ignore text inputs by default.
 const modalOpen = useModalDialogOpen();
-const notWhileModalOpen = { enabled: () => !modalOpen.value };
+const sheetShown = useShortcutsDialog();
+const notWhileModalOpen = { enabled: () => !modalOpen.value && !sheetShown.value };
 
 // The sheet under `?` lists these; keep the two in step when either changes.
 useHotkeys([

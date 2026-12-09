@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="panel flex flex-col overflow-hidden xl:sticky xl:top-22 xl:max-h-[calc(100dvh-13rem)] xl:min-h-120"
+    class="panel flex flex-col overflow-hidden max-xl:min-h-0 max-xl:flex-1 xl:sticky xl:top-22 xl:max-h-[calc(100dvh-7rem)] xl:min-h-120"
   >
     <div class="section-title">
       <h2 class="m-0 text-xs font-650">
@@ -13,7 +13,7 @@
       <div class="min-h-0 flex-1 overflow-y-auto p-4">
         <div class="flex items-center gap-2">
           <p class="m-0 mono text-link">{{ task.id }}</p>
-          <TaskStatus :status="task.status" />
+          <CzStateLabel :state="task.status" :label="stateLabel(task.status)" />
         </div>
         <h3 v-if="subject?.title" class="mb-0 mt-2 text-sm font-650 leading-snug">
           {{ subject.title }}
@@ -218,6 +218,7 @@ const COMMENT_LIMIT = 2_000;
 const LOG_LINES = 5;
 
 const { t, locale } = useI18n();
+const stateLabel = useStateLabel();
 const commentId = useId();
 const comment = ref('');
 

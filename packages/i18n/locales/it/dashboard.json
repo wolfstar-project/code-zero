@@ -20,21 +20,16 @@
       "open": "Apri la navigazione",
       "close": "Chiudi la navigazione"
     },
-    "metrics": {
-      "aria": "Metriche runner",
-      "activeRunners": "Runner attivi",
-      "queuedTasks": "Task in coda",
-      "awaitingApproval": "tocca a te",
-      "tokens": "Token",
-      "recordedCost": "Costo registrato"
-    },
     "queue": {
-      "title": "Coda task",
-      "caption": "Task noti a Code Zero.",
+      "title": "Tutti i Task",
       "columns": {
         "id": "ID",
         "repository": "Repository",
-        "status": "Stato",
+        "pullRequest": "Pull request",
+        "mode": "Modalità",
+        "state": "Stato",
+        "findings": "Rilievi",
+        "checks": "Controlli",
         "updated": "Aggiornato"
       },
       "emptyTitle": "Nessun task registrato",
@@ -46,11 +41,6 @@
       "completed": "completato",
       "needs-human": "tocca a te",
       "failed": "fallito"
-    },
-    "timeline": {
-      "title": "Cronologia esecuzione",
-      "events": "{count} eventi",
-      "empty": "Seleziona un task per ispezionarne le transizioni di stato."
     },
     "inspector": {
       "title": "Ispettore task",
@@ -326,6 +316,33 @@
         "unavailable": "Questo deployment non può ancora registrare decisioni.",
         "unknown": "La decisione non è stata registrata. Nulla è cambiato."
       }
+    },
+    "inbox": {
+      "count": "{count} Task | {count} Task",
+      "oldestFirst": "dal più vecchio",
+      "empty": "Nessun Task aspetta te",
+      "pass": "{count} superati",
+      "fail": "{count} falliti",
+      "review": "Esamina",
+      "reviewAria": "Esamina {id}",
+      "closeInspector": "Chiudi l'ispettore",
+      "facts": {
+        "aria": "Oggi",
+        "running": "{count} in esecuzione",
+        "queued": "{count} in coda",
+        "tokens": "{count} token",
+        "spend": "{cost} oggi"
+      }
+    },
+    "age": {
+      "justNow": "ora",
+      "second": "{n} s",
+      "minute": "{n} min",
+      "hour": "{n} h",
+      "day": "{n} g",
+      "week": "{n} sett",
+      "month": "{n} mesi",
+      "year": "{n} a"
     }
   }
 }

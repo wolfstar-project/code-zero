@@ -27,7 +27,7 @@ test.describe('Dashboard', () => {
     expect(response).not.toBeNull();
     expect(response?.status()).toBe(200);
     await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'No tasks recorded', level: 3 })).toBeVisible();
+    await expect(page.getByText('No tasks recorded')).toBeVisible();
     expect(hydrationErrors).toHaveLength(0);
     expect(consoleErrors).toHaveLength(0);
   });
@@ -54,6 +54,7 @@ test.describe('Dashboard', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedDashboard(page, 'busy');
     await goto('/', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: `Review ${BUSY_FIRST_ID}` }).click();
 
     for (const name of ['Approve', 'Reject']) {
       const control = page
@@ -101,12 +102,10 @@ test.describe('Dashboard', () => {
   test('translates the interface when the locale changes', async ({ page, goto }) => {
     await goto('/', { waitUntil: 'networkidle' });
 
-    await expect(page.getByRole('heading', { name: 'No tasks recorded', level: 3 })).toBeVisible();
+    await expect(page.getByText('No tasks recorded')).toBeVisible();
 
     await chooseFromAccountMenu(page, 'Italiano');
 
-    await expect(
-      page.getByRole('heading', { name: 'Nessun task registrato', level: 3 }),
-    ).toBeVisible();
+    await expect(page.getByText('Nessun task registrato')).toBeVisible();
   });
 });
