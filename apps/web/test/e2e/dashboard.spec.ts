@@ -39,6 +39,41 @@ test.describe('Dashboard', () => {
     await expect(page.getByText(BUSY_FIRST_ID).first()).toBeVisible();
   });
 
+  test('offers Approve and Reject in the inspector of a waiting Task', async ({ page, goto }) => {
+    await seedDashboard(page, 'busy');
+    await goto('/', { waitUntil: 'networkidle' });
+
+    const inspector = page.locator('aside', { hasText: 'Task inspector' });
+    await expect(inspector.getByText('needs you')).toBeVisible();
+    await expect(inspector.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await expect(inspector.getByRole('button', { name: 'Reject' })).toBeEnabled();
+    await expect(inspector.getByRole('textbox')).toHaveAttribute('maxlength', '2000');
+  });
+
+  test('gives Approve and Reject a 44 px target on a phone', async ({ page, goto }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedDashboard(page, 'busy');
+    await goto('/', { waitUntil: 'networkidle' });
+
+    for (const name of ['Approve', 'Reject']) {
+      const control = page
+        .locator('aside', { hasText: 'Task inspector' })
+        .getByRole('button', { name });
+      await control.scrollIntoViewIfNeeded();
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('disables the decision for a member and says who decides', async ({ page, goto }) => {
+    await seedDashboard(page, 'member');
+    await goto('/', { waitUntil: 'networkidle' });
+
+    const inspector = page.locator('aside', { hasText: 'Task inspector' });
+    await expect(inspector.getByText('Owners and admins decide.')).toBeVisible();
+    await expect(inspector.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    await expect(inspector.getByRole('button', { name: 'Reject' })).toBeDisabled();
+  });
+
   test('switches between persistent light and dark themes', async ({
     page,
     goto,

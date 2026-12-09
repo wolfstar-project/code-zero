@@ -58,21 +58,32 @@
       "attempts": "Attempts",
       "tokens": "Tokens",
       "verified": "Verified",
-      "yes": "YES",
-      "no": "NO",
-      "summary": "Run summary",
+      "yes": "yes",
+      "no": "no",
+      "summary": "Summary",
+      "findings": "Findings",
+      "checks": "Checks",
+      "log": "Task log",
+      "mode": "Mode {mode}",
+      "pullRequest": "pull request #{number}",
+      "issue": "issue #{number}",
+      "duration": "{seconds} s",
       "emptyTitle": "No task selected",
-      "emptyBody": "Select a queue record to inspect evidence and usage.",
-      "approval": {
-        "title": "Waiting on you",
-        "body": "This run stopped for a human decision. Approving records who decided; it does not restart the run.",
-        "comment": "Comment (optional)",
-        "approve": "Approve",
-        "reject": "Reject",
-        "decided": "Decision",
-        "approved": "Approved",
-        "rejected": "Rejected",
-        "failed": "The decision was not recorded. Nothing changed."
+      "emptyBody": "Select a Task to see its evidence and its decision.",
+      "severity": {
+        "critical": "critical",
+        "high": "high",
+        "medium": "medium",
+        "low": "low"
+      },
+      "verdict": {
+        "accepted": "accepted",
+        "rejected": "rejected",
+        "inconclusive": "inconclusive"
+      },
+      "outcome": {
+        "pass": "pass",
+        "fail": "fail"
       }
     },
     "audit": {
@@ -292,6 +303,27 @@
         "saved": "Limits saved. The next task this organization starts uses them.",
         "effective": "Effective limits",
         "effectiveCaption": "What this organization's tasks are held to: the plan, lowered by the limits above."
+      }
+    },
+    "decision": {
+      "comment": "Comment (optional)",
+      "approve": "Approve",
+      "reject": "Reject",
+      "recorded": "Approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "closed": {
+        "role": "Owners and admins decide.",
+        "administratorsOnly": "App administrators decide.",
+        "notAwaitingReview": "This Task does not wait for a decision."
+      },
+      "failure": {
+        "forbidden": "You may not decide this Task.",
+        "gone": "This Task is no longer available.",
+        "notWaiting": "This Task no longer waits for a decision.",
+        "conflict": "Another decision is in progress. Try again.",
+        "unavailable": "This deployment cannot record decisions.",
+        "unknown": "The decision was not recorded. Nothing changed."
       }
     }
   }

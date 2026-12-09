@@ -29,7 +29,7 @@
   <div class="flex flex-col gap-4 p-4 sm:gap-6 sm:p-6">
     <RunnerMetrics :overview="overview" />
 
-    <section class="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <section class="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="min-w-0 flex flex-col gap-4 sm:gap-6">
         <TaskTable
           ref="taskTable"
@@ -40,12 +40,7 @@
         <TaskTimeline :task="selectedTask" />
       </div>
 
-      <TaskInspector
-        :task="selectedTask"
-        :pending="decisionPending"
-        :error="decisionError"
-        @decide="recordDecision"
-      />
+      <TaskInspector :task-id="selectedId" />
     </section>
   </div>
 
@@ -93,8 +88,6 @@ onBeforeUnmount(() => {
   if (clockTimer) clearInterval(clockTimer);
 });
 
-const decisionPending = ref(false);
-const decisionError = ref<string>();
 const createPending = ref(false);
 const createError = ref<string>();
 const newTaskOpen = ref(false);
@@ -124,36 +117,6 @@ async function createTask(request: NewTaskRequest): Promise<void> {
     createError.value = t('dashboard.newTask.failed');
   } finally {
     createPending.value = false;
-  }
-}
-
-/**
- * Records a human decision on the selected task.
- *
- * Nothing is written into the cache here: the decision lands in the store, and the store is what
- * `/api/events` pushes back, so the board updates from the same source every other client sees
- * rather than from an optimistic guess this page made about what the server did.
- */
-async function recordDecision(decision: {
-  decision: 'approved' | 'rejected';
-  comment: string;
-}): Promise<void> {
-  const task = selectedTask.value;
-  if (!task || decisionPending.value) return;
-  decisionPending.value = true;
-  decisionError.value = undefined;
-  try {
-    await $orpc.approvals.decide({
-      taskId: task.id,
-      decision: decision.decision,
-      ...(decision.comment === '' ? {} : { comment: decision.comment }),
-    });
-  } catch {
-    // The server's own text is untrusted input the page would render; the outcome is what the
-    // operator needs, and the trail carries the rest.
-    decisionError.value = t('dashboard.inspector.approval.failed');
-  } finally {
-    decisionPending.value = false;
   }
 }
 

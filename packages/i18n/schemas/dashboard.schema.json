@@ -187,40 +187,73 @@
             "summary": {
               "type": "string"
             },
+            "findings": {
+              "type": "string"
+            },
+            "checks": {
+              "type": "string"
+            },
+            "log": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string"
+            },
+            "pullRequest": {
+              "type": "string"
+            },
+            "issue": {
+              "type": "string"
+            },
+            "duration": {
+              "type": "string"
+            },
             "emptyTitle": {
               "type": "string"
             },
             "emptyBody": {
               "type": "string"
             },
-            "approval": {
+            "severity": {
               "type": "object",
               "properties": {
-                "title": {
+                "critical": {
                   "type": "string"
                 },
-                "body": {
+                "high": {
                   "type": "string"
                 },
-                "comment": {
+                "medium": {
                   "type": "string"
                 },
-                "approve": {
+                "low": {
                   "type": "string"
-                },
-                "reject": {
-                  "type": "string"
-                },
-                "decided": {
-                  "type": "string"
-                },
-                "approved": {
+                }
+              },
+              "additionalProperties": false
+            },
+            "verdict": {
+              "type": "object",
+              "properties": {
+                "accepted": {
                   "type": "string"
                 },
                 "rejected": {
                   "type": "string"
                 },
-                "failed": {
+                "inconclusive": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "outcome": {
+              "type": "object",
+              "properties": {
+                "pass": {
+                  "type": "string"
+                },
+                "fail": {
                   "type": "string"
                 }
               },
@@ -878,6 +911,69 @@
                   "type": "string"
                 },
                 "effectiveCaption": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "decision": {
+          "type": "object",
+          "properties": {
+            "comment": {
+              "type": "string"
+            },
+            "approve": {
+              "type": "string"
+            },
+            "reject": {
+              "type": "string"
+            },
+            "recorded": {
+              "type": "string"
+            },
+            "approved": {
+              "type": "string"
+            },
+            "rejected": {
+              "type": "string"
+            },
+            "closed": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "administratorsOnly": {
+                  "type": "string"
+                },
+                "notAwaitingReview": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "failure": {
+              "type": "object",
+              "properties": {
+                "forbidden": {
+                  "type": "string"
+                },
+                "gone": {
+                  "type": "string"
+                },
+                "notWaiting": {
+                  "type": "string"
+                },
+                "conflict": {
+                  "type": "string"
+                },
+                "unavailable": {
+                  "type": "string"
+                },
+                "unknown": {
                   "type": "string"
                 }
               },

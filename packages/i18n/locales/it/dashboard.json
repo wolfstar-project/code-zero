@@ -58,21 +58,32 @@
       "attempts": "Tentativi",
       "tokens": "Token",
       "verified": "Verificato",
-      "yes": "SÌ",
-      "no": "NO",
-      "summary": "Riepilogo esecuzione",
+      "yes": "sì",
+      "no": "no",
+      "summary": "Riepilogo",
+      "findings": "Rilievi",
+      "checks": "Controlli",
+      "log": "Registro del task",
+      "mode": "Modalità {mode}",
+      "pullRequest": "pull request #{number}",
+      "issue": "issue #{number}",
+      "duration": "{seconds} s",
       "emptyTitle": "Nessun task selezionato",
-      "emptyBody": "Seleziona un record della coda per ispezionare evidenze e utilizzo.",
-      "approval": {
-        "title": "In attesa di te",
-        "body": "Questa esecuzione si è fermata per una decisione umana. Approvare registra chi ha deciso; non riavvia l'esecuzione.",
-        "comment": "Commento (facoltativo)",
-        "approve": "Approva",
-        "reject": "Rifiuta",
-        "decided": "Decisione",
-        "approved": "Approvata",
-        "rejected": "Rifiutata",
-        "failed": "La decisione non è stata registrata. Nulla è cambiato."
+      "emptyBody": "Seleziona un Task per vedere le sue evidenze e la sua decisione.",
+      "severity": {
+        "critical": "critica",
+        "high": "alta",
+        "medium": "media",
+        "low": "bassa"
+      },
+      "verdict": {
+        "accepted": "accettato",
+        "rejected": "rifiutato",
+        "inconclusive": "non conclusivo"
+      },
+      "outcome": {
+        "pass": "ok",
+        "fail": "ko"
       }
     },
     "audit": {
@@ -292,6 +303,27 @@
         "saved": "Limiti salvati. Il prossimo task di questa organizzazione li usa.",
         "effective": "Limiti effettivi",
         "effectiveCaption": "I limiti applicati ai task di questa organizzazione: il piano, abbassato dai limiti qui sopra."
+      }
+    },
+    "decision": {
+      "comment": "Commento (facoltativo)",
+      "approve": "Approva",
+      "reject": "Rifiuta",
+      "recorded": "Approvazione",
+      "approved": "Approvata",
+      "rejected": "Rifiutata",
+      "closed": {
+        "role": "Decidono i proprietari e gli amministratori.",
+        "administratorsOnly": "Decidono gli amministratori dell'app.",
+        "notAwaitingReview": "Questo Task non attende una decisione."
+      },
+      "failure": {
+        "forbidden": "Non puoi decidere questo Task.",
+        "gone": "Questo Task non è più disponibile.",
+        "notWaiting": "Questo Task non attende più una decisione.",
+        "conflict": "Un'altra decisione è in corso. Riprova.",
+        "unavailable": "Questa installazione non può registrare decisioni.",
+        "unknown": "La decisione non è stata registrata. Nulla è cambiato."
       }
     }
   }
