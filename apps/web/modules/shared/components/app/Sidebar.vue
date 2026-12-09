@@ -88,21 +88,25 @@
            menu upward. Language, theme and the build live in that menu and in Preferences. -->
       <div class="border-t border-line" :class="compact ? 'px-2 py-3' : 'p-2'">
         <ClientOnly>
-          <!-- Only rendered where the deployment enables organizations, as `/api/capabilities`
-               reports at runtime; the auth server enforces the same policy regardless. -->
+          <!-- Always there: Deployment settings live in this section, and a deployment without
+               Organizations (the default) has no other way in. The name shows only where
+               Organizations are on, as `/api/capabilities` reports at runtime; the auth server
+               enforces the same policy regardless. -->
           <NuxtLink
-            v-if="enableOrganizations && activeOrganization"
-            to="/organization/general"
+            :to="organizationLink"
             class="mb-1 flex items-center rounded-md text-xs transition hover:bg-raised max-md:h-11 md:h-9"
             :class="compact ? 'justify-center px-0' : 'gap-2.5 px-2'"
-            :title="compact ? activeOrganization.name : undefined"
+            :title="compact ? $t('dashboard.nav.organization') : undefined"
             :aria-label="compact ? $t('dashboard.nav.organization') : undefined"
             @click="open = false"
           >
             <Icon aria-hidden="true" class="h-4 w-4 shrink-0 text-muted" name="lucide:building-2" />
             <template v-if="!compact">
               <span class="text-muted font-600">{{ $t('dashboard.nav.organization') }}</span>
-              <span class="min-w-0 flex-1 truncate text-end font-650">
+              <span
+                v-if="enableOrganizations && activeOrganization"
+                class="min-w-0 flex-1 truncate text-end font-650"
+              >
                 {{ activeOrganization.name }}
               </span>
             </template>
@@ -162,6 +166,11 @@ const compact = computed(() => collapsed.value && !open.value);
 
 const capabilities = await useAuthCapabilities();
 const enableOrganizations = computed(() => capabilities.value.organizations);
+
+/** Without Organizations the section holds Deployment alone, so the link goes straight there. */
+const organizationLink = computed(() =>
+  enableOrganizations.value ? '/organization/general' : '/organization/deployment',
+);
 
 /**
  * The pages that exist. An entry earns its place when it has somewhere to go, so Tasks and

@@ -12,11 +12,9 @@ const PAGES = [
 ];
 
 const LOGIN_URL = /\/login/;
-const GENERAL_URL = /\/organization\/general$/;
 const PROFILE_URL = /\/settings\/profile$/;
 const SESSIONS_URL = /\/settings\/sessions$/;
 const DEPLOYMENT_URL = /\/organization\/deployment$/;
-const MEMBERS_URL = /\/organization\/members$/;
 const HOME_URL = /\/$/;
 const AUDIT_URL = /\/audit$/;
 
@@ -35,20 +33,32 @@ test.describe('Shell routes', () => {
   }) => {
     await mockAuthSession(page, true);
     await goto('/organization', { waitUntil: 'networkidle' });
-    await expect(page).toHaveURL(GENERAL_URL);
+    // The e2e deployment has Organizations off, so the section holds Deployment alone.
+    await expect(page).toHaveURL(DEPLOYMENT_URL);
 
     await goto('/settings', { waitUntil: 'networkidle' });
     await expect(page).toHaveURL(PROFILE_URL);
   });
 
-  test('moves between the Organization sections with the tabs', async ({ page, goto }) => {
+  test('offers Deployment alone when Organizations are off', async ({ page, goto }) => {
     await mockAuthSession(page, true);
-    await goto('/organization/general', { waitUntil: 'networkidle' });
+    await goto('/organization/deployment', { waitUntil: 'networkidle' });
 
-    await page.getByRole('tab', { name: 'Deployment' }).click();
+    await expect(page.getByRole('tab')).toHaveCount(1);
+    await expect(page.getByRole('tab', { name: 'Deployment' })).toBeVisible();
+
+    await goto('/organization/members', { waitUntil: 'networkidle' });
     await expect(page).toHaveURL(DEPLOYMENT_URL);
-    await page.getByRole('tab', { name: 'Members' }).click();
-    await expect(page).toHaveURL(MEMBERS_URL);
+  });
+
+  test('links the Organization section from the sidebar foot', async ({ page, goto }) => {
+    await mockAuthSession(page, true);
+    await goto('/', { waitUntil: 'networkidle' });
+
+    const link = page.getByRole('link', { name: 'Organization' });
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page).toHaveURL(DEPLOYMENT_URL);
   });
 
   test.describe('user settings', () => {
@@ -96,7 +106,7 @@ test.describe('Shell routes', () => {
 
       await page.keyboard.press('g');
       await page.keyboard.press('o');
-      await expect(page).toHaveURL(GENERAL_URL);
+      await expect(page).toHaveURL(DEPLOYMENT_URL);
     });
   });
 
@@ -128,14 +138,11 @@ test.describe('Shell routes', () => {
 
     test('gives the Organization tabs a 44 px touch target', async ({ page, goto }) => {
       await mockAuthSession(page, true);
-      await goto('/organization/general', { waitUntil: 'networkidle' });
+      await goto('/organization/deployment', { waitUntil: 'networkidle' });
 
-      const tabs = page.getByRole('tab');
-      expect(await tabs.count()).toBe(3);
-      for (let index = 0; index < 3; index += 1) {
-        const box = await tabs.nth(index).boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      }
+      const tab = page.getByRole('tab', { name: 'Deployment' });
+      const box = await tab.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     });
 
     test('gives the user settings close button, inputs and selects a 44 px target', async ({

@@ -11,20 +11,41 @@
 
 <script setup lang="ts">
 const SECTIONS = ['general', 'members', 'deployment'] as const;
+/** The sections that need Organizations; Deployment is the deployment's own. */
+const ORGANIZATION_SECTIONS: ReadonlySet<string> = new Set(['general', 'members']);
 type Section = (typeof SECTIONS)[number];
 
 const route = useRoute();
 const { t } = useI18n();
+const capabilities = await useAuthCapabilities();
+const enableOrganizations = computed(() => capabilities.value.organizations);
 
 const tabs = computed(() => [
-  { value: 'general', label: t('organizations.section.general') },
-  { value: 'members', label: t('organizations.section.members') },
+  ...(enableOrganizations.value
+    ? [
+        { value: 'general', label: t('organizations.section.general') },
+        { value: 'members', label: t('organizations.section.members') },
+      ]
+    : []),
   { value: 'deployment', label: t('organizations.section.deployment') },
 ]);
 
 function sectionOf(path: string): Section | undefined {
   return SECTIONS.find((candidate) => path.endsWith(`/organization/${candidate}`));
 }
+
+// Without Organizations, General and Members have nothing to show: send the reader to the one
+// section that does, so the bare `/organization` and `g o` land somewhere useful.
+watch(
+  () => route.path,
+  (path) => {
+    const current = sectionOf(path);
+    if (!enableOrganizations.value && current && ORGANIZATION_SECTIONS.has(current)) {
+      void navigateTo('/organization/deployment', { replace: true });
+    }
+  },
+  { immediate: true },
+);
 
 const section = computed<string | undefined>({
   get: () => sectionOf(route.path),
