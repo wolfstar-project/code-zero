@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import { now, redactSecrets, secretValuesFromEnvironment } from '@code-zero/shared';
+import type { InstallationChange } from '@code-zero/source-control';
 import { auditOnly, drainPlugin, enricherPlugin, auditEnricher } from 'evlog';
 import type { AuditFields, DrainFn, EvlogPlugin } from 'evlog';
 import { z } from 'zod';
@@ -318,6 +319,31 @@ export function webhookRefusalEvent(
     outcome: 'denied',
     reason: outcome.reason,
     target: { type: 'repository', id: outcome.repository },
+  };
+}
+
+const INSTALLATION_CHANGE_ACTIONS = {
+  Suspended: 'installation.suspended',
+  Unsuspended: 'installation.unsuspended',
+  Deleted: 'installation.deleted',
+} as const satisfies Record<InstallationChange['_tag'], string>;
+
+/**
+ * The record of a provider telling Code Zero that an Installation was suspended, unsuspended or
+ * deleted. The provider acted, so the actor is the webhook, like a refused delivery.
+ */
+export function installationChangeEvent(
+  change: InstallationChange,
+  at: string,
+  id: string,
+): AuditEvent {
+  return {
+    id,
+    occurredAt: at,
+    actor: { type: 'system', id: 'github-webhook' },
+    action: INSTALLATION_CHANGE_ACTIONS[change._tag],
+    outcome: 'success',
+    target: { type: 'installation', id: change.installationId },
   };
 }
 

@@ -2,7 +2,13 @@ import type { CheckResult, EvidenceBundle } from '@code-zero/shared';
 import { describe, expect, it } from 'vitest';
 
 import { reviewInputFromEvent } from '../input.js';
-import { checkConclusion, GitHubChecks, githubDeliveryScope, parseReviewEvent } from './github.js';
+import {
+  checkConclusion,
+  GitHubChecks,
+  githubDeliveryScope,
+  githubInstallationChange,
+  parseReviewEvent,
+} from './github.js';
 
 const repository = { name: 'app', owner: { login: 'acme' } };
 const pullRequest = {
@@ -511,5 +517,37 @@ describe('githubDeliveryScope', () => {
 
   it('answers null for a delivery that names no repository id', () => {
     expect(githubDeliveryScope({ installation: { id: 42 }, repository })).toBeNull();
+  });
+});
+
+const change = (action: string, id: unknown = 42) => ({ action, installation: { id } });
+
+describe('githubInstallationChange', () => {
+  it.each([
+    ['suspend', 'Suspended'],
+    ['unsuspend', 'Unsuspended'],
+    ['deleted', 'Deleted'],
+  ])('maps the %s action to %s', (action, tag) => {
+    expect(githubInstallationChange('installation', change(action))).toEqual({
+      _tag: tag,
+      installationId: '42',
+    });
+  });
+
+  it('answers null for the created action', () => {
+    expect(githubInstallationChange('installation', change('created'))).toBeNull();
+  });
+
+  it('answers null for another event', () => {
+    expect(githubInstallationChange('pull_request', change('deleted'))).toBeNull();
+  });
+
+  it.each([['x'], [0], [-1], [1.5], [null]])('answers null for the id %s', (id) => {
+    expect(githubInstallationChange('installation', change('deleted', id))).toBeNull();
+  });
+
+  it('answers null for a payload that is not an object', () => {
+    expect(githubInstallationChange('installation', 'deleted')).toBeNull();
+    expect(githubInstallationChange('installation', null)).toBeNull();
   });
 });

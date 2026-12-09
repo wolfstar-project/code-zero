@@ -59,6 +59,7 @@ export {
 export {
   auditLogDrain,
   auditLogPlugins,
+  installationChangeEvent,
   memoryWebhookRefusalClaims,
   MemoryAuditLogStore,
   PersistentAuditLogStore,

@@ -1,4 +1,11 @@
-import { githubTokenFromEnvironment, ingestWebhook, recordWebhookRefusal } from '@code-zero/api';
+import {
+  githubTokenFromEnvironment,
+  ingestWebhook,
+  installationChangeEvent,
+  recordWebhookRefusal,
+} from '@code-zero/api';
+import { removeInstallation, setInstallationSuspended } from '@code-zero/database';
+import { githubInstallationChange, githubProvider } from '@code-zero/source-control';
 
 /**
  * The production GitHub webhook entry point at `POST /webhooks/github`.
@@ -11,6 +18,11 @@ import { githubTokenFromEnvironment, ingestWebhook, recordWebhookRefusal } from 
  * duplicate run. Without a configured secret or checkout the route fails closed and ingests
  * nothing.
  *
+ * An `installation` delivery that suspends, unsuspends or deletes an Installation updates the
+ * Installation store and appends one audit record, when the installation service is on. It is
+ * verified before anything else and needs no checkout. An Installation the store does not hold
+ * changes nothing, records nothing and answers `accepted`, so the provider does not redeliver it.
+ *
  * On the managed cloud a delivery creates a Task only for a repository an Organization chose,
  * through an Installation it holds and that is not suspended. A self-hosted deployment keeps
  * running every delivery against its single checkout, `CODE_ZERO_CHECKOUT_PATH`.
@@ -18,6 +30,17 @@ import { githubTokenFromEnvironment, ingestWebhook, recordWebhookRefusal } from 
 export default defineEventHandler(async (event) => {
   const secret = githubWebhookSecretFromEnvironment(process.env);
   if (!secret) throw errors.misconfigured('GITHUB_WEBHOOK_SECRET');
+
+  const request = toWebRequest(event);
+  const body = await request.text();
+  const headers = Object.fromEntries(request.headers.entries());
+
+  if (headers['x-github-event'] === 'installation' && installationService()) {
+    const answer = await handleInstallationDelivery({ body, headers }, secret);
+    if (answer.status === 'rejected') setResponseStatus(event, 400);
+    return answer;
+  }
+
   const checkoutPath = checkoutPathFromEnvironment(process.env);
   if (!checkoutPath) throw errors.misconfigured('CODE_ZERO_CHECKOUT_PATH');
 
@@ -26,14 +49,10 @@ export default defineEventHandler(async (event) => {
   const policy = await deploymentRunPolicy();
   if (!policy.ok) throw errors.unavailable('The deployment settings are invalid');
 
-  const request = toWebRequest(event);
   let outcome;
   try {
     outcome = await ingestWebhook(
-      {
-        body: await request.text(),
-        headers: Object.fromEntries(request.headers.entries()),
-      },
+      { body, headers },
       {
         providers: [{ kind: 'github', secret }],
         checkoutPath,
@@ -78,3 +97,47 @@ export default defineEventHandler(async (event) => {
   }
   return { status: 'accepted', taskId: outcome.result.id };
 });
+
+/**
+ * Apply a verified `installation` delivery. A bad signature or body is `rejected`; a change that
+ * the store did not hold is accepted and recorded nowhere, so no Installation of another
+ * deployment, and no redelivery, leaves a record or fails the delivery.
+ */
+async function handleInstallationDelivery(
+  delivery: { readonly body: string; readonly headers: Record<string, string> },
+  secret: string,
+): Promise<{ status: 'rejected' | 'ignored' | 'accepted'; reason?: string }> {
+  if (!githubProvider.verifyWebhook(delivery, secret)) return { status: 'rejected' };
+  let payload: unknown;
+  try {
+    payload = JSON.parse(delivery.body);
+  } catch {
+    // A signed body that is not JSON is a sender fault; the answer is the same as a bad signature.
+    return { status: 'rejected' };
+  }
+  const change = githubInstallationChange('installation', payload);
+  if (!change) return { status: 'ignored', reason: 'No Installation change in this event' };
+
+  try {
+    const changed =
+      change._tag === 'Deleted'
+        ? await removeInstallation(database(), 'github', change.installationId)
+        : await setInstallationSuspended(
+            database(),
+            'github',
+            change.installationId,
+            change._tag === 'Suspended',
+          );
+    if (changed)
+      await auditLogStore.append(
+        installationChangeEvent(
+          change,
+          new Date().toISOString(),
+          `audit_${globalThis.crypto.randomUUID()}`,
+        ),
+      );
+  } catch (error) {
+    throw errors.internal(error);
+  }
+  return { status: 'accepted' };
+}

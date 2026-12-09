@@ -36,6 +36,8 @@ export {
   checkConclusion,
   GitHubChecks,
   githubDeliveryScope,
+  githubInstallationChange,
+  type InstallationChange,
   githubProvider,
   parseReviewEvent,
   supportedEvents,
