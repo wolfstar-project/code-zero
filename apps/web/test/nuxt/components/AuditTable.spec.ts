@@ -53,7 +53,7 @@ describe('AuditTable', () => {
   it('says which trail vouches for each row', async () => {
     const wrapper = await mountSuspended(AuditTable, { props: { rows: RECORDED } });
 
-    expect(wrapper.text()).toContain('Control plane');
+    expect(wrapper.text()).toContain('Code Zero');
     expect(wrapper.text()).toContain('Authentication');
   });
 

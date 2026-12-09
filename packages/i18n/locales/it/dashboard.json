@@ -2,7 +2,7 @@
   "$schema": "../../schemas/dashboard.schema.json",
   "dashboard": {
     "header": {
-      "title": "Piano di controllo",
+      "title": "Inbox",
       "live": "In diretta",
       "stale": "Non aggiornato",
       "liveAria": "Aggiornamenti in tempo reale connessi",
@@ -30,7 +30,7 @@
     },
     "queue": {
       "title": "Coda task",
-      "caption": "Task noti al piano di controllo.",
+      "caption": "Task noti a Code Zero.",
       "columns": {
         "id": "ID",
         "repository": "Repository",
@@ -81,7 +81,7 @@
       },
       "table": {
         "title": "Azioni registrate",
-        "caption": "Azioni registrate dal piano di controllo e dall’autenticazione.",
+        "caption": "Azioni registrate da Code Zero e dall’autenticazione.",
         "columns": {
           "time": "Data e ora",
           "source": "Sorgente",
@@ -96,7 +96,7 @@
         "emptyBody": "Invii di task, decisioni di approvazione e accessi compariranno qui man mano che avvengono."
       },
       "source": {
-        "controlPlane": "Piano di controllo",
+        "controlPlane": "Code Zero",
         "authentication": "Autenticazione"
       },
       "outcome": {
@@ -113,16 +113,14 @@
       },
       "authNotice": {
         "forbidden": "Gli eventi di autenticazione non sono elencati: per leggerli occorre essere proprietario o amministratore delle organizzazioni a cui appartiene questo account.",
-        "generic": "Gli eventi di autenticazione non sono momentaneamente disponibili; il registro del piano di controllo è completo."
+        "generic": "Gli eventi di autenticazione non sono momentaneamente disponibili; il registro di Code Zero è completo."
       }
     },
     "shortcuts": {
       "title": "Scorciatoie da tastiera",
       "hint": "Le scorciatoie sono ignorate mentre scrivi in un campo.",
       "inbox": "Vai a Inbox",
-      "inboxAlias": "Vai a Inbox (seconda scorciatoia)",
       "audit": "Vai al registro di audit",
-      "auditAlias": "Vai al registro di audit (seconda scorciatoia)",
       "organization": "Vai a Organizzazione",
       "sidebar": "Comprimi o espandi la barra laterale",
       "help": "Mostra questo elenco",
@@ -141,7 +139,7 @@
       "trigger": "Innesco",
       "feedback": "Commento di revisione",
       "submit": "Metti in coda",
-      "note": "L'esecuzione parte quando il control plane ha capacità.",
+      "note": "Il Task parte quando un runner ha capacità.",
       "failed": "Task non creato. Controlla il percorso, la modalità e cosa consentono le tue credenziali.",
       "modes": {
         "observe": "Observe — ispeziona e riporta",

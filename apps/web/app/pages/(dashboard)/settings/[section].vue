@@ -21,6 +21,7 @@ import {
   overlayReturnPath,
   parseUserSettingsSection,
   userSettingsSections,
+  type UserSettingsSection,
 } from '../../../../modules/shared/utils/navigation';
 
 /**
@@ -36,9 +37,16 @@ const route = useRoute();
 const { t } = useI18n();
 const capabilities = await useAuthCapabilities();
 
-const tabs = computed(() =>
-  userSettingsSections.map((value) => ({ value, label: t(`auth.settings.tabs.${value}`) })),
-);
+// Static keys, one per section: the i18n report cannot follow a key built from a template string.
+const tabs = computed(() => {
+  const labels: Record<UserSettingsSection, string> = {
+    profile: t('auth.settings.tabs.profile'),
+    security: t('auth.settings.tabs.security'),
+    sessions: t('auth.settings.tabs.sessions'),
+    preferences: t('auth.settings.tabs.preferences'),
+  };
+  return userSettingsSections.map((value) => ({ value, label: labels[value] }));
+});
 
 const current = computed(() =>
   parseUserSettingsSection((route.params as Record<string, unknown>).section),

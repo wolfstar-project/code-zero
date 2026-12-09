@@ -2,7 +2,7 @@
   "$schema": "../../schemas/dashboard.schema.json",
   "dashboard": {
     "header": {
-      "title": "Control Plane",
+      "title": "Inbox",
       "live": "Live",
       "stale": "Stale",
       "liveAria": "Live updates connected",
@@ -30,7 +30,7 @@
     },
     "queue": {
       "title": "Task queue",
-      "caption": "Tasks known to the control plane.",
+      "caption": "Tasks known to Code Zero.",
       "columns": {
         "id": "ID",
         "repository": "Repository",
@@ -77,11 +77,11 @@
     },
     "audit": {
       "header": {
-        "title": "Audit Log"
+        "title": "Audit log"
       },
       "table": {
         "title": "Recorded actions",
-        "caption": "Actions recorded by the control plane and by authentication.",
+        "caption": "Actions recorded by Code Zero and by authentication.",
         "columns": {
           "time": "Time",
           "source": "Source",
@@ -96,7 +96,7 @@
         "emptyBody": "Task submissions, approval decisions, and sign-ins appear here as they are made."
       },
       "source": {
-        "controlPlane": "Control plane",
+        "controlPlane": "Code Zero",
         "authentication": "Authentication"
       },
       "outcome": {
@@ -113,16 +113,14 @@
       },
       "authNotice": {
         "forbidden": "Authentication events are not listed: reading them requires owning or administering the organizations this account belongs to.",
-        "generic": "Authentication events are temporarily unavailable; the control-plane trail is complete."
+        "generic": "Authentication events are temporarily unavailable; the Code Zero trail is complete."
       }
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
       "hint": "Shortcuts are ignored while you are typing in a field.",
       "inbox": "Go to Inbox",
-      "inboxAlias": "Go to Inbox (second shortcut)",
       "audit": "Go to Audit log",
-      "auditAlias": "Go to Audit log (second shortcut)",
       "organization": "Go to Organization",
       "sidebar": "Collapse or expand the sidebar",
       "help": "Show this list",
@@ -141,7 +139,7 @@
       "trigger": "Trigger",
       "feedback": "Review feedback",
       "submit": "Queue task",
-      "note": "The run starts once the control plane has capacity.",
+      "note": "The Task starts once a runner has capacity.",
       "failed": "The task was not created. Check the path, the mode, and what your credentials allow.",
       "modes": {
         "observe": "Observe — inspect and report",
