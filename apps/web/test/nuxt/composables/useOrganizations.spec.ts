@@ -2,7 +2,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { useQueryClient } from '@tanstack/vue-query';
 import { clearNuxtState } from 'nuxt/app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 
 import { useOrganizations } from '../../../modules/organizations/composables/useOrganizations.js';
 
@@ -13,6 +13,12 @@ const list = vi.fn<() => Promise<{ data: unknown[] }>>();
 const setActive = vi.fn<(input: { organizationId: string }) => Promise<{ data: unknown }>>();
 const listMembers = vi.fn<() => Promise<{ data: { members: unknown[] } }>>();
 const getActiveMember = vi.fn<() => Promise<{ data: { role: string } }>>();
+
+const session = vi.hoisted(() => ({ activeOrganizationId: null as string | null }));
+
+mockNuxtImport('useUserSession', () => () => ({
+  session: ref({ activeOrganizationId: session.activeOrganizationId }),
+}));
 
 mockNuxtImport('useAuthClient', () => () => ({
   organization: { list, setActive, listMembers, getActiveMember },
@@ -47,6 +53,7 @@ async function mountHost() {
 describe('useOrganizations', () => {
   beforeEach(() => {
     clearNuxtState();
+    session.activeOrganizationId = null;
     list.mockReset().mockResolvedValue({ data: [ACME, NORTHWIND] });
     setActive
       .mockReset()
@@ -65,6 +72,27 @@ describe('useOrganizations', () => {
     expect(setActive).toHaveBeenCalledWith({ organizationId: ACME.id });
     expect(organizations.activeOrganization.value?.id).toBe(ACME.id);
     expect(queryClient.getQueryData(OVERVIEW_KEY)).toEqual(OVERVIEW);
+  });
+
+  it("keeps the session's active Organization after a reload instead of picking the first", async () => {
+    session.activeOrganizationId = NORTHWIND.id;
+    const { organizations } = await mountHost();
+
+    await organizations.refresh();
+
+    expect(setActive).not.toHaveBeenCalled();
+    expect(organizations.activeOrganization.value?.id).toBe(NORTHWIND.id);
+    expect(listMembers).toHaveBeenCalled();
+    expect(getActiveMember).toHaveBeenCalled();
+  });
+
+  it('falls back to the first Organization when the session names one that is gone', async () => {
+    session.activeOrganizationId = 'org_removed';
+    const { organizations } = await mountHost();
+
+    await organizations.refresh();
+
+    expect(setActive).toHaveBeenCalledWith({ organizationId: ACME.id });
   });
 
   it('drops every cached read at once when the Member switches Organization', async () => {
