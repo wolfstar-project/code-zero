@@ -13,6 +13,27 @@ test.describe('Authentication', () => {
     await expect(page.getByRole('heading', { name: 'Sign in', level: 1 })).toBeVisible();
   });
 
+  test('returns to the install callback with its query after sign-in', async ({ page, goto }) => {
+    // The account has to exist before the visitor signs in; the session cookie is then dropped.
+    await mockAuthSession(page, true);
+    await mockAuthSession(page, false);
+    const callback =
+      '/onboarding/github/callback?installation_id=1&code=c&state=s&setup_action=install';
+
+    await goto(callback, { waitUntil: 'networkidle' });
+
+    await expect(page).toHaveURL(LOGIN_URL);
+    await page.getByLabel('Email').fill('e2e-operator@example.test');
+    await page.getByLabel('Password').fill('e2e-test-password-not-a-secret');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/onboarding/github/callback' &&
+        url.search === callback.slice(callback.indexOf('?')),
+    );
+  });
+
   test('keeps an authenticated visitor off the login page', async ({ page, goto }) => {
     await mockAuthSession(page, true);
 
@@ -27,7 +48,7 @@ test.describe('Authentication', () => {
 
     await goto('/', { waitUntil: 'networkidle' });
 
-    await expect(page.getByText('Operator')).toBeVisible();
+    await expect(page.getByText('Operator', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   });
 

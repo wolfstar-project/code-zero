@@ -1,12 +1,13 @@
 import { OpenAPIHandler } from '@orpc/openapi/fetch';
 import { createRouterClient } from '@orpc/server';
 import { createRequestLogger, initLogger, mockAudit, type MockAudit } from 'evlog';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Principal } from '../access.js';
 import { MemoryTaskStore } from '../control-plane.js';
 import {
   createInstallationState,
+  InstallationConfigurationError,
   InstallationVerificationError,
   type InstallationProvider,
   type InstallationService,
@@ -343,6 +344,51 @@ describe('installations.complete', () => {
     await attached(result);
 
     expect(result.memory.installations).toHaveLength(1);
+  });
+
+  it('answers a server error, not a refusal, when the provider configuration is wrong', async () => {
+    const result = setup();
+    const provider: InstallationProvider = {
+      ...fakeProvider(),
+      verify: () =>
+        Promise.reject(new InstallationConfigurationError('the client secret is wrong')),
+    };
+    const token = await result.state.sign({ userId: 'usr_1', organizationId: 'org-a' });
+
+    const error = await instrumented(() =>
+      result.client(session(), { ...result.installations, provider }).installations.complete({
+        state: token,
+        installationId: '1001',
+        code: 'good-code',
+      }),
+    ).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
+    expect(String(error)).not.toContain('client secret');
+    expect(result.memory.installations).toEqual([]);
+  });
+
+  it('refuses an installation id that is not a bounded number, without asking the provider', async () => {
+    const result = setup();
+    const verify = vi.fn<InstallationProvider['verify']>();
+    const provider: InstallationProvider = { ...fakeProvider(), verify };
+    const token = await result.state.sign({ userId: 'usr_1', organizationId: 'org-a' });
+
+    for (const installationId of ['42/../1', '1e3', '0', '123456789012345678901']) {
+      await expect(
+        instrumented(() =>
+          result.client(session(), { ...result.installations, provider }).installations.complete({
+            state: token,
+            installationId,
+            code: 'good-code',
+          }),
+        ),
+      ).rejects.toThrow(INVALID_INPUT);
+    }
+    expect(verify).not.toHaveBeenCalled();
   });
 
   it('refuses a person who stopped managing the organization after starting', async () => {

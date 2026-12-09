@@ -59,6 +59,7 @@ export {
 export {
   auditLogDrain,
   auditLogPlugins,
+  installationChangeEvent,
   memoryWebhookRefusalClaims,
   MemoryAuditLogStore,
   PersistentAuditLogStore,
@@ -99,6 +100,7 @@ export type {
 } from './repositories.js';
 export {
   createInstallationState,
+  InstallationConfigurationError,
   InstallationVerificationError,
   type InstallationProvider,
   type InstallationService,

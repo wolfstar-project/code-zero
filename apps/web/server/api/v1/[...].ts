@@ -44,6 +44,8 @@ const handler = new OpenAPIHandler(rpcRouter, {
 export default defineEventHandler(async (event) => {
   const request = toWebRequest(event);
   try {
+    // Absent while the GitHub App is not configured: `installations.*` then answer NOT_IMPLEMENTED.
+    const installations = installationService();
     const { matched, response } = await handler.handle(request, {
       prefix: '/api/v1',
       context: {
@@ -52,6 +54,7 @@ export default defineEventHandler(async (event) => {
         }),
         auditLog: auditLogStore,
         settings: await settingsAuthority(),
+        ...(installations === undefined ? {} : { installations }),
       },
     });
     if (matched) return response;

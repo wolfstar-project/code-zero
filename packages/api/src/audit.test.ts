@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   auditListInput,
   auditLogDrain,
+  installationChangeEvent,
   MemoryAuditLogStore,
   memoryWebhookRefusalClaims,
   PersistentAuditLogStore,
@@ -517,5 +518,24 @@ describe('recordWebhookRefusal', () => {
     await expect(record(NOT_CHOSEN, T0)).rejects.toThrow('storage unavailable');
     await expect(record(NOT_CHOSEN, later(1))).resolves.toEqual({ _tag: 'Recorded' });
     expect((await memory.list()).events).toHaveLength(1);
+  });
+});
+
+describe('installationChangeEvent', () => {
+  const at = '2026-12-09T10:00:00.000Z';
+
+  it.each([
+    ['Suspended', 'installation.suspended'],
+    ['Unsuspended', 'installation.unsuspended'],
+    ['Deleted', 'installation.deleted'],
+  ] as const)('records %s as a system success on the Installation', (tag, action) => {
+    expect(installationChangeEvent({ _tag: tag, installationId: '42' }, at, 'audit_1')).toEqual({
+      id: 'audit_1',
+      occurredAt: at,
+      actor: { type: 'system', id: 'github-webhook' },
+      action,
+      outcome: 'success',
+      target: { type: 'installation', id: '42' },
+    });
   });
 });

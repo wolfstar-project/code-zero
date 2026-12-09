@@ -257,6 +257,9 @@ importers:
       '@code-zero/database':
         specifier: workspace:*
         version: 0.4.0
+      '@code-zero/forge':
+        specifier: workspace:*
+        version: 0.4.0
       '@code-zero/i18n':
         specifier: workspace:*
         version: 0.3.0

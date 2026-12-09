@@ -70,3 +70,11 @@ export {
   type IssuePullRequestOutcome,
   type IssuePullRequestRequest,
 } from './issue-to-pr.js';
+export {
+  githubAppInstallations,
+  type GithubAppInstallations,
+  type GithubAppInstallationsOptions,
+  type InstallationClaim,
+  type InstallationRepository,
+  type InstalledAccount,
+} from './installations.js';

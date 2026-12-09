@@ -20,6 +20,11 @@
     "MAIL_PROVIDER": "cloudflare",
     "MAIL_FROM": "noreply@code-zero.dev",
   },
+  // Secrets, set with `wrangler secret put <NAME>` and never written here: NUXT_BETTER_AUTH_SECRET,
+  // the model provider's key, GITHUB_WEBHOOK_SECRET, and the GitHub App installation service's
+  // GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and
+  // ONBOARDING_STATE_SECRET. GITHUB_APP_SLUG is not a secret: add it to `vars` once the App exists.
+  // The installation service stays off until all six are set.
   "send_email": [
     // Transactional mail (verification, password reset, invitations) with no API key to manage.
     { "name": "EMAIL" },

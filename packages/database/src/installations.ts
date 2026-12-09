@@ -1,11 +1,11 @@
-import { and, asc, eq, getTableColumns } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, isNotNull, isNull } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 
 import type { Schema } from './schema/index.js';
 import { forgeInstallation, organizationRepository } from './schema/installation.js';
 
 /** Any Drizzle Postgres client opened on this package's schema, as `settings.ts` accepts one. */
-type InstallationDatabase = PgDatabase<PgQueryResultHKT, Schema>;
+export type InstallationDatabase = PgDatabase<PgQueryResultHKT, Schema>;
 
 /** The modes an organization's repository may be selected with: the two that cannot write. */
 export type OrganizationRepositoryMode = 'observe' | 'suggest';
@@ -177,12 +177,66 @@ export async function listInstallations(
   return rows.map(toInstallation);
 }
 
+/** The installation, only when it belongs to the organization asking; null otherwise. */
+export async function findInstallation(
+  database: InstallationDatabase,
+  organizationId: string,
+  id: string,
+): Promise<InstallationRecord | null> {
+  const [row] = await database
+    .select()
+    .from(forgeInstallation)
+    .where(and(eq(forgeInstallation.id, id), eq(forgeInstallation.organizationId, organizationId)))
+    .limit(1);
+  return row ? toInstallation(row) : null;
+}
+
+/**
+ * The installation named by the provider's own coordinates, whichever organization holds it; null
+ * when nobody attached it. For the provider's webhook, which knows no organization.
+ */
+export async function findInstallationByExternalId(
+  database: InstallationDatabase,
+  provider: string,
+  externalId: string,
+): Promise<InstallationRecord | null> {
+  const [row] = await database
+    .select()
+    .from(forgeInstallation)
+    .where(
+      and(eq(forgeInstallation.provider, provider), eq(forgeInstallation.externalId, externalId)),
+    )
+    .limit(1);
+  return row ? toInstallation(row) : null;
+}
+
+/**
+ * Remove an installation the provider reports deleted, with every repository selected through it.
+ *
+ * Keyed by the provider's coordinates, as `setInstallationSuspended` is. The foreign key cascades
+ * to `organization_repository`. Returns whether a row was found.
+ */
+export async function removeInstallation(
+  database: InstallationDatabase,
+  provider: string,
+  externalId: string,
+): Promise<boolean> {
+  const rows = await database
+    .delete(forgeInstallation)
+    .where(
+      and(eq(forgeInstallation.provider, provider), eq(forgeInstallation.externalId, externalId)),
+    )
+    .returning({ id: forgeInstallation.id });
+  return rows.length > 0;
+}
+
 /**
  * Record that the provider suspended or resumed an installation.
  *
  * Keyed by the provider's coordinates, not the row id, because the provider's webhook names an
- * installation by its own id. Returns whether a row was found: a webhook for an installation nobody
- * attached is expected and is not an error.
+ * installation by its own id. Returns whether the state changed. A repeat of the same report, or a
+ * report for an installation nobody attached, changes nothing: it keeps the first suspension time
+ * and answers false, and neither is an error.
  */
 export async function setInstallationSuspended(
   database: InstallationDatabase,
@@ -194,7 +248,13 @@ export async function setInstallationSuspended(
     .update(forgeInstallation)
     .set({ suspendedAt: suspended ? new Date() : null, updatedAt: new Date() })
     .where(
-      and(eq(forgeInstallation.provider, provider), eq(forgeInstallation.externalId, externalId)),
+      and(
+        eq(forgeInstallation.provider, provider),
+        eq(forgeInstallation.externalId, externalId),
+        suspended
+          ? isNull(forgeInstallation.suspendedAt)
+          : isNotNull(forgeInstallation.suspendedAt),
+      ),
     )
     .returning({ id: forgeInstallation.id });
   return rows.length > 0;

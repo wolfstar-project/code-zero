@@ -1,0 +1,589 @@
+import type { DashboardOverview, TaskDetail, TaskFileChange } from '@code-zero/api';
+import type { CheckKind, Finding, RunMode, Verdict } from '@code-zero/shared';
+import { RPCSerializer } from '@orpc/client';
+import type { Page, Route } from '@playwright/test';
+
+import type { DashboardCapabilities } from '../../../shared/types/capabilities.js';
+
+export type DashboardScenario = 'busy' | 'empty' | 'member';
+
+/** The Task the Dashboard lists first in the `busy` and `member` scenarios. */
+export const BUSY_FIRST_ID = 'task-0001';
+
+/** The Organization and the Member the Better Auth reads answer with. */
+const ORGANIZATION = { id: 'org-acme', name: 'Acme', slug: 'acme', logo: null } as const;
+const MEMBER_ID = 'member-e2e';
+
+type DashboardTask = DashboardOverview['tasks'][number];
+type Check = {
+  readonly kind: CheckKind | null;
+  readonly command: string;
+  readonly exitCode: number;
+};
+
+/** What differs between Tasks; everything else is derived, so a Task stays one readable line. */
+interface TaskSpec {
+  readonly status: DashboardTask['status'];
+  readonly repository: string;
+  readonly mode?: RunMode;
+  readonly subject?: 'pull-request' | 'issue';
+  readonly verdict?: Verdict;
+  readonly checks?: readonly Check[];
+  readonly changes?: readonly TaskFileChange[];
+  readonly approved?: 'approved' | 'rejected';
+  /** A Task stored before plan 2A: no Mode, no subject, no locations, no Check kinds. */
+  readonly legacy?: true;
+}
+
+const PASS_ALL: readonly Check[] = [
+  { kind: 'lint', command: 'aube run lint', exitCode: 0 },
+  { kind: 'typecheck', command: 'aube run typecheck', exitCode: 0 },
+  { kind: 'test', command: 'aube test', exitCode: 0 },
+];
+const FAIL_TEST: readonly Check[] = [
+  { kind: 'lint', command: 'aube run lint', exitCode: 0 },
+  { kind: 'test', command: 'aube test', exitCode: 1 },
+];
+
+const FIX_RETRY: TaskFileChange[] = [
+  {
+    _tag: 'Modified',
+    path: 'src/retry.ts',
+    before: 'export const attempts = 1;\n',
+    after: 'export const attempts = 3;\n',
+  },
+];
+const FIX_AND_TEST: TaskFileChange[] = [
+  ...FIX_RETRY,
+  {
+    _tag: 'Added',
+    path: 'src/retry.test.ts',
+    after: "import { attempts } from './retry';\nexpect(attempts).toBe(3);\n",
+  },
+];
+
+/**
+ * The 23 Tasks of the busy Dashboard, newest first.
+ *
+ * Task 1 is `inconclusive`: plan 2A stops such a Task at `needs-human` before any write, so it has
+ * no Checks and no file changes. Tasks 1 to 3 wait for a decision (three `needs-human` without an
+ * Approval). Task 23 is the legacy Task.
+ */
+const TASK_SPECS: readonly TaskSpec[] = [
+  {
+    status: 'needs-human',
+    repository: 'acme/web',
+    mode: 'observe',
+    subject: 'pull-request',
+    verdict: 'inconclusive',
+  },
+  {
+    status: 'needs-human',
+    repository: 'acme/api',
+    mode: 'fix',
+    subject: 'pull-request',
+    verdict: 'accepted',
+    checks: FAIL_TEST,
+    changes: FIX_AND_TEST,
+  },
+  {
+    status: 'needs-human',
+    repository: 'acme/billing',
+    mode: 'suggest',
+    subject: 'issue',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    changes: FIX_RETRY,
+  },
+  { status: 'running', repository: 'acme/web', mode: 'fix', subject: 'pull-request' },
+  { status: 'running', repository: 'northwind/docs', mode: 'autonomous', subject: 'issue' },
+  { status: 'queued', repository: 'acme/api', mode: 'observe', subject: 'pull-request' },
+  { status: 'queued', repository: 'northwind/site', mode: 'suggest', subject: 'pull-request' },
+  {
+    status: 'completed',
+    repository: 'acme/web',
+    mode: 'fix',
+    subject: 'pull-request',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    changes: FIX_RETRY,
+    approved: 'approved',
+  },
+  {
+    status: 'completed',
+    repository: 'acme/api',
+    mode: 'autonomous',
+    subject: 'issue',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    changes: FIX_AND_TEST,
+  },
+  {
+    status: 'completed',
+    repository: 'acme/billing',
+    mode: 'observe',
+    subject: 'pull-request',
+    verdict: 'rejected',
+  },
+  {
+    status: 'failed',
+    repository: 'northwind/docs',
+    mode: 'fix',
+    subject: 'pull-request',
+    verdict: 'accepted',
+    checks: FAIL_TEST,
+  },
+  {
+    status: 'completed',
+    repository: 'northwind/site',
+    mode: 'suggest',
+    subject: 'pull-request',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    changes: FIX_RETRY,
+    approved: 'rejected',
+  },
+  {
+    status: 'completed',
+    repository: 'acme/web',
+    mode: 'observe',
+    subject: 'pull-request',
+    verdict: 'rejected',
+  },
+  {
+    status: 'completed',
+    repository: 'acme/api',
+    mode: 'fix',
+    subject: 'pull-request',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    changes: FIX_RETRY,
+    approved: 'approved',
+  },
+  { status: 'failed', repository: 'acme/billing', mode: 'autonomous', subject: 'issue' },
+  {
+    status: 'completed',
+    repository: 'northwind/docs',
+    mode: 'suggest',
+    subject: 'issue',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    changes: FIX_RETRY,
+  },
+  {
+    status: 'completed',
+    repository: 'acme/web',
+    mode: 'observe',
+    subject: 'pull-request',
+    verdict: 'rejected',
+  },
+  {
+    status: 'completed',
+    repository: 'acme/api',
+    mode: 'fix',
+    subject: 'pull-request',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    changes: FIX_AND_TEST,
+  },
+  {
+    status: 'completed',
+    repository: 'northwind/site',
+    mode: 'autonomous',
+    subject: 'pull-request',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    changes: FIX_RETRY,
+  },
+  {
+    status: 'failed',
+    repository: 'acme/web',
+    mode: 'fix',
+    subject: 'pull-request',
+    verdict: 'accepted',
+    checks: FAIL_TEST,
+  },
+  {
+    status: 'completed',
+    repository: 'acme/billing',
+    mode: 'suggest',
+    subject: 'pull-request',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    changes: FIX_RETRY,
+  },
+  {
+    status: 'completed',
+    repository: 'acme/api',
+    mode: 'observe',
+    subject: 'issue',
+    verdict: 'rejected',
+  },
+  {
+    status: 'completed',
+    repository: 'northwind/docs',
+    verdict: 'accepted',
+    checks: PASS_ALL,
+    legacy: true,
+  },
+];
+
+const MINUTE_MS = 60_000;
+
+/** The Tasks as the API stores them; `scenarioDetail` widens them, `scenarioOverview` lists them. */
+function buildTasks(now: Date): DashboardTask[] {
+  return TASK_SPECS.map((spec, index) => buildTask(spec, index + 1, now));
+}
+
+function taskId(position: number): string {
+  return `task-${String(position).padStart(4, '0')}`;
+}
+
+function buildTask(spec: TaskSpec, position: number, now: Date): DashboardTask {
+  const id = taskId(position);
+  const updatedAt = new Date(now.getTime() - position * 7 * MINUTE_MS);
+  const createdAt = new Date(updatedAt.getTime() - 12 * MINUTE_MS);
+  const iso = (offsetMinutes: number): string =>
+    new Date(createdAt.getTime() + offsetMinutes * MINUTE_MS).toISOString();
+  const [owner = 'acme', repo = 'web'] = spec.repository.split('/');
+  const number = 100 + position;
+  const finished =
+    spec.status === 'completed' || spec.status === 'failed' || spec.status === 'needs-human';
+
+  const events: DashboardTask['events'] = [
+    { state: 'queued', message: 'Task queued', timestamp: iso(0) },
+    ...(spec.status === 'queued'
+      ? []
+      : [{ state: 'discovering' as const, message: 'Reading the repository', timestamp: iso(2) }]),
+    ...(finished
+      ? [{ state: spec.status, message: terminalMessage(spec), timestamp: iso(12) }]
+      : []),
+  ];
+
+  const findings = spec.verdict === undefined ? [] : [finding(id, spec)];
+  const task: DashboardTask = {
+    id,
+    repository: spec.repository,
+    status: spec.status,
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+    events,
+    ...(spec.verdict === undefined || !finished
+      ? {}
+      : {
+          result: {
+            id,
+            state: spec.status,
+            verdict: spec.verdict,
+            verified: spec.status === 'completed' && spec.checks !== undefined,
+            findings,
+            changeRisk: spec.changes === undefined ? null : 'behavioral',
+            plan:
+              spec.changes === undefined ? [] : ['Raise the retry limit', 'Cover it with a test'],
+            acceptanceCriteria: [],
+            checks: (spec.checks ?? []).map((check) => ({
+              kind: spec.legacy === true ? null : check.kind,
+              command: check.command,
+              exitCode: check.exitCode,
+              stdout: check.exitCode === 0 ? 'ok\n' : '',
+              stderr: check.exitCode === 0 ? '' : '1 failed\n',
+              durationMs: 4_200,
+            })),
+            changedFiles: (spec.changes ?? []).map((change) => change.path),
+            attempts: 1,
+            events: [],
+            usage: {
+              modelCalls: 2,
+              inputTokens: 9_000 + position * 100,
+              outputTokens: 1_200,
+              totalTokens: 10_200 + position * 100,
+              latencyMs: 8_000,
+              costUsd: 0.12,
+              models: { 'claude-sonnet-5-5': 2 },
+            },
+            runner: {
+              kind: 'container',
+              isolated: true,
+              writable: spec.mode !== 'observe',
+              network: 'restricted',
+            },
+            summary: summaryFor(spec),
+          },
+        }),
+    ...(spec.approved === undefined
+      ? {}
+      : {
+          approval: {
+            decision: spec.approved,
+            actor: 'Operator',
+            comment: null,
+            decidedAt: iso(14),
+          },
+        }),
+    ...(spec.legacy === true || spec.mode === undefined ? {} : { mode: spec.mode }),
+    ...(spec.legacy === true || spec.subject === undefined
+      ? {}
+      : {
+          subject:
+            spec.subject === 'pull-request'
+              ? {
+                  _tag: 'PullRequest' as const,
+                  provider: 'github',
+                  owner,
+                  repo,
+                  number,
+                  details: {
+                    title: `Handle retries in ${repo}`,
+                    author: 'octo-dev',
+                    url: `https://github.com/${owner}/${repo}/pull/${number}`,
+                  },
+                }
+              : {
+                  _tag: 'Issue' as const,
+                  owner,
+                  repo,
+                  number,
+                  title: `Flaky ${repo} job needs a retry`,
+                  url: `https://github.com/${owner}/${repo}/issues/${number}`,
+                },
+        }),
+  };
+  // The counters in the overview read tokens off the result, so a task with no verdict has none.
+  return task;
+}
+
+function terminalMessage(spec: TaskSpec): string {
+  if (spec.status === 'needs-human') return 'Waiting for a human decision';
+  if (spec.status === 'failed') return 'A Check failed';
+  return 'Task completed';
+}
+
+function summaryFor(spec: TaskSpec): string {
+  if (spec.verdict === 'inconclusive') return 'The evidence cannot confirm or reject the claim.';
+  if (spec.verdict === 'rejected') return 'The claim is contradicted by the code.';
+  return 'The retry limit is too low.';
+}
+
+function finding(id: string, spec: TaskSpec): Finding {
+  const verdict = spec.verdict ?? 'accepted';
+  return {
+    id: `${id}-finding`,
+    title: 'Retry limit is too low',
+    explanation: 'A single attempt fails on a transient error.',
+    severity: 'medium',
+    confidence: 0.82,
+    valid: verdict === 'accepted',
+    evidence: ['src/retry.ts:1'],
+    files: ['src/retry.ts'],
+    // A rejected Finding keeps no location; a legacy Finding never had one.
+    location:
+      spec.legacy === true || verdict === 'rejected'
+        ? null
+        : { path: 'src/retry.ts', startLine: 1, endLine: 3 },
+    verdict,
+    rejectionReasons: verdict === 'accepted' ? [] : ['The cited code does not show the claim.'],
+  };
+}
+
+/** The Dashboard overview of a scenario, with its counters as the API derives them. */
+function scenarioOverview(scenario: DashboardScenario, now: Date): DashboardOverview {
+  if (scenario === 'empty')
+    return { tasks: [], active: 0, queued: 0, awaitingApproval: 0, totalTokens: 0, costUsd: 0 };
+  const tasks = buildTasks(now);
+  const count = (status: DashboardTask['status']): number =>
+    tasks.filter((task) => task.status === status).length;
+  return {
+    tasks,
+    active: count('running'),
+    queued: count('queued'),
+    awaitingApproval: tasks.filter(
+      (task) => task.status === 'needs-human' && task.approval === undefined,
+    ).length,
+    totalTokens: tasks.reduce((sum, task) => sum + (task.result?.usage.totalTokens ?? 0), 0),
+    costUsd: tasks.reduce((sum, task) => sum + (task.result?.usage.costUsd ?? 0), 0),
+  };
+}
+
+/**
+ * One Task as `tasks.get` answers it, or `undefined` for an id the scenario does not hold.
+ *
+ * Mirrors `toTaskDetail`: each Check carries its outcome (only exit code 0 passes), the lead
+ * Finding is the one that carries the verdict, and a member who is not an owner or admin may not
+ * decide.
+ */
+function scenarioDetail(
+  scenario: DashboardScenario,
+  id: string,
+  now: Date,
+): TaskDetail | undefined {
+  const task = buildTasks(now).find((candidate) => candidate.id === id);
+  if (scenario === 'empty' || task === undefined) return undefined;
+  const { result, ...summary } = task;
+  const fileChanges = TASK_SPECS.at(Number(id.slice(-4)) - 1)?.changes ?? [];
+  return {
+    ...summary,
+    ...(result === undefined
+      ? {}
+      : {
+          result: {
+            ...result,
+            checks: result.checks.map((check) => ({
+              ...check,
+              outcome: check.exitCode === 0 ? ('pass' as const) : ('fail' as const),
+            })),
+          },
+        }),
+    primaryFindingId:
+      result === undefined
+        ? null
+        : ((
+            result.findings.find((candidate) => candidate.verdict === result.verdict) ??
+            result.findings[0]
+          )?.id ?? null),
+    decision: decisionFor(scenario, task),
+    fileChanges: [...fileChanges],
+  };
+}
+
+function decisionFor(scenario: DashboardScenario, task: DashboardTask): TaskDetail['decision'] {
+  if (scenario === 'member') return { _tag: 'Closed', reason: 'role' };
+  if (task.approval !== undefined) return { _tag: 'Decided', approval: task.approval };
+  if (task.status !== 'needs-human') return { _tag: 'Closed', reason: 'not-awaiting-review' };
+  return { _tag: 'Open' };
+}
+
+/** What `/api/capabilities` answers: Organizations and the installation service are on. */
+function capabilities(): DashboardCapabilities {
+  return {
+    signup: true,
+    password: true,
+    passwordReset: false,
+    emailVerification: false,
+    magicLink: false,
+    passkey: false,
+    twoFactor: false,
+    twoFactorEmailOtp: false,
+    social: { github: false, gitlab: false, google: false },
+    organizations: true,
+    organizationCreation: true,
+    organizationInvitations: false,
+    invitations: false,
+    apiKeys: false,
+    deviceAuthorization: false,
+    sso: false,
+    scim: false,
+    infra: false,
+    installations: true,
+  };
+}
+
+const serializer = new RPCSerializer();
+const RPC_PREFIX = /^\/rpc\//u;
+
+function json(route: Route, body: unknown, status = 200): Promise<void> {
+  return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+}
+
+/** The oRPC RPC wire body of a procedure output. */
+function rpc(route: Route, output: unknown): Promise<void> {
+  const body = serializer.serialize(output);
+  // The serializer returns nothing for `undefined`; the client reads an empty body as `undefined`.
+  return body === undefined
+    ? route.fulfill({ status: 200, body: '' })
+    : route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(body),
+      });
+}
+
+function rpcError(route: Route, code: string, status: number, message: string): Promise<void> {
+  return json(route, { json: { defined: false, code, status, message, data: undefined } }, status);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** The input of a `tasks.get` call: the RPC body is `{ json: { id } }`. */
+function taskIdOf(route: Route): string | undefined {
+  try {
+    const body: unknown = route.request().postDataJSON();
+    if (!isRecord(body) || !isRecord(body.json)) return undefined;
+    return typeof body.json.id === 'string' ? body.json.id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Answers the Dashboard's data requests for one scenario, so a test or a screenshot needs no
+ * database and no running control plane.
+ *
+ * - `/rpc/<procedure>`: the oRPC wire body. A procedure named in `answers` (dotted, like
+ *   `installations.list`) answers its value; `dashboard.overview` and `tasks.get` answer the
+ *   scenario; any other procedure answers a `NOT_FOUND` error rather than reaching the real server.
+ * - `/api/events`: one `data:` frame holding the same overview as `dashboard.overview`.
+ * - `/api/capabilities` and the Better Auth Organization reads `useOrganizations` makes
+ *   (`organization/list`, `set-active`, `list-members`, `get-active-member`).
+ *
+ * Call it after `mockAuthSession` and before the first `goto`.
+ */
+export async function seedDashboard(
+  page: Page,
+  scenario: DashboardScenario,
+  answers: Readonly<Record<string, unknown>> = {},
+): Promise<void> {
+  const now = new Date();
+  const role = scenario === 'member' ? 'member' : 'owner';
+  const member = {
+    id: MEMBER_ID,
+    organizationId: ORGANIZATION.id,
+    userId: 'user-e2e',
+    role,
+    createdAt: now.toISOString(),
+    user: { name: 'Operator', email: 'e2e-operator@example.test' },
+  };
+
+  await page.route('**/rpc/**', async (route) => {
+    const procedure = new URL(route.request().url()).pathname
+      .replace(RPC_PREFIX, '')
+      .split('/')
+      .join('.');
+    if (procedure in answers) return rpc(route, answers[procedure]);
+    if (procedure === 'dashboard.overview') return rpc(route, scenarioOverview(scenario, now));
+    if (procedure === 'tasks.get') {
+      const id = taskIdOf(route);
+      return rpc(route, id === undefined ? undefined : scenarioDetail(scenario, id, now));
+    }
+    return rpcError(route, 'NOT_FOUND', 404, `No seeded answer for ${procedure}`);
+  });
+
+  await page.route('**/api/events', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      headers: { 'cache-control': 'no-cache' },
+      body: `data: ${JSON.stringify(scenarioOverview(scenario, now))}\n\n`,
+    }),
+  );
+
+  await page.route('**/api/capabilities', (route) => json(route, capabilities()));
+
+  await page.route('**/api/auth/organization/**', (route) => {
+    const action = new URL(route.request().url()).pathname.split('/').at(-1);
+    switch (action) {
+      case 'list':
+        return json(route, [ORGANIZATION]);
+      case 'set-active':
+        return json(route, { ...ORGANIZATION, members: [member], invitations: [] });
+      case 'list-members':
+        return json(route, { members: [member], total: 1 });
+      case 'get-active-member':
+        return json(route, member);
+      default:
+        // Anything else is not part of the seeded surface; the real server answers it.
+        return route.fallback();
+    }
+  });
+}

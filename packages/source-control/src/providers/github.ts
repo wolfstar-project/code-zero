@@ -294,6 +294,35 @@ export function githubDeliveryScope(payload: unknown): DeliveryScope | null {
   };
 }
 
+/** What a GitHub `installation` delivery says happened to an Installation. */
+export type InstallationChange = {
+  readonly _tag: 'Suspended' | 'Unsuspended' | 'Deleted';
+  /** The provider's id as a decimal string, like the store keeps it. */
+  readonly installationId: string;
+};
+
+const INSTALLATION_ACTIONS: Readonly<Record<string, InstallationChange['_tag']>> = {
+  suspend: 'Suspended',
+  unsuspend: 'Unsuspended',
+  deleted: 'Deleted',
+};
+
+/**
+ * The change an `installation` delivery reports, or null for any other event, any other action
+ * (`created` is the install callback's job) and a payload without a numeric Installation id.
+ */
+export function githubInstallationChange(
+  event: string,
+  payload: unknown,
+): InstallationChange | null {
+  if (event !== 'installation' || !isRecord(payload)) return null;
+  const action = typeof payload.action === 'string' ? payload.action : undefined;
+  const tag = action === undefined ? undefined : INSTALLATION_ACTIONS[action];
+  const installationId = readPositiveInteger(readRecord(payload.installation)?.id);
+  if (tag === undefined || installationId === undefined) return null;
+  return { _tag: tag, installationId: String(installationId) };
+}
+
 function readChangeRequest(payload: Record<string, unknown>): ChangeRequestRef | null {
   const pullRequest = readRecord(payload.pull_request);
   const repository = readRecord(payload.repository);
