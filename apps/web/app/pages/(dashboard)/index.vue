@@ -46,7 +46,7 @@
     :title="$t('dashboard.inspector.title')"
     :close-label="$t('dashboard.inbox.closeInspector')"
   >
-    <TaskInspector :task-id="selectedId" />
+    <TaskInspector :task-id="selectedId" in-dialog />
   </CzScreenOverlay>
 
   <NewTaskDialog
@@ -166,14 +166,27 @@ function moveSelection(offset: number): void {
   selectedId.value = ids[next];
 }
 
-// Stands down while the new-task dialog, the shortcut sheet or the phone inspector sheet is open, so keys meant for them leave
-// the page alone. Keys typed in a field, such as the filter or the comment, never reach these
-// bindings: single keys ignore text inputs by default.
+// Stands down while the new-task dialog, the shortcut sheet or the phone inspector sheet is open,
+// so keys meant for them leave the page alone. Keys typed in a field, such as the filter or the
+// comment, never reach these bindings: single keys ignore text inputs by default.
 const modalOpen = useModalDialogOpen();
 const sheetShown = useShortcutsDialog();
 const notWhileModalOpen = {
-  enabled: () => !modalOpen.value && !sheetShown.value && !(sheetOpen.value && compact.value),
+  enabled: () => !modalOpen.value && !sheetShown.value,
 };
+
+// The phone sheet is a modal dialog too: the app shortcuts (`g a`, `b`, `?`) stand down behind it,
+// as they do for the new-task dialog. Synchronous, so a key pressed in the same tick sees it.
+watch(
+  () => sheetOpen.value && compact.value,
+  (open) => {
+    modalOpen.value = open;
+  },
+  { flush: 'sync' },
+);
+onBeforeUnmount(() => {
+  modalOpen.value = false;
+});
 
 // The sheet under `?` lists these; keep the two in step when either changes.
 useHotkeys([

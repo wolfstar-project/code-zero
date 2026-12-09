@@ -143,11 +143,21 @@ test.describe('Inbox', () => {
     const sheet = page.getByRole('dialog', { name: 'Task inspector' });
     await expect(sheet).toBeVisible();
     await expect(sheet).toHaveAttribute('aria-modal', 'true');
+    // One accessible "Task inspector": the dialog title, not the heading inside it.
+    await expect(sheet.getByRole('heading', { name: 'Task inspector' })).toHaveCount(1);
     await expect(sheet.getByRole('button', { name: 'Close the inspector' })).toBeFocused();
 
     // `j` would step the selection behind the sheet; it must stand down.
     await page.keyboard.press('j');
     await expect(sheet.getByText(SECOND_WAITING_ID, { exact: true })).toBeVisible();
+
+    // The app shortcuts stand down behind the sheet: `g a` stays on the page, `?` opens nothing.
+    await page.keyboard.press('g');
+    await page.keyboard.press('a');
+    expect(new URL(page.url()).pathname).toBe('/');
+    await page.keyboard.press('Shift+/');
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(sheet).toBeVisible();
 
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
