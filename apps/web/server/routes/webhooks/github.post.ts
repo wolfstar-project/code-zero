@@ -4,7 +4,11 @@ import {
   installationChangeEvent,
   recordWebhookRefusal,
 } from '@code-zero/api';
-import { removeInstallation, setInstallationSuspended } from '@code-zero/database';
+import {
+  findInstallationByExternalId,
+  removeInstallation,
+  setInstallationSuspended,
+} from '@code-zero/database';
 import { githubInstallationChange, githubProvider } from '@code-zero/source-control';
 
 /**
@@ -119,22 +123,28 @@ async function handleInstallationDelivery(
   if (!change) return { status: 'ignored', reason: 'No Installation change in this event' };
 
   try {
-    const changed =
-      change._tag === 'Deleted'
-        ? await removeInstallation(database(), 'github', change.installationId)
-        : await setInstallationSuspended(
-            database(),
-            'github',
-            change.installationId,
-            change._tag === 'Suspended',
-          );
-    if (changed)
-      await auditLogStore.append(
-        installationChangeEvent(
-          change,
-          new Date().toISOString(),
-          `audit_${globalThis.crypto.randomUUID()}`,
-        ),
+    // Look up first and audit before the change, so a failed audit write leaves the change to
+    // the redelivery: the record is never lost. A redelivery after a failed change can repeat the
+    // record; that is accepted. A report that matches the stored state records nothing.
+    const stored = await findInstallationByExternalId(database(), 'github', change.installationId);
+    if (stored === null) return { status: 'accepted' };
+    if (change._tag !== 'Deleted' && stored.suspended === (change._tag === 'Suspended'))
+      return { status: 'accepted' };
+    await auditLogStore.append(
+      installationChangeEvent(
+        change,
+        new Date().toISOString(),
+        `audit_${globalThis.crypto.randomUUID()}`,
+      ),
+    );
+    if (change._tag === 'Deleted')
+      await removeInstallation(database(), 'github', change.installationId);
+    else
+      await setInstallationSuspended(
+        database(),
+        'github',
+        change.installationId,
+        change._tag === 'Suspended',
       );
   } catch (error) {
     throw errors.internal(error);

@@ -22,12 +22,15 @@ const nitro = vi.hoisted(() => {
     lookup: DeliveryLookup;
     request: Request | null;
     serviceOn: boolean;
-    held: boolean;
+    /** The stored Installation, or null when nobody attached it. */
+    installation: { suspended: boolean } | null;
+    auditFails: boolean;
   } = {
     lookup: { _tag: 'Unattached' },
     request: null,
     serviceOn: false,
-    held: true,
+    installation: { suspended: false },
+    auditFails: false,
   };
   const installationCalls: unknown[][] = [];
   const audit: AuditEvent[] = [];
@@ -57,6 +60,8 @@ const nitro = vi.hoisted(() => {
   });
   vi.stubGlobal('auditLogStore', {
     append: (record: AuditEvent) => {
+      installationCalls.push(['audit', record.action]);
+      if (state.auditFails) return Promise.reject(new Error('audit store down'));
       audit.push(record);
       return Promise.resolve();
     },
@@ -87,13 +92,17 @@ const nitro = vi.hoisted(() => {
 });
 
 vi.mock('@code-zero/database', () => ({
+  findInstallationByExternalId: (...args: unknown[]) => {
+    nitro.installationCalls.push(['find', ...args]);
+    return Promise.resolve(nitro.state.installation);
+  },
   setInstallationSuspended: (...args: unknown[]) => {
     nitro.installationCalls.push(['suspend', ...args]);
-    return Promise.resolve(nitro.state.held);
+    return Promise.resolve(true);
   },
   removeInstallation: (...args: unknown[]) => {
     nitro.installationCalls.push(['remove', ...args]);
-    return Promise.resolve(nitro.state.held);
+    return Promise.resolve(true);
   },
 }));
 
@@ -157,7 +166,8 @@ describe('POST /webhooks/github', () => {
     nitro.refusalClaims.clear();
     nitro.installationCalls.length = 0;
     nitro.state.serviceOn = false;
-    nitro.state.held = true;
+    nitro.state.installation = { suspended: false };
+    nitro.state.auditFails = false;
   });
 
   describe('installation events', () => {
@@ -165,20 +175,29 @@ describe('POST /webhooks/github', () => {
       nitro.state.serviceOn = true;
     });
 
+    const FIND = ['find', 'database-handle', 'github', '42'];
+
     it.each([
-      ['suspend', 'installation.suspended', ['suspend', 'database-handle', 'github', '42', true]],
+      [
+        'suspend',
+        'installation.suspended',
+        false,
+        ['suspend', 'database-handle', 'github', '42', true],
+      ],
       [
         'unsuspend',
         'installation.unsuspended',
+        true,
         ['suspend', 'database-handle', 'github', '42', false],
       ],
-      ['deleted', 'installation.deleted', ['remove', 'database-handle', 'github', '42']],
-    ])('applies %s and audits it', async (action, audited, call) => {
+      ['deleted', 'installation.deleted', false, ['remove', 'database-handle', 'github', '42']],
+    ])('audits %s, then applies it', async (action, audited, suspended, call) => {
+      nitro.state.installation = { suspended };
       nitro.state.request = signedDelivery('installation', { action, installation: { id: 42 } });
       const answer = await webhook(h3Event());
 
       expect(answer).toEqual({ status: 'accepted' });
-      expect(nitro.installationCalls).toEqual([call]);
+      expect(nitro.installationCalls).toEqual([FIND, ['audit', audited], call]);
       expect(nitro.audit).toHaveLength(1);
       expect(nitro.audit[0]).toMatchObject({
         id: expect.stringMatching(AUDIT_ID),
@@ -189,8 +208,34 @@ describe('POST /webhooks/github', () => {
       });
     });
 
+    it('keeps the delete when the audit store fails, so a redelivery can record it', async () => {
+      nitro.state.auditFails = true;
+      nitro.state.request = signedDelivery('installation', {
+        action: 'deleted',
+        installation: { id: 42 },
+      });
+
+      await expect(webhook(h3Event())).rejects.toThrow('audit store down');
+      expect(nitro.installationCalls.map(([name]) => name)).toEqual(['find', 'audit']);
+    });
+
+    it.each([
+      ['suspended', true],
+      ['unsuspended', false],
+    ])('records nothing for a repeat of the %s report', async (action, suspended) => {
+      nitro.state.installation = { suspended };
+      nitro.state.request = signedDelivery('installation', {
+        action: action === 'suspended' ? 'suspend' : 'unsuspend',
+        installation: { id: 42 },
+      });
+
+      await expect(webhook(h3Event())).resolves.toEqual({ status: 'accepted' });
+      expect(nitro.installationCalls).toEqual([FIND]);
+      expect(nitro.audit).toEqual([]);
+    });
+
     it('accepts an unknown Installation and records nothing', async () => {
-      nitro.state.held = false;
+      nitro.state.installation = null;
       nitro.state.request = signedDelivery('installation', {
         action: 'deleted',
         installation: { id: 99 },
@@ -199,6 +244,7 @@ describe('POST /webhooks/github', () => {
 
       await expect(webhook(event)).resolves.toEqual({ status: 'accepted' });
       expect(event.node.res.statusCode).toBe(200);
+      expect(nitro.installationCalls.map(([name]) => name)).toEqual(['find']);
       expect(nitro.audit).toEqual([]);
     });
 

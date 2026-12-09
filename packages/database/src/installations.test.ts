@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import {
   attachInstallation,
   findDeliveryRepository,
   findInstallation,
+  findInstallationByExternalId,
   InstallationAlreadyAttachedError,
   InstallationNotFoundError,
   listInstallations,
@@ -127,6 +128,42 @@ describe('setInstallationSuspended', () => {
 
   it('ignores an installation it does not know', async () => {
     await expect(setInstallationSuspended(database, 'github', 'nope', true)).resolves.toBe(false);
+  });
+
+  it('reports a change once, and keeps the first suspension time on a repeat', async () => {
+    const suspendedAt = () =>
+      database
+        .select({ at: forgeInstallation.suspendedAt })
+        .from(forgeInstallation)
+        .where(
+          and(eq(forgeInstallation.provider, 'github'), eq(forgeInstallation.externalId, '1001')),
+        )
+        .then(([row]) => row?.at ?? null);
+
+    await expect(setInstallationSuspended(database, 'github', '1001', true)).resolves.toBe(true);
+    const first = await suspendedAt();
+    expect(first).not.toBeNull();
+
+    await expect(setInstallationSuspended(database, 'github', '1001', true)).resolves.toBe(false);
+    expect(await suspendedAt()).toEqual(first);
+
+    await expect(setInstallationSuspended(database, 'github', '1001', false)).resolves.toBe(true);
+    await expect(setInstallationSuspended(database, 'github', '1001', false)).resolves.toBe(false);
+  });
+});
+
+describe('findInstallationByExternalId', () => {
+  it('finds an installation by provider and id, and null for an unknown one', async () => {
+    await expect(findInstallationByExternalId(database, 'github', '1001')).resolves.toMatchObject({
+      organizationId: 'org-a',
+      externalId: '1001',
+      suspended: false,
+    });
+    await expect(findInstallationByExternalId(database, 'github', 'nope')).resolves.toBeNull();
+    await expect(findInstallationByExternalId(database, 'gitlab', '1001')).resolves.toMatchObject({
+      organizationId: 'org-b',
+      provider: 'gitlab',
+    });
   });
 });
 

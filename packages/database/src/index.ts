@@ -23,6 +23,7 @@ export {
   attachInstallation,
   findDeliveryRepository,
   findInstallation,
+  findInstallationByExternalId,
   InstallationAlreadyAttachedError,
   InstallationNotFoundError,
   listInstallations,
