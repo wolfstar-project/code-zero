@@ -51,3 +51,42 @@ export function navigationEntries(input: {
 function positive(value: number, tone: 'accent' | 'neutral'): NavigationEntry['count'] {
   return value > 0 ? { value, tone } : null;
 }
+
+export const userSettingsSections = ['profile', 'security', 'sessions', 'preferences'] as const;
+export type UserSettingsSection = (typeof userSettingsSections)[number];
+
+/** The section a `/settings/<section>` URL names, or null, which the page answers with a 404. */
+export function parseUserSettingsSection(value: unknown): UserSettingsSection | null {
+  return userSettingsSections.find((section) => section === value) ?? null;
+}
+
+const FALLBACK_PATH = '/';
+/** A stand-in origin: a path that resolves to any other origin was not a plain local path. */
+const LOCAL_ORIGIN = 'http://local.invalid';
+// eslint-disable-next-line no-control-regex -- the point is to refuse control characters
+const CONTROL_OR_BACKSLASH = /[\u0000-\u001F\u007F\\]/u;
+
+/**
+ * Where Esc and the close button of the user settings overlay go: the page the overlay opened
+ * over, else the Inbox.
+ *
+ * `state` is `history.state`, which the page's own history entries wrote but a link or an
+ * extension can also set, so `back` is untrusted. Only a plain same-origin path passes. A scheme,
+ * `//host`, a backslash (browsers read `/\host` as `//host`) or a control character (browsers drop
+ * tabs and newlines, so `/\t/host` becomes `//host`) falls back to the Inbox. So does a path
+ * under `/settings`: closing must leave the overlay, not move to another section of it.
+ */
+export function overlayReturnPath(state: { back?: unknown } | null): string {
+  const back = state?.back;
+  if (typeof back !== 'string' || !back.startsWith('/') || back.startsWith('//')) {
+    return FALLBACK_PATH;
+  }
+  if (CONTROL_OR_BACKSLASH.test(back)) return FALLBACK_PATH;
+
+  const resolved = URL.canParse(back, LOCAL_ORIGIN) ? new URL(back, LOCAL_ORIGIN) : null;
+  if (resolved === null || resolved.origin !== LOCAL_ORIGIN) return FALLBACK_PATH;
+  if (resolved.pathname === '/settings' || resolved.pathname.startsWith('/settings/')) {
+    return FALLBACK_PATH;
+  }
+  return back;
+}

@@ -1,7 +1,12 @@
 import type { DashboardOverview } from '@code-zero/api';
 import { describe, expect, it } from 'vitest';
 
-import { navigationEntries, type NavigationKey } from './navigation.js';
+import {
+  navigationEntries,
+  overlayReturnPath,
+  parseUserSettingsSection,
+  type NavigationKey,
+} from './navigation.js';
 
 const ALL: ReadonlySet<NavigationKey> = new Set(['inbox', 'tasks', 'repositories', 'audit']);
 
@@ -79,5 +84,48 @@ describe('navigationEntries', () => {
       pages: new Set<NavigationKey>(['inbox', 'audit']),
     });
     expect(entries.map((entry) => entry.key)).toEqual(['inbox', 'audit']);
+  });
+});
+
+describe('parseUserSettingsSection', () => {
+  it.each(['profile', 'security', 'sessions', 'preferences'])('accepts %s', (section) => {
+    expect(parseUserSettingsSection(section)).toBe(section);
+  });
+
+  it.each(['billing', '', 'Profile', undefined, null, 7, ['profile'], {}])(
+    'answers null for %j',
+    (value) => {
+      expect(parseUserSettingsSection(value)).toBeNull();
+    },
+  );
+});
+
+describe('overlayReturnPath', () => {
+  it.each(['/audit', '/tasks/task-0001?tab=diff', '/organization/members#top'])(
+    'returns the same-origin path %s',
+    (back) => {
+      expect(overlayReturnPath({ back })).toBe(back);
+    },
+  );
+
+  it.each([
+    null,
+    {},
+    { back: null },
+    { back: 42 },
+    { back: '' },
+    { back: 'audit' },
+    { back: 'https://evil.test/' },
+    { back: 'http://localhost/audit' },
+    { back: '//evil.test' },
+    { back: '//evil.test/audit' },
+    { back: '/\\evil.test' },
+    { back: '\\\\evil.test' },
+    { back: '/\t/evil.test' },
+    { back: '/\n/evil.test' },
+    { back: 'javascript:alert(1)' },
+    { back: '/settings/security' },
+  ])('answers the Inbox for %j', (state) => {
+    expect(overlayReturnPath(state)).toBe('/');
   });
 });

@@ -291,10 +291,13 @@ export default defineNuxtConfig({
     '/audit': { appLayout: 'default', auth: { only: 'user' } },
     // Same reasoning: who may read or change the deployment settings is the router's `settings.*`
     // decision (admin self-hosted, membership and role on the managed cloud), shown on the page
-    // itself. Task 10 moves `/settings` to the user's own settings at `/settings/profile`.
+    // itself.
     '/organization/**': { appLayout: 'default', auth: { only: 'user' } },
     '/organization': { redirect: '/organization/general' },
-    '/settings': { redirect: '/organization/deployment' },
+    // The user's own settings, an overlay at `/settings/<section>`. Any signed-in user may open it:
+    // it reads and changes only their own account, and Better Auth enforces that.
+    '/settings/**': { appLayout: 'default', auth: { only: 'user' } },
+    '/settings': { redirect: '/settings/profile' },
     '/login': { auth: { only: 'guest' } },
     '/signin': { auth: { only: 'guest' } },
     // The second-factor challenge belongs to a sign-in that has not produced a session yet, so it

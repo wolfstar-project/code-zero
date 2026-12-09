@@ -88,8 +88,7 @@ export function useAppShortcuts(): void {
       { sequence: ['G', 'L'], callback: () => void router.push('/audit') },
       { sequence: ['G', 'A'], callback: () => void router.push('/audit') },
       { sequence: ['G', 'O'], callback: () => void router.push('/organization') },
-      // Task 10 moves this to `/settings/profile`.
-      { sequence: ['G', 'S'], callback: () => void router.push('/organization/deployment') },
+      { sequence: ['G', 'S'], callback: () => void router.push('/settings/profile') },
     ],
     notWhileDialogOpen,
   );

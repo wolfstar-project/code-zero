@@ -8,17 +8,19 @@ const PAGES = [
   '/organization/members',
   '/organization/deployment',
   '/settings',
+  '/settings/profile',
 ];
 
 const LOGIN_URL = /\/login/;
 const GENERAL_URL = /\/organization\/general$/;
+const PROFILE_URL = /\/settings\/profile$/;
+const SESSIONS_URL = /\/settings\/sessions$/;
 const DEPLOYMENT_URL = /\/organization\/deployment$/;
 const MEMBERS_URL = /\/organization\/members$/;
 const HOME_URL = /\/$/;
 const AUDIT_URL = /\/audit$/;
 
 test.describe('Shell routes', () => {
-  // Task 10 adds '/settings/profile'.
   for (const path of PAGES) {
     test(`sends a guest from ${path} to the sign-in page`, async ({ page, goto }) => {
       await mockAuthSession(page, false);
@@ -27,7 +29,7 @@ test.describe('Shell routes', () => {
     });
   }
 
-  test('sends /organization to its first section and keeps /settings on Deployment', async ({
+  test('sends /organization to its first section and /settings to the profile', async ({
     page,
     goto,
   }) => {
@@ -36,7 +38,7 @@ test.describe('Shell routes', () => {
     await expect(page).toHaveURL(GENERAL_URL);
 
     await goto('/settings', { waitUntil: 'networkidle' });
-    await expect(page).toHaveURL(DEPLOYMENT_URL);
+    await expect(page).toHaveURL(PROFILE_URL);
   });
 
   test('moves between the Organization sections with the tabs', async ({ page, goto }) => {
@@ -47,6 +49,33 @@ test.describe('Shell routes', () => {
     await expect(page).toHaveURL(DEPLOYMENT_URL);
     await page.getByRole('tab', { name: 'Members' }).click();
     await expect(page).toHaveURL(MEMBERS_URL);
+  });
+
+  test.describe('user settings', () => {
+    test.beforeEach(async ({ page }) => {
+      await mockAuthSession(page, true);
+    });
+
+    test('opens over the page with g then s, and Esc returns to it', async ({ page, goto }) => {
+      await goto('/audit', { waitUntil: 'networkidle' });
+
+      await page.keyboard.press('g');
+      await page.keyboard.press('s');
+      await expect(page).toHaveURL(PROFILE_URL);
+      await expect(page.getByRole('dialog', { name: 'User settings' })).toBeVisible();
+
+      await page.getByRole('tab', { name: 'Sessions' }).click();
+      await expect(page).toHaveURL(SESSIONS_URL);
+      await expect(page.getByText('This session')).toBeVisible();
+
+      await page.keyboard.press('Escape');
+      await expect(page).toHaveURL(AUDIT_URL);
+    });
+
+    test('answers an unknown section with a 404', async ({ page }) => {
+      const response = await page.goto('/settings/billing');
+      expect(response?.status()).toBe(404);
+    });
   });
 
   test.describe('keyboard', () => {

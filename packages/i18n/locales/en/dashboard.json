@@ -131,7 +131,7 @@
       "next": "Select the next task",
       "previous": "Select the previous task",
       "more": "Load older audit entries",
-      "settings": "Go to the settings"
+      "settings": "Go to user settings"
     },
     "newTask": {
       "title": "New task",
