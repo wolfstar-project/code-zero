@@ -4,9 +4,9 @@
     "header": {
       "title": "Control Plane",
       "live": "Live",
-      "stale": "Reconnecting",
+      "stale": "Stale",
       "liveAria": "Live updates connected",
-      "staleAria": "Live updates interrupted; the board may be out of date"
+      "staleAria": "Live updates stopped. The data may be out of date."
     },
     "nav": {
       "aria": "Primary",
@@ -119,8 +119,11 @@
     "shortcuts": {
       "title": "Keyboard shortcuts",
       "hint": "Shortcuts are ignored while you are typing in a field.",
-      "control": "Go to the control plane",
-      "audit": "Go to the audit log",
+      "inbox": "Go to Inbox",
+      "inboxAlias": "Go to Inbox (second shortcut)",
+      "audit": "Go to Audit log",
+      "auditAlias": "Go to Audit log (second shortcut)",
+      "organization": "Go to Organization",
       "sidebar": "Collapse or expand the sidebar",
       "help": "Show this list",
       "refresh": "Refresh the current view",
@@ -152,9 +155,6 @@
       }
     },
     "settings": {
-      "header": {
-        "title": "Settings"
-      },
       "loading": "Loading the settings…",
       "error": {
         "title": "The settings could not be read",

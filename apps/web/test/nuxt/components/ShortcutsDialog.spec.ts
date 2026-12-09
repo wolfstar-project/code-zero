@@ -25,10 +25,25 @@ describe('AppShortcutsDialog', () => {
     const wrapper = await mountSuspended(Host);
 
     expect(wrapper.findAll('li')).toHaveLength(APP_SHORTCUTS.length);
-    expect(wrapper.text()).toContain('Go to the audit log');
     // A sequence renders one key per chord, so `g` `a` is two.
-    const sequence = wrapper.findAll('li')[1];
+    const sequence = wrapper.findAll('li').find((row) => row.text().includes('Audit log'));
     expect(sequence?.findAll('kbd')).toHaveLength(2);
+  });
+
+  it('names the pages with glossary terms and the keys that open them', async () => {
+    const wrapper = await mountSuspended(Host);
+    const rows = wrapper.findAll('li').map(
+      (row) =>
+        `${row.get('span').text()}: ${row
+          .findAll('kbd')
+          .map((key) => key.text().toLowerCase())
+          .join(' ')}`,
+    );
+
+    expect(rows).toContain('Go to Inbox: g i');
+    expect(rows).toContain('Go to Audit log: g l');
+    expect(rows).toContain('Go to Organization: g o');
+    expect(wrapper.text()).not.toContain('Control');
   });
 
   it('closes on the close button', async () => {

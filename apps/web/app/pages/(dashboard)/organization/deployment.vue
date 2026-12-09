@@ -1,17 +1,20 @@
 <template>
-  <AppNavbar :title="$t('dashboard.settings.header.title')">
-    <button
-      class="btn-subtle gap-2 px-3 max-sm:h-11 max-sm:w-11 max-sm:px-0"
-      type="button"
-      :disabled="pending"
-      @click="refresh"
-    >
-      <Icon aria-hidden="true" class="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4" name="lucide:refresh-cw" />
-      <span class="max-sm:sr-only">{{ $t('common.actions.refresh') }}</span>
-    </button>
-  </AppNavbar>
-
   <div class="p-4 sm:p-6">
+    <div class="mb-4 flex justify-end">
+      <button
+        class="btn-subtle gap-2 px-3 max-sm:h-11 max-sm:w-11 max-sm:px-0"
+        type="button"
+        :disabled="pending"
+        @click="refresh"
+      >
+        <Icon
+          aria-hidden="true"
+          class="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4"
+          name="lucide:refresh-cw"
+        />
+        <span class="max-sm:sr-only">{{ $t('common.actions.refresh') }}</span>
+      </button>
+    </div>
     <SettingsState
       v-if="!view && (pending || !error)"
       kind="loading"
@@ -106,8 +109,7 @@
 <script setup lang="ts">
 import type { OrganizationSettingsView } from '@code-zero/api';
 import { useHotkeys } from '@tanstack/vue-hotkeys';
-
-import { useShortcutsDialog } from '../../../modules/shared/composables/useAppShortcuts';
+import { useShortcutsDialog } from '~~/modules/shared/composables/useAppShortcuts';
 
 // The typed client lives on the Nuxt app; the composables take the one call they need rather than
 // the app instance, so they stay drivable from a plain unit test.

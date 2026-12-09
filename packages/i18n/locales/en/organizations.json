@@ -1,9 +1,19 @@
 {
   "$schema": "../../schemas/organizations.schema.json",
   "organizations": {
-    "title": "Organizations",
     "subtitle": "Members and invitations for the selected organization.",
-    "noneSelected": "Select an organization to manage its members.",
+    "section": {
+      "title": "Organization",
+      "aria": "Organization sections",
+      "general": "General",
+      "members": "Members",
+      "deployment": "Deployment"
+    },
+    "general": {
+      "name": "Name",
+      "slug": "Slug"
+    },
+    "noneSelected": "Select an organization first.",
     "roles": {
       "member": "Member",
       "admin": "Admin"

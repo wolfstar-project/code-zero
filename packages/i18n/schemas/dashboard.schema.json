@@ -361,10 +361,19 @@
             "hint": {
               "type": "string"
             },
-            "control": {
+            "inbox": {
+              "type": "string"
+            },
+            "inboxAlias": {
               "type": "string"
             },
             "audit": {
+              "type": "string"
+            },
+            "auditAlias": {
+              "type": "string"
+            },
+            "organization": {
               "type": "string"
             },
             "sidebar": {
@@ -460,15 +469,6 @@
         "settings": {
           "type": "object",
           "properties": {
-            "header": {
-              "type": "object",
-              "properties": {
-                "title": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false
-            },
             "loading": {
               "type": "string"
             },

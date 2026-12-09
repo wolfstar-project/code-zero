@@ -7,11 +7,41 @@
     "organizations": {
       "type": "object",
       "properties": {
-        "title": {
-          "type": "string"
-        },
         "subtitle": {
           "type": "string"
+        },
+        "section": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "aria": {
+              "type": "string"
+            },
+            "general": {
+              "type": "string"
+            },
+            "members": {
+              "type": "string"
+            },
+            "deployment": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "general": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         },
         "noneSelected": {
           "type": "string"

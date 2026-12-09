@@ -4,9 +4,9 @@
     "header": {
       "title": "Piano di controllo",
       "live": "In diretta",
-      "stale": "Riconnessione",
+      "stale": "Non aggiornato",
       "liveAria": "Aggiornamenti in tempo reale connessi",
-      "staleAria": "Aggiornamenti in tempo reale interrotti; la board potrebbe non essere aggiornata"
+      "staleAria": "Aggiornamenti in tempo reale interrotti. I dati potrebbero non essere aggiornati."
     },
     "nav": {
       "aria": "Primaria",
@@ -119,8 +119,11 @@
     "shortcuts": {
       "title": "Scorciatoie da tastiera",
       "hint": "Le scorciatoie sono ignorate mentre scrivi in un campo.",
-      "control": "Vai al piano di controllo",
+      "inbox": "Vai a Inbox",
+      "inboxAlias": "Vai a Inbox (seconda scorciatoia)",
       "audit": "Vai al registro di audit",
+      "auditAlias": "Vai al registro di audit (seconda scorciatoia)",
+      "organization": "Vai a Organizzazione",
       "sidebar": "Comprimi o espandi la barra laterale",
       "help": "Mostra questo elenco",
       "refresh": "Aggiorna la vista corrente",
@@ -152,9 +155,6 @@
       }
     },
     "settings": {
-      "header": {
-        "title": "Impostazioni"
-      },
       "loading": "Caricamento delle impostazioni…",
       "error": {
         "title": "Impossibile leggere le impostazioni",

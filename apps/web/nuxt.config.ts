@@ -289,16 +289,18 @@ export default defineNuxtConfig({
     // A session is enough to reach the page; the admin role is enforced by the endpoint it reads
     // (the router's `audit.list`), so a non-admin sees the refusal rather than a redirect.
     '/audit': { appLayout: 'default', auth: { only: 'user' } },
-    // Same reasoning: who may read or change the settings is the router's `settings.*` decision
-    // (admin self-hosted, membership and role on the managed cloud), shown on the page itself.
-    '/settings': { appLayout: 'default', auth: { only: 'user' } },
+    // Same reasoning: who may read or change the deployment settings is the router's `settings.*`
+    // decision (admin self-hosted, membership and role on the managed cloud), shown on the page
+    // itself. Task 10 moves `/settings` to the user's own settings at `/settings/profile`.
+    '/organization/**': { appLayout: 'default', auth: { only: 'user' } },
+    '/organization': { redirect: '/organization/general' },
+    '/settings': { redirect: '/organization/deployment' },
     '/login': { auth: { only: 'guest' } },
     '/signin': { auth: { only: 'guest' } },
     // The second-factor challenge belongs to a sign-in that has not produced a session yet, so it
     // is a guest page like `/login`; the server's short-lived challenge cookie, not the URL, is
     // what makes the verification endpoints accept a code.
     '/two-factor': { auth: { only: 'guest' } },
-    '/organizations': { appLayout: 'default', auth: { only: 'user' } },
     // Approving a device request mints a session for a client that never sees this browser, so the
     // approval has to be attributable: a signed-out visitor is sent to sign in and back rather
     // than being shown the form. The auth layout, not the shell, because the visitor arriving here
