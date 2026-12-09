@@ -29,8 +29,11 @@ export interface AppShortcut {
  * nothing elsewhere; they are listed here so `?` answers "what can I press" for the whole app.
  */
 export const APP_SHORTCUTS: readonly AppShortcut[] = [
-  { chords: ['G', 'C'], labelKey: 'dashboard.shortcuts.control' },
-  { chords: ['G', 'A'], labelKey: 'dashboard.shortcuts.audit' },
+  { chords: ['G', 'I'], labelKey: 'dashboard.shortcuts.inbox' },
+  { chords: ['G', 'C'], labelKey: 'dashboard.shortcuts.inboxAlias' },
+  { chords: ['G', 'L'], labelKey: 'dashboard.shortcuts.audit' },
+  { chords: ['G', 'A'], labelKey: 'dashboard.shortcuts.auditAlias' },
+  { chords: ['G', 'O'], labelKey: 'dashboard.shortcuts.organization' },
   { chords: ['G', 'S'], labelKey: 'dashboard.shortcuts.settings' },
   { chords: ['B'], labelKey: 'dashboard.shortcuts.sidebar' },
   { chords: ['Shift+/'], labelKey: 'dashboard.shortcuts.help' },
@@ -80,9 +83,12 @@ export function useAppShortcuts(): void {
   // single letters are the scarce namespace, and navigation is the least frequent action here.
   useHotkeySequences(
     [
+      { sequence: ['G', 'I'], callback: () => void router.push('/') },
       { sequence: ['G', 'C'], callback: () => void router.push('/') },
+      { sequence: ['G', 'L'], callback: () => void router.push('/audit') },
       { sequence: ['G', 'A'], callback: () => void router.push('/audit') },
-      { sequence: ['G', 'S'], callback: () => void router.push('/settings') },
+      { sequence: ['G', 'O'], callback: () => void router.push('/organization') },
+      { sequence: ['G', 'S'], callback: () => void router.push('/settings/profile') },
     ],
     notWhileDialogOpen,
   );

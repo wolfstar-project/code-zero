@@ -1,6 +1,11 @@
-/** One entry of a `CzMenu`. The tag decides what the entry does, so no entry can be both. */
+/**
+ * One entry of a `CzMenu`. The tag decides what the entry does, so no entry can be both.
+ *
+ * `checked` turns an action into a choice among several: `true` marks the current one. Leave it out
+ * for a plain action.
+ */
 export type MenuItem =
-  | { _tag: 'action'; label: string; onSelect: () => void; danger?: boolean }
+  | { _tag: 'action'; label: string; onSelect: () => void; danger?: boolean; checked?: boolean }
   | { _tag: 'link'; label: string; to: string }
   | { _tag: 'separator' };
 

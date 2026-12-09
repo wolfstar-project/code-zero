@@ -1,7 +1,7 @@
+import type { DashboardTask } from '@code-zero/api';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import TaskInspector from '~~/modules/dashboard/components/task/Inspector.vue';
-import type { DashboardTask } from '~~/modules/dashboard/types/dashboard';
 
 const AWAITING: DashboardTask = {
   id: 'cz_alpha_0001',

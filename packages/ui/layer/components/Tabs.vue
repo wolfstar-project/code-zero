@@ -5,7 +5,7 @@
         v-for="tab in tabs"
         :key="tab.value"
         :value="tab.value"
-        class="h-8.5 -mb-px border-b-2 border-transparent bg-transparent px-2.5 text-xs text-muted font-650 hover:text-ink data-[state=active]:border-ink data-[state=active]:text-ink"
+        class="h-8.5 max-md:h-11 -mb-px border-b-2 border-transparent bg-transparent px-2.5 text-xs text-muted font-650 hover:text-ink data-[state=active]:border-ink data-[state=active]:text-ink"
       >
         {{ tab.label }}
       </TabsTrigger>

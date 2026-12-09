@@ -20,4 +20,7 @@ const open = useSidebarOpen();
 // Bound here rather than in a plugin so the shell owns them: the sign-in pages use the `auth`
 // layout and should not answer to `g a`. The bindings resolve `document` lazily, so SSR is safe.
 useAppShortcuts();
+
+// The one live stream for the shell and every page; they read it through `useDashboardOverview`.
+useDashboardStream();
 </script>

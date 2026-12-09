@@ -1,7 +1,7 @@
+import type { DashboardTask } from '@code-zero/api';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it, vi } from 'vitest';
 import TaskTable from '~~/modules/dashboard/components/task/Table.vue';
-import type { DashboardTask } from '~~/modules/dashboard/types/dashboard';
 
 const QUEUED: DashboardTask[] = [
   {

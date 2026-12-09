@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import type { DashboardTask } from '~~/modules/dashboard/types/dashboard';
+import type { DashboardTask } from '@code-zero/api';
 
 defineProps<{ task?: DashboardTask }>();
 </script>

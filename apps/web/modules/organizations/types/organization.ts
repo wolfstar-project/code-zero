@@ -29,3 +29,9 @@ export interface OrganizationMember {
     readonly email: string;
   };
 }
+
+/** The signed-in Member's own membership in the active Organization. */
+export interface ActiveMember {
+  /** The stored role; several roles are comma-separated, as Better Auth stores them. */
+  readonly role: string;
+}

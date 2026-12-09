@@ -46,6 +46,8 @@ test.describe('Evidence', () => {
         await mockAuthSession(page, true);
         await seedDashboard(page, scenario);
         await page.setViewportSize({ width, height });
+        // Reduced motion, so a screenshot never catches a menu or a drawer mid fade.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await goto(route, { waitUntil: 'networkidle' });
 
         const dir = evidenceDir ?? '';

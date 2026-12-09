@@ -6,7 +6,7 @@ import { useState } from 'nuxt/app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, shallowRef } from 'vue';
 
-import SettingsPage from '~/pages/(dashboard)/settings.vue';
+import SettingsPage from '~/pages/(dashboard)/organization/deployment.vue';
 
 /**
  * The page renders whatever `settings.get` described, and nothing it decided for itself: which
@@ -79,7 +79,7 @@ function organization(editable: boolean): OrganizationSettingsView {
   };
 }
 
-describe('settings page', () => {
+describe('deployment settings page', () => {
   beforeEach(() => {
     view.value = null;
     error.value = null;

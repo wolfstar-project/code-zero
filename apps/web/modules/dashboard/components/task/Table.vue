@@ -104,6 +104,7 @@
 </template>
 
 <script setup lang="ts">
+import type { DashboardTask } from '@code-zero/api';
 import {
   columnFilteringFeature,
   columnVisibilityFeature,
@@ -115,7 +116,6 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/vue-table';
-import type { DashboardTask } from '~~/modules/dashboard/types/dashboard';
 
 const props = defineProps<{ tasks: DashboardTask[]; selectedId?: string }>();
 defineEmits<{ select: [id: string] }>();

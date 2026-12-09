@@ -19,14 +19,12 @@
     },
     "theme": {
       "switchToLight": "Passa al tema chiaro",
-      "switchToDark": "Passa al tema scuro"
+      "switchToDark": "Passa al tema scuro",
+      "dark": "Tema scuro",
+      "light": "Tema chiaro"
     },
     "locale": {
       "label": "Lingua"
-    },
-    "system": {
-      "label": "Stato del sistema",
-      "healthy": "Operativo"
     },
     "build": {
       "label": "Build",

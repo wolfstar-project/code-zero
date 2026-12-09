@@ -2,7 +2,7 @@
   <SelectRoot v-model="model">
     <SelectTrigger
       :id="id"
-      class="input-field w-full inline-flex items-center justify-between gap-2 text-start"
+      class="input-field w-full inline-flex max-md:h-11 items-center justify-between gap-2 text-start"
       :class="invalid && 'border-danger'"
       :aria-describedby="describedBy"
       :aria-invalid="invalid || undefined"

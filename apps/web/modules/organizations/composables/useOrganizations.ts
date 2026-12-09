@@ -1,9 +1,15 @@
 // Imported explicitly rather than relying on Nuxt auto-imports, so the dependency stays visible at
 // the call site; `nuxt typecheck` resolves either form.
-import { useAuthClient } from '@onmax/nuxt-better-auth/composables';
+import { useAuthClient, useUserSession } from '@onmax/nuxt-better-auth/composables';
+import { useQueryClient } from '@tanstack/vue-query';
 import { useState } from 'nuxt/app';
 
-import type { Organization, OrganizationMember, OrganizationRole } from '../types/organization.js';
+import type {
+  ActiveMember,
+  Organization,
+  OrganizationMember,
+  OrganizationRole,
+} from '../types/organization.js';
 
 /**
  * The translation key every failure renders: the server's own text is untrusted input, and the
@@ -22,6 +28,16 @@ function throwOnApiError(apiError: unknown): void {
 }
 
 /**
+ * The Organization the session names as active. The plugin adds the field to the session, so the
+ * session type may not declare it: it is read here once, as unknown, and anything but a string
+ * means none.
+ */
+function sessionActiveOrganizationId(current: object | null | undefined): string | null {
+  if (!current || !('activeOrganizationId' in current)) return null;
+  return typeof current.activeOrganizationId === 'string' ? current.activeOrganizationId : null;
+}
+
+/**
  * Organization state for the dashboard.
  *
  * Wraps the Better Auth client so components deal in plain reactive state and a few actions
@@ -33,10 +49,14 @@ export function useOrganizations() {
   // Null in client-only mode before hydration, so every action guards on it rather than assuming
   // a client exists.
   const client = useAuthClient();
+  const { session } = useUserSession();
+  const queryClient = useQueryClient();
 
   const organizations = useState<Organization[]>('organizations', () => []);
   const activeOrganization = useState<Organization | null>('organizations:active', () => null);
   const members = useState<OrganizationMember[]>('organizations:members', () => []);
+  /** The signed-in Member's own membership in the active Organization; null until it is read. */
+  const activeMember = useState<ActiveMember | null>('organizations:active-member', () => null);
   const pending = useState('organizations:pending', () => false);
   const error = useState<string | null>('organizations:error', () => null);
 
@@ -68,11 +88,21 @@ export function useOrganizations() {
       throwOnApiError(apiError);
       organizations.value = data ?? [];
     });
+    if (activeOrganization.value) return;
+    // After a full page load the local state is empty while the session still names its active
+    // Organization. Adopt that one: calling `setActive` with the first entry would overwrite it.
+    const sessionId = sessionActiveOrganizationId(session.value);
+    const fromSession = organizations.value.find((entry) => entry.id === sessionId);
+    if (fromSession) {
+      activeOrganization.value = fromSession;
+      await Promise.all([refreshMembers(), refreshActiveMember()]);
+      return;
+    }
     // A fresh session arrives with no active organization while the switcher renders the first
     // entry, so the selection is synchronized here or members and invitations would stay
     // disabled until the user re-selects manually.
     const first = organizations.value[0];
-    if (!activeOrganization.value && first) await setActive(first.id);
+    if (first) await setActive(first.id);
   }
 
   async function refreshMembers() {
@@ -90,13 +120,35 @@ export function useOrganizations() {
     });
   }
 
-  async function setActive(organizationId: string) {
+  async function refreshActiveMember() {
+    if (!activeOrganization.value) {
+      activeMember.value = null;
+      return;
+    }
     await run(async (authClient) => {
+      const { data, error: apiError } = await authClient.organization.getActiveMember();
+      throwOnApiError(apiError);
+      activeMember.value = data ? { role: data.role } : null;
+    });
+  }
+
+  async function setActive(organizationId: string) {
+    const previous = activeOrganization.value?.id;
+    const switched = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.setActive({ organizationId });
       throwOnApiError(apiError);
       activeOrganization.value = data ?? null;
+      return true;
     });
-    await refreshMembers();
+    // `resetQueries` rather than `invalidateQueries`: invalidation keeps the previous
+    // Organization's rows on screen until the refetch answers, and the stream re-scopes only on
+    // its next push. A reset drops them at once. Only a switch away from an Organization resets:
+    // the first activation of a session has no previous rows, and a reset would drop the overview
+    // that just loaded.
+    if (switched && previous !== undefined && previous !== organizationId) {
+      await queryClient.resetQueries();
+    }
+    await Promise.all([refreshMembers(), refreshActiveMember()]);
   }
 
   async function create(input: { name: string; slug: string }) {
@@ -153,6 +205,7 @@ export function useOrganizations() {
     organizations,
     activeOrganization,
     members,
+    activeMember,
     pending,
     error,
     refresh,

@@ -1,26 +1,6 @@
 <template>
   <AppNavbar :title="$t('dashboard.header.title')">
-    <!--
-      Says whether the board is following the control plane right now. Without it a stalled
-      stream is indistinguishable from a quiet one, and a quiet board is exactly what an
-      operator would take as "nothing is happening". A dot alone on a phone, labelled from `sm`.
-    -->
-    <ClientOnly>
-      <div
-        class="h-8.5 flex items-center gap-2 sm:border sm:border-line sm:bg-raised sm:px-3"
-        :aria-label="live ? $t('dashboard.header.liveAria') : $t('dashboard.header.staleAria')"
-        role="status"
-      >
-        <span
-          aria-hidden="true"
-          class="h-2 w-2 rounded-full sm:h-1.5 sm:w-1.5"
-          :class="live ? 'bg-ok' : 'bg-muted'"
-        />
-        <span class="label-upper max-sm:hidden">
-          {{ live ? $t('dashboard.header.live') : $t('dashboard.header.stale') }}
-        </span>
-      </div>
-    </ClientOnly>
+    <AppLiveIndicator :state="live" />
     <ClientOnly>
       <div class="hidden h-8.5 items-center gap-2 border border-line bg-raised px-3 xl:flex">
         <Icon aria-hidden="true" class="h-3.5 w-3.5 text-muted" name="lucide:clock-3" />
@@ -79,56 +59,12 @@
 
 <script setup lang="ts">
 import { useHotkeys } from '@tanstack/vue-hotkeys';
-import { useQuery } from '@tanstack/vue-query';
 import type { NewTaskRequest } from '~~/modules/dashboard/components/NewTaskForm.vue';
-import type { DashboardOverview } from '~~/modules/dashboard/types/dashboard';
 
-/**
- * What the page renders before the first response arrives, and after a failed one.
- *
- * The components below take a populated shape rather than a nullable one, so the empty overview is
- * a real value instead of a `v-if` around the whole page: an operator whose control plane is
- * unreachable still gets the shell and the zero counters, not a blank screen.
- */
-const emptyOverview = (): DashboardOverview => ({
-  tasks: [],
-  active: 0,
-  queued: 0,
-  awaitingApproval: 0,
-  totalTokens: 0,
-  costUsd: 0,
-});
-
-/**
- * The aggregate read model, fetched through the typed oRPC client.
- *
- * `useQuery` rather than `useSuspenseQuery`, so the server render does not block on the control
- * plane: the first paint is the shell with zero counters and the data arrives after hydration.
- * That is the deliberate trade — a slow or unreachable control plane must not hold up the whole
- * document — and it is why `emptyOverview()` above is a real value rather than a nullable one.
- *
- * `$orpcQuery` is provided by `app/plugins/orpc.client.ts`; its `orpc.server.ts` twin exists for
- * the same key during SSR, and matters for anything that *does* fetch server-side, since it is the
- * half that forwards the request's cookie.
- */
-const { $orpc, $orpcQuery } = useNuxtApp();
+const { $orpc } = useNuxtApp();
 const { t } = useI18n();
-const overviewQuery = $orpcQuery.dashboard.overview.queryOptions();
-const { data, refetch } = useQuery(overviewQuery);
+const { overview, live, refresh } = useDashboardOverview();
 
-/**
- * The board follows the control plane as it works, rather than showing whatever the last fetch
- * happened to catch. A run records its lifecycle events as they happen, so without this a task
- * appears and then sits at whatever state it had when the page loaded until someone refreshes.
- *
- * `refresh` stays: a stream that dropped is exactly when a person reaches for it.
- */
-const { connected, stale } = useLiveOverview(overviewQuery.queryKey);
-
-/** One flag for the header: connected and current. Either half failing reads the same to a person. */
-const live = computed(() => connected.value && !stale.value);
-
-const overview = computed<DashboardOverview>(() => data.value ?? emptyOverview());
 const selectedId = ref<string>();
 const now = ref(new Date());
 
@@ -224,7 +160,7 @@ async function recordDecision(decision: {
 /** Refetches rather than clearing: the button says refresh, and it used to only blank the page. */
 function refreshDashboard(): void {
   now.value = new Date();
-  void refetch();
+  void refresh();
 }
 
 // Typed structurally rather than with `InstanceType`: the component is globally registered by the

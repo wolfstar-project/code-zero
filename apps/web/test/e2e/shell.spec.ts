@@ -1,0 +1,169 @@
+import { seedDashboard } from './fixtures/dashboard.js';
+import { expect, mockAuthSession, test } from './test-utils.js';
+
+const PAGES = [
+  '/',
+  '/audit',
+  '/organization/general',
+  '/organization/members',
+  '/organization/deployment',
+  '/organizations',
+  '/settings',
+  '/settings/profile',
+];
+
+const LOGIN_URL = /\/login/;
+const PROFILE_URL = /\/settings\/profile$/;
+const SESSIONS_URL = /\/settings\/sessions$/;
+const DEPLOYMENT_URL = /\/organization\/deployment$/;
+const HOME_URL = /\/$/;
+const AUDIT_URL = /\/audit$/;
+
+test.describe('Shell routes', () => {
+  for (const path of PAGES) {
+    test(`sends a guest from ${path} to the sign-in page`, async ({ page, goto }) => {
+      await mockAuthSession(page, false);
+      await goto(path, { waitUntil: 'networkidle' });
+      await expect(page).toHaveURL(LOGIN_URL);
+    });
+  }
+
+  test('sends /organization to its first section and /settings to the profile', async ({
+    page,
+    goto,
+  }) => {
+    await mockAuthSession(page, true);
+    await goto('/organization', { waitUntil: 'networkidle' });
+    // The e2e deployment has Organizations off, so the section holds Deployment alone.
+    await expect(page).toHaveURL(DEPLOYMENT_URL);
+
+    await goto('/settings', { waitUntil: 'networkidle' });
+    await expect(page).toHaveURL(PROFILE_URL);
+  });
+
+  test('offers Deployment alone when Organizations are off', async ({ page, goto }) => {
+    await mockAuthSession(page, true);
+    await goto('/organization/deployment', { waitUntil: 'networkidle' });
+
+    await expect(page.getByRole('tab')).toHaveCount(1);
+    await expect(page.getByRole('tab', { name: 'Deployment' })).toBeVisible();
+
+    await goto('/organization/members', { waitUntil: 'networkidle' });
+    await expect(page).toHaveURL(DEPLOYMENT_URL);
+  });
+
+  test('links the Organization section from the sidebar foot', async ({ page, goto }) => {
+    await mockAuthSession(page, true);
+    await goto('/', { waitUntil: 'networkidle' });
+
+    const link = page.getByRole('link', { name: 'Organization' });
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page).toHaveURL(DEPLOYMENT_URL);
+  });
+
+  test.describe('user settings', () => {
+    test.beforeEach(async ({ page }) => {
+      await mockAuthSession(page, true);
+    });
+
+    test('opens over the page with g then s, and Esc returns to it', async ({ page, goto }) => {
+      await goto('/audit', { waitUntil: 'networkidle' });
+
+      await page.keyboard.press('g');
+      await page.keyboard.press('s');
+      await expect(page).toHaveURL(PROFILE_URL);
+      await expect(page.getByRole('dialog', { name: 'User settings' })).toBeVisible();
+
+      await page.getByRole('tab', { name: 'Sessions' }).click();
+      await expect(page).toHaveURL(SESSIONS_URL);
+      await expect(page.getByText('This session')).toBeVisible();
+
+      await page.keyboard.press('Escape');
+      await expect(page).toHaveURL(AUDIT_URL);
+    });
+
+    test('answers an unknown section with a 404', async ({ page }) => {
+      const response = await page.goto('/settings/billing');
+      expect(response?.status()).toBe(404);
+    });
+  });
+
+  test.describe('keyboard', () => {
+    test.beforeEach(async ({ page }) => {
+      await mockAuthSession(page, true);
+    });
+
+    test('opens Inbox with g then i and Audit log with g then l', async ({ page, goto }) => {
+      await goto('/organization/deployment', { waitUntil: 'networkidle' });
+
+      await page.keyboard.press('g');
+      await page.keyboard.press('i');
+      await expect(page).toHaveURL(HOME_URL);
+
+      await page.keyboard.press('g');
+      await page.keyboard.press('l');
+      await expect(page).toHaveURL(AUDIT_URL);
+
+      await page.keyboard.press('g');
+      await page.keyboard.press('o');
+      await expect(page).toHaveURL(DEPLOYMENT_URL);
+    });
+  });
+
+  test.describe('phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('opens the drawer and reaches every entry', async ({ page, goto }) => {
+      await mockAuthSession(page, true);
+      await seedDashboard(page, 'busy');
+      await goto('/', { waitUntil: 'networkidle' });
+
+      const sidebar = page.locator('#app-sidebar');
+      await expect(sidebar).toBeHidden();
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+      await expect(sidebar).toBeVisible();
+
+      const entries = sidebar.getByRole('navigation').getByRole('link');
+      const count = await entries.count();
+      expect(count).toBeGreaterThanOrEqual(2);
+      for (let index = 0; index < count; index += 1) {
+        const box = await entries.nth(index).boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+
+      await sidebar.getByRole('link', { name: 'Audit log' }).click();
+      await expect(page).toHaveURL(AUDIT_URL);
+      await expect(sidebar).toBeHidden();
+    });
+
+    test('gives the Organization tabs a 44 px touch target', async ({ page, goto }) => {
+      await mockAuthSession(page, true);
+      await goto('/organization/deployment', { waitUntil: 'networkidle' });
+
+      const tab = page.getByRole('tab', { name: 'Deployment' });
+      const box = await tab.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    });
+
+    test('gives the user settings close button, inputs and selects a 44 px target', async ({
+      page,
+      goto,
+    }) => {
+      await mockAuthSession(page, true);
+      // The overlay scales in; a box measured mid-animation is a fraction short.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await goto('/settings/security', { waitUntil: 'networkidle' });
+
+      const close = await page.getByRole('button', { name: 'Close' }).boundingBox();
+      expect(close?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(close?.width ?? 0).toBeGreaterThanOrEqual(44);
+      const input = await page.getByLabel('Current password').boundingBox();
+      expect(input?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      await page.getByRole('tab', { name: 'Preferences' }).click();
+      const select = await page.getByRole('combobox').first().boundingBox();
+      expect(select?.height ?? 0).toBeGreaterThanOrEqual(44);
+    });
+  });
+});

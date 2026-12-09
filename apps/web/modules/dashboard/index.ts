@@ -7,9 +7,6 @@ import { addComponentsDir, addImportsDir, createResolver, defineNuxtModule } fro
  *
  * `dashboard/composables` (useLiveOverview) is registered the same way, so the page reaches it
  * without a path import back into this module.
- *
- * `dashboard/types` stays a path import (`~~/modules/dashboard/types/dashboard`): it carries types
- * only, so auto-importing it would register nothing at runtime.
  */
 export default defineNuxtModule({
   meta: {

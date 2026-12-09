@@ -1,7 +1,12 @@
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
 import { createError, setResponseHeader } from 'h3';
+import { clearNuxtState } from 'nuxt/app';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import {
+  useDashboardOverview,
+  useDashboardStream,
+} from '~~/modules/dashboard/composables/useDashboardOverview';
 import { useLiveOverview } from '~~/modules/dashboard/composables/useLiveOverview';
 
 const { navigateTo } = vi.hoisted(() => ({
@@ -159,5 +164,60 @@ describe('useLiveOverview', () => {
 
     expect(sources).toHaveLength(1);
     expect(navigateTo).not.toHaveBeenCalled();
+  });
+});
+
+const Shell = defineComponent({
+  setup() {
+    useDashboardStream();
+    const { live } = useDashboardOverview();
+    return () => h('p', live.value);
+  },
+});
+
+describe('the live indicator of the shell', () => {
+  beforeEach(() => {
+    clearNuxtState();
+    sources = [];
+    sessionAnswer = { session: { id: 'session' }, user: { id: 'user' } };
+    probesAnswered = 0;
+    vi.stubGlobal('EventSource', function FakeEventSource(url: string) {
+      const source = fakeSource(url);
+      sources.push(source);
+      return source;
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('goes from connecting to live to stale as the stream opens and then drops', async () => {
+    const wrapper = await mountSuspended(Shell);
+    expect(wrapper.text()).toBe('connecting');
+
+    sources[0]?.emit('open');
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toBe('live');
+    });
+
+    sources[0]?.emit('error');
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toBe('stale');
+    });
+    wrapper.unmount();
+  });
+
+  it('stays connecting when the stream fails before it ever carried anything', async () => {
+    const wrapper = await mountSuspended(Shell);
+
+    sources[0]?.emit('error');
+    await vi.waitFor(() => {
+      expect(probesAnswered).toBeGreaterThan(0);
+    });
+
+    expect(wrapper.text()).toBe('connecting');
+    wrapper.unmount();
   });
 });

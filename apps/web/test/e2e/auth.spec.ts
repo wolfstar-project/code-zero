@@ -40,7 +40,7 @@ test.describe('Authentication', () => {
     await goto('/login', { waitUntil: 'networkidle' });
 
     await expect(page).toHaveURL(DASHBOARD_URL);
-    await expect(page.getByRole('heading', { name: 'Control Plane', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
   });
 
   test('shows the signed-in operator and a sign-out control', async ({ page, goto }) => {
@@ -49,7 +49,8 @@ test.describe('Authentication', () => {
     await goto('/', { waitUntil: 'networkidle' });
 
     await expect(page.getByText('Operator', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await page.getByRole('button', { name: 'Signed in as Operator' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
   });
 
   test('hides disabled sign-in methods on the login page', async ({ page, goto }) => {

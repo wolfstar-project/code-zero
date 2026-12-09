@@ -20,6 +20,19 @@
           <DropdownMenuItem v-else-if="item._tag === 'link'" as-child>
             <NuxtLink :to="item.to" :class="[itemClass, 'text-ink']">{{ item.label }}</NuxtLink>
           </DropdownMenuItem>
+          <DropdownMenuCheckboxItem
+            v-else-if="item.checked !== undefined"
+            :model-value="item.checked"
+            :class="[itemClass, 'ps-7 relative text-ink']"
+            @select="pending = item.onSelect"
+          >
+            <DropdownMenuItemIndicator class="absolute inset-is-2 inline-flex items-center">
+              <svg aria-hidden="true" viewBox="0 0 16 16" class="size-3.5 fill-none stroke-current">
+                <path d="m3 8.5 3.2 3L13 4.5" stroke-width="1.75" stroke-linecap="round" />
+              </svg>
+            </DropdownMenuItemIndicator>
+            {{ item.label }}
+          </DropdownMenuCheckboxItem>
           <DropdownMenuItem
             v-else
             :class="[itemClass, item.danger ? 'text-danger' : 'text-ink']"
@@ -35,8 +48,10 @@
 
 <script setup lang="ts">
 import {
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuItemIndicator,
   DropdownMenuPortal,
   DropdownMenuRoot,
   DropdownMenuSeparator,
@@ -82,5 +97,5 @@ function runAfterClose(event: Event): void {
 // No text colour here: each item adds its own. With `text-ink` in the shared classes, a danger item
 // would carry both colours and the stylesheet order, not the item, would pick one.
 const itemClass =
-  'h-8 flex cursor-default items-center rounded-md px-2 text-xs no-underline outline-none data-[highlighted]:bg-canvas';
+  'h-8 flex cursor-default max-md:h-11 items-center rounded-md px-2 text-xs no-underline outline-none data-[highlighted]:bg-canvas';
 </script>

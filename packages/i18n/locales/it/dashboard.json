@@ -2,19 +2,21 @@
   "$schema": "../../schemas/dashboard.schema.json",
   "dashboard": {
     "header": {
-      "title": "Piano di controllo",
+      "title": "Inbox",
       "live": "In diretta",
-      "stale": "Riconnessione",
+      "stale": "Non aggiornato",
       "liveAria": "Aggiornamenti in tempo reale connessi",
-      "staleAria": "Aggiornamenti in tempo reale interrotti; la board potrebbe non essere aggiornata"
+      "staleAria": "Aggiornamenti in tempo reale interrotti. I dati potrebbero non essere aggiornati."
     },
     "nav": {
       "aria": "Primaria",
-      "control": "Piano di controllo",
+      "inbox": "Inbox",
+      "tasks": "Task",
+      "repositories": "Repository",
       "audit": "Registro di audit",
       "collapse": "Comprimi",
       "expand": "Espandi",
-      "settings": "Impostazioni",
+      "organization": "Organizzazione",
       "open": "Apri la navigazione",
       "close": "Chiudi la navigazione"
     },
@@ -28,7 +30,7 @@
     },
     "queue": {
       "title": "Coda task",
-      "caption": "Task noti al piano di controllo.",
+      "caption": "Task noti a Code Zero.",
       "columns": {
         "id": "ID",
         "repository": "Repository",
@@ -79,7 +81,7 @@
       },
       "table": {
         "title": "Azioni registrate",
-        "caption": "Azioni registrate dal piano di controllo e dall’autenticazione.",
+        "caption": "Azioni registrate da Code Zero e dall’autenticazione.",
         "columns": {
           "time": "Data e ora",
           "source": "Sorgente",
@@ -94,7 +96,7 @@
         "emptyBody": "Invii di task, decisioni di approvazione e accessi compariranno qui man mano che avvengono."
       },
       "source": {
-        "controlPlane": "Piano di controllo",
+        "controlPlane": "Code Zero",
         "authentication": "Autenticazione"
       },
       "outcome": {
@@ -111,14 +113,17 @@
       },
       "authNotice": {
         "forbidden": "Gli eventi di autenticazione non sono elencati: per leggerli occorre essere proprietario o amministratore delle organizzazioni a cui appartiene questo account.",
-        "generic": "Gli eventi di autenticazione non sono momentaneamente disponibili; il registro del piano di controllo è completo."
+        "generic": "Gli eventi di autenticazione non sono momentaneamente disponibili; il registro di Code Zero è completo."
       }
     },
     "shortcuts": {
       "title": "Scorciatoie da tastiera",
       "hint": "Le scorciatoie sono ignorate mentre scrivi in un campo.",
-      "control": "Vai al piano di controllo",
+      "inbox": "Vai a Inbox",
+      "inboxAlias": "Vai a Inbox",
       "audit": "Vai al registro di audit",
+      "auditAlias": "Vai al registro di audit",
+      "organization": "Vai a Organizzazione",
       "sidebar": "Comprimi o espandi la barra laterale",
       "help": "Mostra questo elenco",
       "refresh": "Aggiorna la vista corrente",
@@ -126,7 +131,7 @@
       "next": "Seleziona il task successivo",
       "previous": "Seleziona il task precedente",
       "more": "Carica voci di audit meno recenti",
-      "settings": "Vai alle impostazioni"
+      "settings": "Vai alle impostazioni utente"
     },
     "newTask": {
       "title": "Nuovo task",
@@ -136,7 +141,7 @@
       "trigger": "Innesco",
       "feedback": "Commento di revisione",
       "submit": "Metti in coda",
-      "note": "L'esecuzione parte quando il control plane ha capacità.",
+      "note": "Il Task parte quando un runner ha capacità.",
       "failed": "Task non creato. Controlla il percorso, la modalità e cosa consentono le tue credenziali.",
       "modes": {
         "observe": "Observe — ispeziona e riporta",
@@ -150,9 +155,6 @@
       }
     },
     "settings": {
-      "header": {
-        "title": "Impostazioni"
-      },
       "loading": "Caricamento delle impostazioni…",
       "error": {
         "title": "Impossibile leggere le impostazioni",

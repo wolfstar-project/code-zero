@@ -231,6 +231,12 @@
             },
             "signOut": {
               "type": "string"
+            },
+            "userSettings": {
+              "type": "string"
+            },
+            "menuLabel": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -303,6 +309,9 @@
             },
             "ACCOUNT_TEMPORARILY_LOCKED": {
               "type": "string"
+            },
+            "INVALID_PASSWORD": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -318,6 +327,210 @@
             },
             "description": {
               "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "sections": {
+              "type": "string"
+            },
+            "save": {
+              "type": "string"
+            },
+            "cancel": {
+              "type": "string"
+            },
+            "tabs": {
+              "type": "object",
+              "properties": {
+                "profile": {
+                  "type": "string"
+                },
+                "security": {
+                  "type": "string"
+                },
+                "sessions": {
+                  "type": "string"
+                },
+                "preferences": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "profile": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "emailHint": {
+                  "type": "string"
+                },
+                "saved": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "security": {
+              "type": "object",
+              "properties": {
+                "password": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "current": {
+                      "type": "string"
+                    },
+                    "next": {
+                      "type": "string"
+                    },
+                    "hint": {
+                      "type": "string"
+                    },
+                    "submit": {
+                      "type": "string"
+                    },
+                    "changed": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "twoFactor": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "on": {
+                      "type": "string"
+                    },
+                    "off": {
+                      "type": "string"
+                    },
+                    "password": {
+                      "type": "string"
+                    },
+                    "passwordHint": {
+                      "type": "string"
+                    },
+                    "enable": {
+                      "type": "string"
+                    },
+                    "disable": {
+                      "type": "string"
+                    },
+                    "scan": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "backup": {
+                      "type": "string"
+                    },
+                    "backupHint": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "verify": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "sessions": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "loading": {
+                  "type": "string"
+                },
+                "current": {
+                  "type": "string"
+                },
+                "started": {
+                  "type": "string"
+                },
+                "device": {
+                  "type": "string"
+                },
+                "unknownDevice": {
+                  "type": "string"
+                },
+                "revoke": {
+                  "type": "string"
+                },
+                "revokeAria": {
+                  "type": "string"
+                },
+                "revokeOthers": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "preferences": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "theme": {
+                  "type": "string"
+                },
+                "themes": {
+                  "type": "object",
+                  "properties": {
+                    "system": {
+                      "type": "string"
+                    },
+                    "light": {
+                      "type": "string"
+                    },
+                    "dark": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "language": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "errors": {
+              "type": "object",
+              "properties": {
+                "generic": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false

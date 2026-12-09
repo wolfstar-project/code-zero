@@ -1,6 +1,4 @@
 <template>
-  <AppNavbar :title="$t('organizations.title')" />
-
   <div class="mx-auto max-w-4xl w-full p-4 sm:p-6">
     <p class="m-0 text-xs text-muted">{{ $t('organizations.subtitle') }}</p>
 

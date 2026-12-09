@@ -26,7 +26,7 @@
 </template>
 
 <script setup lang="ts">
-import type { DashboardOverview } from '~~/modules/dashboard/types/dashboard';
+import type { DashboardOverview } from '@code-zero/api';
 
 const props = defineProps<{ overview: DashboardOverview }>();
 

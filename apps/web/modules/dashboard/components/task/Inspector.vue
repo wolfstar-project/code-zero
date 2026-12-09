@@ -139,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import type { DashboardTask } from '~~/modules/dashboard/types/dashboard';
+import type { DashboardTask } from '@code-zero/api';
 
 /** `approvalInput` caps the comment at the same length; the field says so before the server does. */
 const COMMENT_LIMIT = 2_000;

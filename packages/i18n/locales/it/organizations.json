@@ -1,12 +1,19 @@
 {
   "$schema": "../../schemas/organizations.schema.json",
   "organizations": {
-    "title": "Organizzazioni",
     "subtitle": "Membri e inviti dell'organizzazione selezionata.",
-    "noneSelected": "Seleziona un'organizzazione per gestirne i membri.",
-    "switcher": {
-      "label": "Organizzazione"
+    "section": {
+      "title": "Organizzazione",
+      "aria": "Sezioni dell'organizzazione",
+      "general": "Generale",
+      "members": "Membri",
+      "deployment": "Distribuzione"
     },
+    "general": {
+      "name": "Nome",
+      "slug": "Slug"
+    },
+    "noneSelected": "Seleziona prima un'organizzazione.",
     "roles": {
       "member": "Membro",
       "admin": "Amministratore"
