@@ -16,6 +16,10 @@ const USER_TOKEN = 'ghu_usertoken8c3e5a1f';
 
 const TOKEN_URL = 'https://github.com/login/oauth/access_token';
 const INSTALLATIONS_URL = 'https://api.github.com/user/installations?per_page=100';
+const MEMBERSHIP_URL = 'https://api.github.com/user/memberships/orgs/acme';
+const USER_URL = 'https://api.github.com/user';
+
+const adminMembership: Route = () => json({ state: 'active', role: 'admin' });
 
 interface RecordedRequest {
   method: string;
@@ -91,6 +95,7 @@ describe('githubAppInstallations', () => {
           total_count: 1,
           installations: [{ id: 42, account: { login: 'acme', type: 'Organization' } }],
         }),
+      [`GET ${MEMBERSHIP_URL}`]: adminMembership,
     });
 
     expect(await installations(fetch).verifyUser({ installationId: '42', userCode: 'c' })).toEqual({
@@ -138,11 +143,95 @@ describe('githubAppInstallations', () => {
         ),
       [`GET ${second}`]: () =>
         json({ installations: [{ id: 42, account: { login: 'acme', type: 'Organization' } }] }),
+      [`GET ${MEMBERSHIP_URL}`]: adminMembership,
     });
 
     expect(await installations(fetch).verifyUser({ installationId: '42', userCode: 'c' })).toEqual({
       _tag: 'Verified',
       account: { login: 'acme', type: 'Organization' },
+    });
+  });
+
+  describe('installation ownership', () => {
+    const listing =
+      (account: { login: string; type: string }): Route =>
+      () =>
+        json({ installations: [{ id: 42, account }] });
+    const claim = (fetch: FetchLike) =>
+      installations(fetch).verifyUser({ installationId: '42', userCode: 'c' });
+    const organization = { login: 'acme', type: 'Organization' };
+
+    it('refuses an Organization installation the user reaches only as a plain member', async () => {
+      const { fetch, requests } = recordingFetch({
+        [`POST ${TOKEN_URL}`]: exchange,
+        [`GET ${INSTALLATIONS_URL}`]: listing(organization),
+        [`GET ${MEMBERSHIP_URL}`]: () => json({ state: 'active', role: 'member' }),
+      });
+
+      expect(await claim(fetch)).toEqual({ _tag: 'NotVerified' });
+      expect(requests.at(-1)?.headers.get('authorization')).toBe(`Bearer ${USER_TOKEN}`);
+    });
+
+    it('refuses an Organization admin whose membership is still pending', async () => {
+      const { fetch } = recordingFetch({
+        [`POST ${TOKEN_URL}`]: exchange,
+        [`GET ${INSTALLATIONS_URL}`]: listing(organization),
+        [`GET ${MEMBERSHIP_URL}`]: () => json({ state: 'pending', role: 'admin' }),
+      });
+
+      expect(await claim(fetch)).toEqual({ _tag: 'NotVerified' });
+    });
+
+    it('refuses an Organization installation when GitHub hides the membership', async () => {
+      const { fetch } = recordingFetch({
+        [`POST ${TOKEN_URL}`]: exchange,
+        [`GET ${INSTALLATIONS_URL}`]: listing(organization),
+        [`GET ${MEMBERSHIP_URL}`]: () => json({ message: 'Not Found' }, { status: 404 }),
+      });
+
+      expect(await claim(fetch)).toEqual({ _tag: 'NotVerified' });
+    });
+
+    it('accepts an Organization installation for an active admin', async () => {
+      const { fetch } = recordingFetch({
+        [`POST ${TOKEN_URL}`]: exchange,
+        [`GET ${INSTALLATIONS_URL}`]: listing(organization),
+        [`GET ${MEMBERSHIP_URL}`]: adminMembership,
+      });
+
+      expect(await claim(fetch)).toEqual({ _tag: 'Verified', account: organization });
+    });
+
+    it('accepts a User installation that belongs to the token owner', async () => {
+      const { fetch } = recordingFetch({
+        [`POST ${TOKEN_URL}`]: exchange,
+        [`GET ${INSTALLATIONS_URL}`]: listing({ login: 'Octo', type: 'User' }),
+        [`GET ${USER_URL}`]: () => json({ login: 'octo', id: 5 }),
+      });
+
+      expect(await claim(fetch)).toEqual({
+        _tag: 'Verified',
+        account: { login: 'Octo', type: 'User' },
+      });
+    });
+
+    it('refuses a User installation that belongs to someone else', async () => {
+      const { fetch } = recordingFetch({
+        [`POST ${TOKEN_URL}`]: exchange,
+        [`GET ${INSTALLATIONS_URL}`]: listing({ login: 'victim', type: 'User' }),
+        [`GET ${USER_URL}`]: () => json({ login: 'octo', id: 5 }),
+      });
+
+      expect(await claim(fetch)).toEqual({ _tag: 'NotVerified' });
+    });
+
+    it('refuses an installation on an account type it does not know', async () => {
+      const { fetch } = recordingFetch({
+        [`POST ${TOKEN_URL}`]: exchange,
+        [`GET ${INSTALLATIONS_URL}`]: listing({ login: 'bot', type: 'Bot' }),
+      });
+
+      expect(await claim(fetch)).toEqual({ _tag: 'NotVerified' });
     });
   });
 

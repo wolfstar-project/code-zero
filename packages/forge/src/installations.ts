@@ -1,4 +1,4 @@
-import type { FetchLike, ForgeProvider } from 'forges';
+import { ForgeApiError, type FetchLike, type ForgeProvider } from 'forges';
 import { createFetcher } from 'forges/kit';
 
 import { connectionFactory } from './connections.js';
@@ -41,7 +41,8 @@ export interface GithubAppInstallations {
   installUrl(state: string): string;
   /**
    * Exchange the code GitHub sent back with the person, and look for the installation among the
-   * installations that person's account can see. The installation id alone proves nothing: it
+   * installations that person's account can see, then require that they control its account (an
+   * active Organization admin, or the owner of a User account). The installation id alone proves nothing: it
    * arrives in a query string.
    *
    * Throws `ForgeRequestError` when GitHub cannot be asked, and `ForgeConfigurationError` when
@@ -121,10 +122,15 @@ export function githubAppInstallations(
         exchangeCode(options, userCode, fetch),
       );
       if (token === undefined) return NOT_VERIFIED;
-      const account = await guarded(FORGE, [...exchangeSecrets, token], 'installation check', () =>
+      const userSecrets = [...exchangeSecrets, token];
+      const account = await guarded(FORGE, userSecrets, 'installation check', () =>
         findInstallation(token, installationId, fetch),
       );
-      return account === undefined ? NOT_VERIFIED : { _tag: 'Verified', account };
+      if (account === undefined) return NOT_VERIFIED;
+      const owns = await guarded(FORGE, userSecrets, 'installation ownership check', () =>
+        controlsAccount(token, account, fetch),
+      );
+      return owns ? { _tag: 'Verified', account } : NOT_VERIFIED;
     },
 
     async repositories(installationId) {
@@ -170,18 +176,57 @@ async function exchangeCode(
   return typeof token === 'string' && token.length > 0 ? token : undefined;
 }
 
+function userApi(token: string, fetch: FetchLike | undefined) {
+  return createFetcher({
+    baseUrl: API_URL,
+    headers: API_HEADERS,
+    authHeaders: () => ({ authorization: `Bearer ${token}` }),
+    ...(fetch === undefined ? {} : { fetch }),
+  });
+}
+
+/**
+ * Whether the user may connect the installation. `/user/installations` also lists Organization
+ * installations a plain member reaches, so seeing one proves nothing: an Organization needs an
+ * active admin, and a User account needs the token owner.
+ */
+async function controlsAccount(
+  token: string,
+  account: InstalledAccount,
+  fetch: FetchLike | undefined,
+): Promise<boolean> {
+  const api = userApi(token, fetch);
+  if (account.type === 'Organization') {
+    const membership = await api
+      .json<unknown>(`/user/memberships/orgs/${encodeURIComponent(account.login)}`)
+      .then(
+        ({ data }) => data,
+        (error: unknown) => {
+          // GitHub answers 404 when the user is not affiliated with the Organization at all.
+          if (error instanceof ForgeApiError && error.status === 404) return undefined;
+          throw error;
+        },
+      );
+    return isRecord(membership) && membership.state === 'active' && membership.role === 'admin';
+  }
+  if (account.type === 'User') {
+    const { data } = await api.json<unknown>('/user');
+    return (
+      isRecord(data) &&
+      typeof data.login === 'string' &&
+      data.login.toLowerCase() === account.login.toLowerCase()
+    );
+  }
+  return false;
+}
+
 /** The account of the installation, when the user's token can see it on any page. */
 async function findInstallation(
   token: string,
   installationId: string,
   fetch: FetchLike | undefined,
 ): Promise<InstalledAccount | undefined> {
-  const api = createFetcher({
-    baseUrl: API_URL,
-    headers: API_HEADERS,
-    authHeaders: () => ({ authorization: `Bearer ${token}` }),
-    ...(fetch === undefined ? {} : { fetch }),
-  });
+  const api = userApi(token, fetch);
   const pages = api.items<unknown>('/user/installations', {
     query: { per_page: 100 },
     select: (body, next) => ({
