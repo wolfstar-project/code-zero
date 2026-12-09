@@ -173,10 +173,10 @@ const organizationLink = computed(() =>
 );
 
 /**
- * The pages that exist. An entry earns its place when it has somewhere to go, so Tasks and
- * Repositories join this set with their pages.
+ * The pages that exist. An entry earns its place when it has somewhere to go, so
+ * Repositories joins this set with its page.
  */
-const PAGES: ReadonlySet<NavigationKey> = new Set<NavigationKey>(['inbox', 'audit']);
+const PAGES: ReadonlySet<NavigationKey> = new Set<NavigationKey>(['inbox', 'tasks', 'audit']);
 
 const { overview } = useDashboardOverview();
 const { activeOrganization, refresh } = useOrganizations();

@@ -404,6 +404,19 @@ function scenarioOverview(scenario: DashboardScenario, now: Date): DashboardOver
   };
 }
 
+/** The Tasks of the busy Dashboard as `tasks.list` answers them, newest first. */
+export function seededTasks(now = new Date()): DashboardTask[] {
+  return buildTasks(now).toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+/** The first page of `tasks.list` with no filter: every Task, newest first. */
+function scenarioPage(overview: DashboardOverview): { tasks: DashboardTask[]; nextCursor: null } {
+  const tasks = overview.tasks.toSorted(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  );
+  return { tasks, nextCursor: null };
+}
+
 /**
  * One Task as `tasks.get` answers it, or `undefined` for an id the scenario does not hold.
  *
@@ -514,6 +527,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+/** The input of an RPC call: the body is `{ json: input }`, or nothing for a bare call. */
+function inputOf(route: Route): unknown {
+  try {
+    const body: unknown = route.request().postDataJSON();
+    return isRecord(body) ? body.json : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The input of a `tasks.get` call: the RPC body is `{ json: { id } }`. */
 function taskIdOf(route: Route): string | undefined {
   try {
@@ -530,7 +553,8 @@ function taskIdOf(route: Route): string | undefined {
  * database and no running control plane.
  *
  * - `/rpc/<procedure>`: the oRPC wire body. A procedure named in `answers` (dotted, like
- *   `installations.list`) answers its value; `dashboard.overview` and `tasks.get` answer the
+ *   `installations.list`) answers its value, or the return value when it is a function of the
+ *   call input; `tasks.list` answers the first page unfiltered; `dashboard.overview` and `tasks.get` answer the
  *   scenario; any other procedure answers a `NOT_FOUND` error rather than reaching the real server.
  * - `/api/events`: one `data:` frame holding the same overview as `dashboard.overview`.
  * - `/api/capabilities` and the Better Auth Organization reads `useOrganizations` makes
@@ -559,8 +583,13 @@ export async function seedDashboard(
       .replace(RPC_PREFIX, '')
       .split('/')
       .join('.');
-    if (procedure in answers) return rpc(route, answers[procedure]);
+    if (procedure in answers) {
+      const answer = answers[procedure];
+      return rpc(route, typeof answer === 'function' ? answer(inputOf(route)) : answer);
+    }
     if (procedure === 'dashboard.overview') return rpc(route, scenarioOverview(scenario, now));
+    if (procedure === 'tasks.list')
+      return rpc(route, scenarioPage(scenarioOverview(scenario, now)));
     if (procedure === 'tasks.get') {
       const id = taskIdOf(route);
       return rpc(route, id === undefined ? undefined : scenarioDetail(scenario, id, now));

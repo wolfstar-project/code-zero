@@ -108,6 +108,75 @@
             },
             "emptyBody": {
               "type": "string"
+            },
+            "allTasks": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "tasks": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "filters": {
+              "type": "object",
+              "properties": {
+                "aria": {
+                  "type": "string"
+                },
+                "repository": {
+                  "type": "string"
+                },
+                "repositoryPlaceholder": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "clear": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "table": {
+              "type": "string"
+            },
+            "pager": {
+              "type": "object",
+              "properties": {
+                "aria": {
+                  "type": "string"
+                },
+                "first": {
+                  "type": "string"
+                },
+                "next": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "emptyTitle": {
+              "type": "string"
+            },
+            "emptyBody": {
+              "type": "string"
+            },
+            "loadFailed": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -587,6 +656,9 @@
               "type": "string"
             },
             "settings": {
+              "type": "string"
+            },
+            "tasks": {
               "type": "string"
             }
           },

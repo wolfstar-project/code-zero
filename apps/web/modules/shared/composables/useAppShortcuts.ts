@@ -31,6 +31,7 @@ export interface AppShortcut {
 export const APP_SHORTCUTS: readonly AppShortcut[] = [
   { chords: ['G', 'I'], labelKey: 'dashboard.shortcuts.inbox' },
   { chords: ['G', 'C'], labelKey: 'dashboard.shortcuts.inboxAlias' },
+  { chords: ['G', 'T'], labelKey: 'dashboard.shortcuts.tasks' },
   { chords: ['G', 'L'], labelKey: 'dashboard.shortcuts.audit' },
   { chords: ['G', 'A'], labelKey: 'dashboard.shortcuts.auditAlias' },
   { chords: ['G', 'O'], labelKey: 'dashboard.shortcuts.organization' },
@@ -85,6 +86,7 @@ export function useAppShortcuts(): void {
     [
       { sequence: ['G', 'I'], callback: () => void router.push('/') },
       { sequence: ['G', 'C'], callback: () => void router.push('/') },
+      { sequence: ['G', 'T'], callback: () => void router.push('/tasks') },
       { sequence: ['G', 'L'], callback: () => void router.push('/audit') },
       { sequence: ['G', 'A'], callback: () => void router.push('/audit') },
       { sequence: ['G', 'O'], callback: () => void router.push('/organization') },

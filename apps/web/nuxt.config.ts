@@ -128,8 +128,8 @@ export default defineNuxtConfig({
     serverBundle: false,
     fallbackToApi: false,
     // The shell names its navigation icons in `navigation.ts`, not in a template, so the scan
-    // cannot see `lucide:inbox` unless a page uses it too.
-    clientBundle: { scan: true, icons: ['lucide:inbox'] },
+    // cannot see `lucide:inbox` or `lucide:list-checks` unless a page uses them too.
+    clientBundle: { scan: true, icons: ['lucide:inbox', 'lucide:list-checks'] },
   },
 
   i18n: {
@@ -293,6 +293,7 @@ export default defineNuxtConfig({
     '/audit': { appLayout: 'default', auth: { only: 'user' } },
     // A session is enough to reach a Task page. Which Tasks the session may read is the router's
     // `tasks.get` decision: a Task out of scope renders the not-found page.
+    '/tasks': { appLayout: 'default', auth: { only: 'user' } },
     '/tasks/**': { appLayout: 'default', auth: { only: 'user' } },
     // Same reasoning: who may read or change the deployment settings is the router's `settings.*`
     // decision (admin self-hosted, membership and role on the managed cloud), shown on the page

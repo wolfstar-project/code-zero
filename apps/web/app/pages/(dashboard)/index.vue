@@ -26,6 +26,12 @@
         :label="$t('dashboard.queue.title')"
         @update:selected="select"
       />
+      <NuxtLink
+        class="max-md:min-h-11 inline-flex items-center self-start text-xs text-link underline-offset-2"
+        to="/tasks"
+      >
+        {{ $t('dashboard.queue.allTasks') }}
+      </NuxtLink>
     </div>
 
     <!-- Beside the table from `xl`; below it, a modal sheet that covers the page while a Task is

@@ -14,7 +14,7 @@
           <li>
             <NuxtLink
               class="max-md:min-h-11 inline-flex items-center text-muted underline-offset-2"
-              to="/"
+              to="/tasks"
             >
               {{ $t('dashboard.nav.tasks') }}
             </NuxtLink>
