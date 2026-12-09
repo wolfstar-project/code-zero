@@ -294,6 +294,8 @@ export default defineNuxtConfig({
     // itself.
     '/organization/**': { appLayout: 'default', auth: { only: 'user' } },
     '/organization': { redirect: '/organization/general' },
+    // The Organizations page moved under the Organization section; keep old links working.
+    '/organizations': { redirect: '/organization/members' },
     // The user's own settings, an overlay at `/settings/<section>`. Any signed-in user may open it:
     // it reads and changes only their own account, and Better Auth enforces that.
     '/settings/**': { appLayout: 'default', auth: { only: 'user' } },

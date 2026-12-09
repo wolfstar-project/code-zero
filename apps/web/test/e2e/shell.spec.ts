@@ -7,6 +7,7 @@ const PAGES = [
   '/organization/general',
   '/organization/members',
   '/organization/deployment',
+  '/organizations',
   '/settings',
   '/settings/profile',
 ];
