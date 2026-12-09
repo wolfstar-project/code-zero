@@ -36,8 +36,13 @@
       </p>
     </header>
 
-    <div v-if="detail" class="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
-      <div class="min-w-0 flex flex-col gap-4 sm:gap-6">
+    <!-- With no Finding and no file change, the left column is empty, so the page uses one. -->
+    <div
+      v-if="detail"
+      class="grid items-start gap-4 sm:gap-6"
+      :class="hasEvidence ? 'lg:grid-cols-[minmax(0,1fr)_26rem]' : 'max-w-3xl'"
+    >
+      <div v-if="hasEvidence" class="min-w-0 flex flex-col gap-4 sm:gap-6">
         <TaskFindings
           v-if="detail.result"
           :findings="detail.result.findings"
@@ -85,6 +90,11 @@ watch(
     if (gone) showError({ statusCode: 404 });
   },
   { immediate: true },
+);
+
+const hasEvidence = computed(
+  () =>
+    (detail.value?.result?.findings.length ?? 0) > 0 || (detail.value?.fileChanges.length ?? 0) > 0,
 );
 
 const title = computed(() => subjectLine(detail.value?.subject)?.title ?? id.value ?? '');
