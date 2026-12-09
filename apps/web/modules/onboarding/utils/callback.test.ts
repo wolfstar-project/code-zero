@@ -62,8 +62,9 @@ describe('callbackErrorKey', () => {
     expect(callbackErrorKey('BAD_GATEWAY')).toBe('unreachable');
   });
 
-  it('never leaks anything else', () => {
-    expect(callbackErrorKey('INTERNAL_SERVER_ERROR')).toBe('generic');
+  it('sends a refused App credential to the operator copy, and anything else to generic', () => {
+    expect(callbackErrorKey('INTERNAL_SERVER_ERROR')).toBe('unavailable');
+    expect(callbackErrorKey('SOMETHING_ELSE')).toBe('generic');
     expect(callbackErrorKey('NOT_IMPLEMENTED')).toBe('unavailable');
     expect(callbackErrorKey(undefined)).toBe('generic');
   });

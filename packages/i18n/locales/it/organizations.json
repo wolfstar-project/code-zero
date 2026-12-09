@@ -44,7 +44,7 @@
       },
       "forbidden": {
         "title": "L'installazione non è stata collegata",
-        "body": "Il link è scaduto oppure appartiene a un altro membro. Avvia di nuovo l'installazione."
+        "body": "Il link è scaduto, oppure questo account non può usare questa installazione. Avvia di nuovo l'installazione."
       },
       "conflict": {
         "title": "L'installazione è già in uso",
@@ -52,7 +52,7 @@
       },
       "unreachable": {
         "title": "GitHub non ha risposto",
-        "body": "Code Zero non ha raggiunto GitHub. Riprova tra qualche minuto."
+        "body": "Code Zero non ha raggiunto GitHub. Avvia di nuovo l'installazione dalla Dashboard."
       },
       "unavailable": {
         "title": "GitHub non è configurato",

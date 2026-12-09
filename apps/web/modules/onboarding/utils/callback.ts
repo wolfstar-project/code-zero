@@ -48,6 +48,7 @@ export function callbackErrorKey(code: string | undefined): CallbackErrorKey {
     case 'BAD_GATEWAY':
       return 'unreachable';
     case 'NOT_IMPLEMENTED':
+    case 'INTERNAL_SERVER_ERROR':
       return 'unavailable';
     default:
       return 'generic';
