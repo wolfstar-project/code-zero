@@ -50,7 +50,7 @@ FROM node:${NODE_VERSION}-alpine3.24 AS runtime
 # has the BusyBox shell.
 RUN apk add --no-cache \
     bash=5.3.9-r1 \
-    ca-certificates=20261020-r0 \
+    ca-certificates=20260611-r0
     git=2.54.1-r0 \
     tini=0.19.0-r3
 
