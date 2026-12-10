@@ -33,7 +33,7 @@ export interface AuditRow {
   actorKind: string;
   action: string;
   /** Empty when the record names nothing. */
-  subject: string;
+  target: string;
   /** Absent when the source does not record one — see above. */
   outcome?: AuditOutcome;
   /** Empty when there is nothing more to say; rendered as one secondary line. */

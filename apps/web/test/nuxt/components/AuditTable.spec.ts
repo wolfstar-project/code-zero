@@ -11,7 +11,7 @@ const RECORDED: AuditRow[] = [
     actorName: 'release-manager',
     actorKind: 'principal',
     action: 'task.created',
-    subject: 'task:cz_1',
+    target: 'task:cz_1',
     outcome: 'success',
     details: 'repository=acme/app · mode=observe',
   },
@@ -22,7 +22,7 @@ const RECORDED: AuditRow[] = [
     actorName: 'ci',
     actorKind: 'principal',
     action: 'task.create',
-    subject: '',
+    target: '',
     outcome: 'denied',
     details: 'reason=mode-not-granted',
   },
@@ -33,7 +33,7 @@ const RECORDED: AuditRow[] = [
     actorName: 'sam@example.com',
     actorKind: 'user',
     action: 'user.sign_in',
-    subject: '',
+    target: '',
     // No outcome: the hosted trail records none.
     details: 'IT · Milan',
   },
@@ -116,6 +116,42 @@ describe('AuditTable', () => {
       expect(useRoute().query.actor).toBe('ops@x');
     });
     expect(useRoute().query.action).toBeUndefined();
+  });
+
+  it('drops a pause still running when the reader leaves the page', async () => {
+    const wrapper = await mountTable({ rows: RECORDED });
+
+    await wrapper.get('input[name="actor"]').setValue('ops');
+    wrapper.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect(useRoute().query.actor).toBeUndefined();
+  });
+
+  it('limits what the fields take to what the server accepts', async () => {
+    const wrapper = await mountTable({ rows: RECORDED });
+
+    expect(wrapper.get('input[name="actor"]').attributes('maxlength')).toBe('256');
+    expect(wrapper.get('input[name="action"]').attributes('maxlength')).toBe('128');
+  });
+
+  it('hides the filters when the read is refused', async () => {
+    const wrapper = await mountTable({ rows: [], error: 'forbidden' });
+
+    expect(wrapper.find('input').exists()).toBe(false);
+    expect(wrapper.find('form').exists()).toBe(false);
+  });
+
+  it('keeps the filters for an error the reader can retry', async () => {
+    const wrapper = await mountTable({ rows: [], error: 'generic' });
+
+    expect(wrapper.find('input[name="actor"]').exists()).toBe(true);
+  });
+
+  it('gives a phone row the full action as a title', async () => {
+    const wrapper = await mountTable({ rows: RECORDED });
+
+    expect(wrapper.get('ul li span[title]').attributes('title')).toBe('task.created');
   });
 
   it('puts the action the reader types in the URL, beside the actor', async () => {

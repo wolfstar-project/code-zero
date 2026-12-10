@@ -53,7 +53,7 @@ describe('useAuthAuditLogs', () => {
         actorName: 'sam@example.com',
         actorKind: 'user',
         action: 'user.sign_in',
-        subject: '',
+        target: '',
         details: 'IT · Milan · 198.51.100.7',
       },
     ]);
@@ -89,7 +89,7 @@ describe('useAuthAuditLogs', () => {
 
     await log.refresh();
 
-    expect(log.rows.value[0]?.subject).toBe('organization:org_2');
+    expect(log.rows.value[0]?.target).toBe('organization:org_2');
   });
 
   it('appends the next offset rather than replacing what was read', async () => {

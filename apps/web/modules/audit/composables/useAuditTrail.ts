@@ -77,7 +77,7 @@ function toRow(event: AuditEvent): AuditRow {
     actorName: event.actor.email ?? event.actor.displayName ?? event.actor.id,
     actorKind: event.actor.type,
     action: event.action,
-    subject: event.target ? `${event.target.type}:${event.target.id}` : '',
+    target: event.target ? `${event.target.type}:${event.target.id}` : '',
     outcome: event.outcome,
     details: [
       ...(event.reason === undefined ? [] : [event.reason]),

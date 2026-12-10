@@ -98,7 +98,7 @@ function toRow(event: DashAuditLog, index: number): AuditRow {
     actorName: actorNameOf(event),
     actorKind: 'user',
     action: event.eventType,
-    subject: text(event.eventData.organizationId, (id) => `organization:${id}`),
+    target: text(event.eventData.organizationId, (id) => `organization:${id}`),
     // No outcome: the hosted record carries none. See `AuditRow` for why one is not invented.
     details: detailsOf(event),
   };

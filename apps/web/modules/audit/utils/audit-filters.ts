@@ -14,8 +14,8 @@ type QueryInput = Readonly<Record<string, string | null | readonly (string | nul
 export type AuditQueryOutput = Record<string, string>;
 
 /** The server limits, so a URL the server would refuse never leaves the page. */
-const MAX_ACTOR_LENGTH = 256;
-const MAX_ACTION_LENGTH = 128;
+export const MAX_ACTOR_LENGTH = 256;
+export const MAX_ACTION_LENGTH = 128;
 
 /** The first string of a query value, trimmed; a bare `?key` (null) says nothing. */
 function pick(value: QueryInput[string], maxLength: number): string | undefined {

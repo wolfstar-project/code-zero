@@ -58,7 +58,7 @@ const AUTH_ROW: AuditRow = {
   actorName: 'sam@example.com',
   actorKind: 'user',
   action: 'user.sign_in',
-  subject: '',
+  target: '',
   details: '',
 };
 
@@ -75,7 +75,7 @@ afterEach(() => {
 });
 
 describe('useAuditTrail', () => {
-  it('renders a control-plane record with its subject and metadata flattened', async () => {
+  it('renders a control-plane record with its target and metadata flattened', async () => {
     const trail = useAuditTrail(list);
 
     await trail.refresh();
@@ -88,7 +88,7 @@ describe('useAuditTrail', () => {
         actorName: 'release-manager',
         actorKind: 'api',
         action: 'task.created',
-        subject: 'task:cz_1',
+        target: 'task:cz_1',
         outcome: 'success',
         details: 'repository=acme/app · mode=observe',
       },

@@ -10,6 +10,7 @@
     </div>
 
     <form
+      v-if="error !== 'forbidden'"
       class="flex flex-wrap items-center gap-2 border-b border-line p-3"
       role="search"
       :aria-label="$t('dashboard.audit.filters.aria')"
@@ -21,6 +22,7 @@
           ref="actorField"
           v-model="actor"
           name="actor"
+          :maxlength="MAX_ACTOR_LENGTH"
           type="search"
           autocomplete="off"
           spellcheck="false"
@@ -33,6 +35,7 @@
         <CzInput
           v-model="action"
           name="action"
+          :maxlength="MAX_ACTION_LENGTH"
           type="search"
           autocomplete="off"
           spellcheck="false"
@@ -95,7 +98,9 @@
           >
             {{ shortTime(row.occurredAt) }}
           </time>
-          <span class="min-w-0 flex-1 truncate font-mono font-650">{{ row.action }}</span>
+          <span class="min-w-0 flex-1 truncate font-mono font-650" :title="row.action">
+            {{ row.action }}
+          </span>
           <AuditOutcomeBadge v-if="row.outcome" :outcome="row.outcome" />
         </li>
       </ul>
@@ -117,9 +122,9 @@
           </template>
           <template #target="{ row }">
             <span class="block max-w-96 truncate">
-              <span class="font-mono">{{ row.subject }}</span>
+              <span class="font-mono">{{ row.target }}</span>
               <span v-if="row.details" class="text-muted">
-                {{ row.subject ? ' · ' : '' }}{{ row.details }}
+                {{ row.target ? ' · ' : '' }}{{ row.details }}
               </span>
             </span>
           </template>
@@ -136,10 +141,16 @@
 
 <script setup lang="ts">
 import { useDebounceFn } from '@vueuse/core';
+import { onScopeDispose } from 'vue';
 
 import type { AuditLogError } from '../composables/useAuditLogs';
 import type { AuditRow } from '../types/audit';
-import { auditFiltersFromQuery, queryFromAuditFilters } from '../utils/audit-filters';
+import {
+  MAX_ACTION_LENGTH,
+  MAX_ACTOR_LENGTH,
+  auditFiltersFromQuery,
+  queryFromAuditFilters,
+} from '../utils/audit-filters';
 
 /** How long the reader may pause while typing before the URL changes. */
 const TYPING_PAUSE_MS = 300;
@@ -199,6 +210,9 @@ const commit = useDebounceFn(() => {
   if (next.actor !== current.actor || next.action !== current.action)
     void router.push({ query: next });
 }, TYPING_PAUSE_MS);
+
+// A pause still running when the reader leaves would push a query onto the next page.
+onScopeDispose(() => commit.cancel());
 
 watch(filters, (next) => {
   // The URL caught up with what the reader typed: nothing to undo.
