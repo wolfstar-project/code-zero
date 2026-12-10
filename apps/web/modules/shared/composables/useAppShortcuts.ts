@@ -1,4 +1,5 @@
 import { useHotkeys, useHotkeySequences } from '@tanstack/vue-hotkeys';
+import { useEventListener } from '@vueuse/core';
 // Imported explicitly rather than relying on Nuxt auto-imports: the package's plain `tsc` pass
 // checks `app/**/*.ts` without the generated auto-import declarations that `vue-tsc` sees.
 // `useRouter` comes from `nuxt/app` rather than `vue-router`, which is not a direct dependency
@@ -6,6 +7,7 @@ import { useHotkeys, useHotkeySequences } from '@tanstack/vue-hotkeys';
 import { useRouter, useState } from 'nuxt/app';
 import type { Ref } from 'vue';
 
+import { createChordTracker } from '../utils/chord';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
 
 /**
@@ -46,6 +48,29 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   { chords: ['M'], labelKey: 'dashboard.shortcuts.more' },
 ];
 
+/** The pause the hotkeys library allows between the two keys of a sequence. */
+const CHORD_TIMEOUT_MS = 1000;
+
+const chords = createChordTracker({
+  prefix: 'g',
+  ends: APP_SHORTCUTS.filter((shortcut) => shortcut.chords.length === 2).map(
+    (shortcut) => shortcut.chords[1] ?? '',
+  ),
+  timeoutMs: CHORD_TIMEOUT_MS,
+});
+
+/**
+ * Whether the key being handled ends a chord, such as the `r` of `g r`.
+ *
+ * A page that binds a letter alone must call this in its callback, not in `enabled`: the library
+ * reads `enabled` when its dependencies change, not on each key. While it is true the chord
+ * belongs to the shell and the page is about to unmount. Without the check `g r` also refreshes
+ * the page it leaves.
+ */
+export function endsChord(): boolean {
+  return chords.endsChord();
+}
+
 /** Whether the shortcut sheet is open; shared so any surface can toggle it. */
 export function useShortcutsDialog(): Ref<boolean> {
   return useState<boolean>('shortcuts-dialog', () => false);
@@ -75,6 +100,9 @@ export function useAppShortcuts(): void {
   const collapsed = useSidebarCollapsed();
   const dialogOpen = useShortcutsDialog();
   const modalOpen = useModalDialogOpen();
+
+  // Capture phase on the window, so the tracker sees each key before any binding does.
+  useEventListener('keydown', (event) => chords.observe(event), { capture: true });
 
   // Gated on the sheet being closed: it is a modal overlay, and without the guard `g a`/`g c`
   // would still navigate and `b` would still move the sidebar out from under it while the reader

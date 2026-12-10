@@ -32,7 +32,7 @@
 <script setup lang="ts">
 import { useHotkeys } from '@tanstack/vue-hotkeys';
 import { auditFiltersFromQuery } from '~~/modules/audit/utils/audit-filters';
-import { useShortcutsDialog } from '~~/modules/shared/composables/useAppShortcuts';
+import { endsChord, useShortcutsDialog } from '~~/modules/shared/composables/useAppShortcuts';
 
 // The typed client lives on the Nuxt app; the composables take the one call they need rather than
 // the app instance, so they stay drivable from a plain unit test.
@@ -104,7 +104,11 @@ const auditTable = useTemplateRef<{ focusFilter: () => void }>('auditTable');
 useHotkeys([
   {
     hotkey: 'R',
-    callback: () => void refresh(),
+    // `g r` opens Repositories: its `r` is not a refresh. Checked per key, in the callback:
+    // `enabled` is read when its dependencies change, not on each key.
+    callback: () => {
+      if (!endsChord()) void refresh();
+    },
     options: { enabled: () => !pending.value && !dialogOpen.value },
   },
   {
