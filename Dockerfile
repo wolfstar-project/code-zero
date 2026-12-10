@@ -10,7 +10,7 @@
 # The image listens on `$PORT` (default 3000), so it runs unchanged on Docker, Railway, and any
 # other container platform that injects the port it routes to.
 
-ARG NODE_VERSION=24.19.0
+ARG NODE_VERSION=24.23.0
 
 FROM node:${NODE_VERSION}-alpine3.24 AS build
 
