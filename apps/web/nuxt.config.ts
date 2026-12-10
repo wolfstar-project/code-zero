@@ -128,8 +128,12 @@ export default defineNuxtConfig({
     serverBundle: false,
     fallbackToApi: false,
     // The shell names its navigation icons in `navigation.ts`, not in a template, so the scan
-    // cannot see `lucide:inbox` or `lucide:list-checks` unless a page uses them too.
-    clientBundle: { scan: true, icons: ['lucide:inbox', 'lucide:list-checks'] },
+    // cannot see `lucide:inbox`, `lucide:list-checks` or `lucide:scroll-text` unless a page uses
+    // them too.
+    clientBundle: {
+      scan: true,
+      icons: ['lucide:inbox', 'lucide:list-checks', 'lucide:scroll-text'],
+    },
   },
 
   i18n: {

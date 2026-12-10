@@ -4,6 +4,8 @@ import type { AuditEvent, AuditLogPage } from '@code-zero/api';
 import { ORPCError } from '@orpc/client';
 import { ref } from 'vue';
 
+import type { AuditFilters } from '../utils/audit-filters.js';
+
 /** What the page needs to tell an unauthorized reader apart from a broken one. */
 export type AuditLogError = 'forbidden' | 'unauthorized' | 'generic';
 
@@ -26,23 +28,45 @@ export type AuditLogError = 'forbidden' | 'unauthorized' | 'generic';
  * on the router's shape and not on the Nuxt app instance — which is also what lets the unit suite
  * drive it without standing up a runtime to inject one.
  */
-export type AuditLogReader = (query: { limit?: number; cursor?: string }) => Promise<AuditLogPage>;
+export type AuditLogReader = (
+  query: { limit?: number; cursor?: string } & AuditFilters,
+) => Promise<AuditLogPage>;
 
-export function useAuditLogs(read: AuditLogReader, pageSize = 25) {
+export interface AuditLogsOptions {
+  /** Read on every page, so a change of filter reaches the next read. */
+  filters?: () => AuditFilters;
+  pageSize?: number;
+}
+
+export function useAuditLogs(read: AuditLogReader, options: AuditLogsOptions = {}) {
+  const { pageSize = 25 } = options;
+  const filters: () => AuditFilters = options.filters ?? (() => ({}));
   const events = ref<AuditEvent[]>([]);
   const nextCursor = ref<string | null>(null);
   const pending = ref(false);
   const error = ref<AuditLogError | null>(null);
 
+  /** The newest read. The answer to an older one belongs to filters the reader has left. */
+  let latest = 0;
+
   /** Loads one page; without a cursor it replaces the list, with one it appends. */
   async function load(cursor?: string): Promise<void> {
+    const mine = ++latest;
     pending.value = true;
     error.value = null;
     try {
-      const page = await read({ limit: pageSize, ...(cursor ? { cursor } : {}) });
+      const { actor, action } = filters();
+      const page = await read({
+        limit: pageSize,
+        ...(cursor ? { cursor } : {}),
+        ...(actor === undefined ? {} : { actor }),
+        ...(action === undefined ? {} : { action }),
+      });
+      if (mine !== latest) return;
       events.value = cursor ? [...events.value, ...page.events] : page.events;
       nextCursor.value = page.nextCursor;
     } catch (caught) {
+      if (mine !== latest) return;
       error.value = classify(caught);
       // A failed page leaves what was already read in place: losing the reader's position is a
       // worse answer to a transient failure than showing a stale list beside the error. The
@@ -54,7 +78,7 @@ export function useAuditLogs(read: AuditLogReader, pageSize = 25) {
         nextCursor.value = null;
       }
     } finally {
-      pending.value = false;
+      if (mine === latest) pending.value = false;
     }
   }
 

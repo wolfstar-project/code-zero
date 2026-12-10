@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AuditTable from '~~/modules/audit/components/Table.vue';
 import type { AuditRow } from '~~/modules/audit/types/audit';
 
@@ -39,132 +39,181 @@ const RECORDED: AuditRow[] = [
   },
 ];
 
-describe('AuditTable', () => {
-  it('renders one row per recorded action, with actor and outcome', async () => {
-    const wrapper = await mountSuspended(AuditTable, { props: { rows: RECORDED } });
+/**
+ * A route the signed-out test session may open. `/audit` itself redirects to the sign-in page, and
+ * the table reads and writes only the query, whatever the path.
+ */
+const PATH = '/login';
 
-    expect(wrapper.findAll('tbody tr')).toHaveLength(3);
-    expect(wrapper.text()).toContain('release-manager');
-    expect(wrapper.text()).toContain('task.created');
-    expect(wrapper.text()).toContain('task:cz_1');
-    expect(wrapper.text()).toContain('denied');
+/** Mounts the table with the URL it should read its filters from. */
+async function mountTable(
+  props: { rows: AuditRow[]; pending?: boolean; error?: 'forbidden' | 'unauthorized' | 'generic' },
+  query: Record<string, string> = {},
+) {
+  await useRouter().push({ path: PATH, query });
+  return mountSuspended(AuditTable, { props, route: { path: PATH, query } });
+}
+
+const cellTexts = (wrapper: Awaited<ReturnType<typeof mountTable>>, row: number): string[] =>
+  wrapper
+    .findAll('tbody tr')
+    [row]?.findAll('td')
+    .map((cell) => cell.text()) ?? [];
+
+describe('AuditTable', () => {
+  beforeEach(async () => {
+    await useRouter().push({ path: PATH, query: {} });
   });
 
-  it('says which trail vouches for each row', async () => {
-    const wrapper = await mountSuspended(AuditTable, { props: { rows: RECORDED } });
+  it('has the columns time, actor, action, target and outcome, in that order', async () => {
+    const wrapper = await mountTable({ rows: RECORDED });
 
-    expect(wrapper.text()).toContain('Code Zero');
-    expect(wrapper.text()).toContain('Authentication');
+    expect(wrapper.findAll('thead th').map((header) => header.text())).toEqual([
+      'Time',
+      'Actor',
+      'Action',
+      'Target',
+      'Outcome',
+    ]);
+  });
+
+  it('shows one row per recorded action, with actor, action, target and outcome', async () => {
+    const wrapper = await mountTable({ rows: RECORDED });
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(3);
+    const [, actor, action, target, outcome] = cellTexts(wrapper, 0);
+    expect(actor).toBe('release-manager');
+    expect(action).toBe('task.created');
+    expect(target).toContain('task:cz_1');
+    expect(outcome).toBe('success');
+    expect(cellTexts(wrapper, 1)[4]).toBe('denied');
   });
 
   it('claims no outcome for a row whose source records none', async () => {
-    const wrapper = await mountSuspended(AuditTable, {
-      props: { rows: [RECORDED[2] as AuditRow] },
-    });
+    const wrapper = await mountTable({ rows: [RECORDED[2] as AuditRow] });
 
     // The outcome cell is the last one; it must not borrow a verdict the hosted trail never gave.
-    const outcome = wrapper.findAll('tbody tr td').at(-1);
-    expect(outcome?.text()).toBe('—');
+    expect(wrapper.findAll('tbody tr td').at(-1)?.text()).toBe('');
     expect(wrapper.text()).not.toContain('success');
   });
 
+  it('shows time, action and outcome on one line for a phone row', async () => {
+    const wrapper = await mountTable({ rows: RECORDED });
+
+    const line = wrapper.findAll('ul li')[0];
+    expect(line?.findAll('time')).toHaveLength(1);
+    expect(line?.text()).toContain('task.created');
+    expect(line?.text()).toContain('success');
+    expect(line?.text()).not.toContain('release-manager');
+  });
+
+  it('puts the actor the reader types in the URL', async () => {
+    const wrapper = await mountTable({ rows: RECORDED });
+
+    await wrapper.get('input[name="actor"]').setValue('  ops@x ');
+
+    await vi.waitFor(() => {
+      expect(useRoute().query.actor).toBe('ops@x');
+    });
+    expect(useRoute().query.action).toBeUndefined();
+  });
+
+  it('puts the action the reader types in the URL, beside the actor', async () => {
+    const wrapper = await mountTable({ rows: RECORDED }, { actor: 'ops@x' });
+
+    await wrapper.get('input[name="action"]').setValue('task.created');
+
+    await vi.waitFor(() => {
+      expect(useRoute().query).toMatchObject({ actor: 'ops@x', action: 'task.created' });
+    });
+  });
+
+  it('waits for a pause in typing before it changes the URL', async () => {
+    const wrapper = await mountTable({ rows: RECORDED });
+    const push = vi.spyOn(useRouter(), 'push');
+
+    await wrapper.get('input[name="actor"]').setValue('o');
+    await wrapper.get('input[name="actor"]').setValue('ops');
+
+    await vi.waitFor(() => {
+      expect(useRoute().query.actor).toBe('ops');
+    });
+    expect(push).toHaveBeenCalledOnce();
+  });
+
+  it('fills the fields from the URL and names every field', async () => {
+    const wrapper = await mountTable(
+      { rows: RECORDED },
+      { actor: 'ops@x', action: 'task.created' },
+    );
+
+    expect(wrapper.get('input[name="actor"]').element).toHaveProperty('value', 'ops@x');
+    expect(wrapper.get('input[name="action"]').element).toHaveProperty('value', 'task.created');
+    expect(wrapper.get('label:has(input[name="actor"])').text()).toBe('Actor');
+    expect(wrapper.get('label:has(input[name="action"])').text()).toBe('Action');
+  });
+
+  it('follows the Back button into the fields', async () => {
+    const wrapper = await mountTable({ rows: RECORDED }, { actor: 'ops@x' });
+
+    await useRouter().push({ path: PATH, query: { actor: 'sam@example.com' } });
+
+    await vi.waitFor(() => {
+      expect(wrapper.get('input[name="actor"]').element).toHaveProperty('value', 'sam@example.com');
+    });
+  });
+
+  it('clears both filters with one button', async () => {
+    const wrapper = await mountTable(
+      { rows: RECORDED },
+      { actor: 'ops@x', action: 'task.created' },
+    );
+
+    await wrapper.get('button[data-clear]').trigger('click');
+
+    await vi.waitFor(() => {
+      expect(useRoute().query).toEqual({});
+    });
+    expect(wrapper.get('input[name="actor"]').element).toHaveProperty('value', '');
+  });
+
   it('explains an empty trail rather than rendering a bare table', async () => {
-    const wrapper = await mountSuspended(AuditTable, { props: { rows: [] } });
+    const wrapper = await mountTable({ rows: [] });
 
     expect(wrapper.find('tbody').exists()).toBe(false);
     expect(wrapper.text()).toContain('No actions recorded yet');
   });
 
-  it('offers a retry for a failure the reader can do something about', async () => {
-    const wrapper = await mountSuspended(AuditTable, {
-      props: { rows: [], error: 'generic' as const },
-    });
+  it('says no action matches the filters, not that nothing was ever recorded', async () => {
+    const wrapper = await mountTable({ rows: [] }, { actor: 'nobody@x' });
 
-    await wrapper.get('button').trigger('click');
+    expect(wrapper.text()).toContain('No action matches these filters');
+    expect(wrapper.text()).not.toContain('No actions recorded yet');
+  });
+
+  it('offers a retry for a failure the reader can do something about', async () => {
+    const wrapper = await mountTable({ rows: [], error: 'generic' });
+
+    await wrapper.get('button[data-retry]').trigger('click');
 
     expect(wrapper.emitted('retry')).toHaveLength(1);
   });
 
   it('keeps rows on screen when a load-more failure leaves some behind', async () => {
     // `error` and non-empty `rows` together mean a `loadMore`, not the initial fetch, is what
-    // failed — see `useAuditLogs` for why a cursorless failure clears `rows` itself. Swapping to
-    // the full error card here would hide rows the reader already has for no reason.
-    const wrapper = await mountSuspended(AuditTable, {
-      props: { rows: RECORDED, error: 'generic' as const },
-    });
+    // failed. Swapping to the error card would hide rows the reader already has for no reason.
+    const wrapper = await mountTable({ rows: RECORDED, error: 'generic' });
 
     expect(wrapper.findAll('tbody tr')).toHaveLength(3);
     expect(wrapper.text()).toContain('release-manager');
     expect(wrapper.text()).not.toContain('The audit log could not be read');
   });
 
-  it('offers no retry when the refusal is the reader’s own role', async () => {
-    const wrapper = await mountSuspended(AuditTable, {
-      props: { rows: [], error: 'forbidden' as const },
-    });
+  it('shows the forbidden state, with no retry, when the reader is not an admin', async () => {
+    const wrapper = await mountTable({ rows: [], error: 'forbidden' });
 
     // Retrying cannot grant a role, so the button that implies it would is absent.
-    expect(wrapper.find('button').exists()).toBe(false);
+    expect(wrapper.find('button[data-retry]').exists()).toBe(false);
     expect(wrapper.text()).toContain('admin role');
-  });
-
-  it('reorders the trail when a column header is used', async () => {
-    const wrapper = await mountSuspended(AuditTable, { props: { rows: RECORDED } });
-
-    // Third header is Actor; ascending puts `ci` first.
-    await wrapper.findAll('thead button')[2]?.trigger('click');
-
-    await vi.waitFor(() => {
-      expect(wrapper.findAll('tbody tr')[0]?.text()).toContain('ci');
-    });
-    expect(wrapper.findAll('thead th')[2]?.attributes('aria-sort')).toBe('ascending');
-  });
-
-  it('matches the filter against the timestamp the reader sees, not just its raw ISO form', async () => {
-    const wrapper = await mountSuspended(AuditTable, { props: { rows: RECORDED } });
-
-    // Whatever `toLocaleString` renders for this instant in the test environment's locale — the
-    // exact string is a fixture detail, not something the filter accessor should have to reparse.
-    const rendered = new Date('2026-08-09T10:00:00.000Z').toLocaleString('en');
-    await wrapper.get('input[type="search"]').setValue(rendered);
-
-    await vi.waitFor(() => {
-      expect(wrapper.findAll('tbody tr')).toHaveLength(1);
-    });
-    expect(wrapper.text()).toContain('task.created');
-  });
-
-  it('narrows the trail to what the filter matches', async () => {
-    const wrapper = await mountSuspended(AuditTable, { props: { rows: RECORDED } });
-
-    await wrapper.get('input[type="search"]').setValue('release-manager');
-
-    await vi.waitFor(() => {
-      expect(wrapper.findAll('tbody tr')).toHaveLength(1);
-    });
-    expect(wrapper.text()).toContain('task.created');
-  });
-
-  it('filters across both trails on one box', async () => {
-    const wrapper = await mountSuspended(AuditTable, { props: { rows: RECORDED } });
-
-    await wrapper.get('input[type="search"]').setValue('sam@example.com');
-
-    await vi.waitFor(() => {
-      expect(wrapper.findAll('tbody tr')).toHaveLength(1);
-    });
-    expect(wrapper.text()).toContain('user.sign_in');
-  });
-
-  it('says so when the filter matches nothing, rather than looking empty', async () => {
-    const wrapper = await mountSuspended(AuditTable, { props: { rows: RECORDED } });
-
-    await wrapper.get('input[type="search"]').setValue('nothing-matches-this');
-
-    await vi.waitFor(() => {
-      expect(wrapper.text()).toContain('No rows match this filter.');
-    });
-    // The empty-trail copy would be a lie here: the trail has entries, the filter hides them.
-    expect(wrapper.text()).not.toContain('No actions recorded yet');
   });
 });

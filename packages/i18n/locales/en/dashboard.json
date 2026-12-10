@@ -167,23 +167,25 @@
       },
       "table": {
         "title": "Recorded actions",
-        "caption": "Actions recorded by Code Zero and by authentication.",
         "columns": {
           "time": "Time",
-          "source": "Source",
           "actor": "Actor",
           "action": "Action",
-          "subject": "Subject",
+          "target": "Target",
           "outcome": "Outcome"
         },
         "loading": "Loading the audit log…",
         "loadMore": "Load older entries",
         "emptyTitle": "No actions recorded yet",
-        "emptyBody": "Task submissions, approval decisions, and sign-ins appear here as they are made."
+        "emptyBody": "Task submissions, approval decisions, and sign-ins appear here as they are made.",
+        "emptyFilteredTitle": "No action matches these filters",
+        "emptyFilteredBody": "Change the actor or the action, or clear the filters."
       },
-      "source": {
-        "controlPlane": "Code Zero",
-        "authentication": "Authentication"
+      "filters": {
+        "aria": "Filter the Audit log",
+        "actorPlaceholder": "Actor, such as an email",
+        "actionPlaceholder": "Action, such as approval.decided",
+        "clear": "Clear filters"
       },
       "outcome": {
         "success": "success",

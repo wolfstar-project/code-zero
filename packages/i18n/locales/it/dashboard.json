@@ -167,23 +167,25 @@
       },
       "table": {
         "title": "Azioni registrate",
-        "caption": "Azioni registrate da Code Zero e dall’autenticazione.",
         "columns": {
           "time": "Data e ora",
-          "source": "Sorgente",
           "actor": "Autore",
           "action": "Azione",
-          "subject": "Oggetto",
+          "target": "Oggetto",
           "outcome": "Esito"
         },
         "loading": "Caricamento del registro di audit…",
         "loadMore": "Carica voci meno recenti",
         "emptyTitle": "Nessuna azione registrata",
-        "emptyBody": "Invii di task, decisioni di approvazione e accessi compariranno qui man mano che avvengono."
+        "emptyBody": "Invii di task, decisioni di approvazione e accessi compariranno qui man mano che avvengono.",
+        "emptyFilteredTitle": "Nessuna azione corrisponde ai filtri",
+        "emptyFilteredBody": "Cambia l’autore o l’azione, oppure azzera i filtri."
       },
-      "source": {
-        "controlPlane": "Code Zero",
-        "authentication": "Autenticazione"
+      "filters": {
+        "aria": "Filtra il registro di audit",
+        "actorPlaceholder": "Autore, come un indirizzo email",
+        "actionPlaceholder": "Azione, come approval.decided",
+        "clear": "Azzera i filtri"
       },
       "outcome": {
         "success": "riuscita",

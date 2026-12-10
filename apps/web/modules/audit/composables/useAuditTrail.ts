@@ -4,6 +4,7 @@ import type { AuditEvent } from '@code-zero/api';
 import { computed } from 'vue';
 
 import type { AuditRow } from '../types/audit.js';
+import { matchesAuditFilters, type AuditFilters } from '../utils/audit-filters.js';
 import { useAuditLogs, type AuditLogReader } from './useAuditLogs.js';
 import { useAuthAuditLogs } from './useAuthAuditLogs.js';
 
@@ -20,13 +21,17 @@ import { useAuthAuditLogs } from './useAuthAuditLogs.js';
  * plane's records, which this deployment owns and can always read; the page shows what it has and
  * says what is missing.
  */
-export function useAuditTrail(read: AuditLogReader) {
-  const controlPlane = useAuditLogs(read);
+export function useAuditTrail(read: AuditLogReader, filters: () => AuditFilters = () => ({})) {
+  const controlPlane = useAuditLogs(read, { filters });
   const authentication = useAuthAuditLogs();
 
   const rows = computed<AuditRow[]>(() => [
     ...controlPlane.events.value.map(toRow),
-    ...authentication.rows.value,
+    // The control plane filtered its own records on the server. Better Auth cannot filter, so
+    // the sign-in records it sent are kept here when they match.
+    ...authentication.rows.value.filter((row) =>
+      matchesAuditFilters({ actor: row.actorName, action: row.action }, filters()),
+    ),
   ]);
 
   const pending = computed(() => controlPlane.pending.value || authentication.pending.value);

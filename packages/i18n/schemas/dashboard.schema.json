@@ -505,16 +505,10 @@
                 "title": {
                   "type": "string"
                 },
-                "caption": {
-                  "type": "string"
-                },
                 "columns": {
                   "type": "object",
                   "properties": {
                     "time": {
-                      "type": "string"
-                    },
-                    "source": {
                       "type": "string"
                     },
                     "actor": {
@@ -523,7 +517,7 @@
                     "action": {
                       "type": "string"
                     },
-                    "subject": {
+                    "target": {
                       "type": "string"
                     },
                     "outcome": {
@@ -543,17 +537,29 @@
                 },
                 "emptyBody": {
                   "type": "string"
+                },
+                "emptyFilteredTitle": {
+                  "type": "string"
+                },
+                "emptyFilteredBody": {
+                  "type": "string"
                 }
               },
               "additionalProperties": false
             },
-            "source": {
+            "filters": {
               "type": "object",
               "properties": {
-                "controlPlane": {
+                "aria": {
                   "type": "string"
                 },
-                "authentication": {
+                "actorPlaceholder": {
+                  "type": "string"
+                },
+                "actionPlaceholder": {
+                  "type": "string"
+                },
+                "clear": {
                   "type": "string"
                 }
               },

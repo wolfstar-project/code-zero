@@ -1,4 +1,10 @@
-import type { DashboardOverview, TaskDetail, TaskFileChange } from '@code-zero/api';
+import type {
+  AuditEvent,
+  AuditLogPage,
+  DashboardOverview,
+  TaskDetail,
+  TaskFileChange,
+} from '@code-zero/api';
 import type { CheckKind, Finding, RunMode, Verdict } from '@code-zero/shared';
 import { RPCSerializer } from '@orpc/client';
 import type { Page, Route } from '@playwright/test';
@@ -418,6 +424,84 @@ function scenarioPage(overview: DashboardOverview): { tasks: DashboardTask[]; ne
 }
 
 /**
+ * The records of the Audit log, newest first: Member decisions, Task creations and one refused
+ * delivery, from three actors and four actions.
+ */
+export function seededAuditEvents(now = new Date()): AuditEvent[] {
+  const at = (minutes: number): string =>
+    new Date(now.getTime() - minutes * MINUTE_MS).toISOString();
+  const operator = {
+    type: 'user',
+    id: 'e2e-operator@example.test',
+    email: 'e2e-operator@example.test',
+  } as const;
+  const ci = { type: 'api', id: 'ci-token' } as const;
+  const webhook = { type: 'system', id: 'github-webhook' } as const;
+  return [
+    {
+      id: 'audit-0001',
+      occurredAt: at(3),
+      actor: operator,
+      action: 'approval.decided',
+      outcome: 'success',
+      target: { type: 'task', id: 'task-0008', decision: 'approved' },
+    },
+    {
+      id: 'audit-0002',
+      occurredAt: at(11),
+      actor: ci,
+      action: 'task.create',
+      outcome: 'success',
+      target: { type: 'task', id: 'task-0006', repository: 'acme/api', mode: 'observe' },
+    },
+    {
+      id: 'audit-0003',
+      occurredAt: at(19),
+      actor: webhook,
+      action: 'task.create',
+      outcome: 'denied',
+      reason: 'Repository is not allow-listed for task creation',
+      target: { type: 'repository', id: 'acme/secret' },
+    },
+    {
+      id: 'audit-0004',
+      occurredAt: at(42),
+      actor: operator,
+      action: 'approval.decided',
+      outcome: 'success',
+      target: { type: 'task', id: 'task-0012', decision: 'rejected' },
+    },
+    {
+      id: 'audit-0005',
+      occurredAt: at(65),
+      actor: ci,
+      action: 'task.create',
+      outcome: 'failure',
+      target: { type: 'task', id: 'task-0015', repository: 'acme/web', mode: 'fix' },
+    },
+    {
+      id: 'audit-0006',
+      occurredAt: at(130),
+      actor: operator,
+      action: 'repository.mode.changed',
+      outcome: 'success',
+      target: { type: 'repository', id: 'acme/web', from: 'observe', to: 'suggest' },
+    },
+  ];
+}
+
+/** `audit.list` as the server answers it: the filters are exact, and one page holds every record. */
+function auditPage(scenario: DashboardScenario, input: unknown, now: Date): AuditLogPage {
+  const { actor, action } = isRecord(input) ? input : {};
+  const events = (scenario === 'empty' ? [] : seededAuditEvents(now)).filter(
+    (event) =>
+      (typeof actor !== 'string' || event.actor.id === actor) &&
+      (typeof action !== 'string' || event.action === action),
+  );
+  return { events, nextCursor: null };
+}
+
+/**
  * One Task as `tasks.get` answers it, or `undefined` for an id the scenario does not hold.
  *
  * Mirrors `toTaskDetail`: each Check carries its outcome (only exit code 0 passes), the lead
@@ -554,8 +638,9 @@ function taskIdOf(route: Route): string | undefined {
  *
  * - `/rpc/<procedure>`: the oRPC wire body. A procedure named in `answers` (dotted, like
  *   `installations.list`) answers its value, or the return value when it is a function of the
- *   call input; `tasks.list` answers the first page unfiltered; `dashboard.overview` and `tasks.get` answer the
- *   scenario; any other procedure answers a `NOT_FOUND` error rather than reaching the real server.
+ *   call input; `tasks.list` answers the first page unfiltered; `dashboard.overview`, `tasks.get` and
+ *   `audit.list` (which honours `actor` and `action`) answer the scenario; any other procedure
+ *   answers a `NOT_FOUND` error rather than reaching the real server.
  * - `/api/events`: one `data:` frame holding the same overview as `dashboard.overview`.
  * - `/api/capabilities` and the Better Auth Organization reads `useOrganizations` makes
  *   (`organization/list`, `set-active`, `list-members`, `get-active-member`).
@@ -588,6 +673,11 @@ export async function seedDashboard(
       return rpc(route, typeof answer === 'function' ? answer(inputOf(route)) : answer);
     }
     if (procedure === 'dashboard.overview') return rpc(route, scenarioOverview(scenario, now));
+    // The Audit log needs the app-wide admin role, which the Member of `member` does not hold.
+    if (procedure === 'audit.list')
+      return scenario === 'member'
+        ? rpcError(route, 'FORBIDDEN', 403, 'The audit log requires the admin role')
+        : rpc(route, auditPage(scenario, inputOf(route), now));
     if (procedure === 'tasks.list')
       return rpc(route, scenarioPage(scenarioOverview(scenario, now)));
     if (procedure === 'tasks.get') {
