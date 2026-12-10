@@ -1,7 +1,9 @@
 name: Semantic Pull Requests
 
 on:
-  pull_request_target:
+  # `pull_request_target` is blocked on public repositories by default, and this
+  # workflow runs no pull request code and needs no elevated token for same-repo PRs.
+  pull_request:
     types:
       - opened
       - edited
