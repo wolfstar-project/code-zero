@@ -5,7 +5,11 @@
     :aria-label="$t('dashboard.tasks.filters.aria')"
     @submit.prevent
   >
-    <CzField class="w-full sm:w-56" :label="$t('dashboard.tasks.filters.repository')">
+    <CzField
+      class="w-full sm:w-56"
+      :label="$t('dashboard.tasks.filters.repository')"
+      :hint="$t('dashboard.tasks.filters.repositoryHint')"
+    >
       <template #default="field">
         <CzInput
           v-bind="field"

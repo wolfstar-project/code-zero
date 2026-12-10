@@ -133,6 +133,9 @@
                 "repositoryPlaceholder": {
                   "type": "string"
                 },
+                "repositoryHint": {
+                  "type": "string"
+                },
                 "state": {
                   "type": "string"
                 },
@@ -175,7 +178,13 @@
             "emptyBody": {
               "type": "string"
             },
+            "emptyRepositoryBody": {
+              "type": "string"
+            },
             "loadFailed": {
+              "type": "string"
+            },
+            "loading": {
               "type": "string"
             }
           },

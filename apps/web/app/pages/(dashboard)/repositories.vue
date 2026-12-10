@@ -38,9 +38,13 @@
         {{ $t('organizations.repositories.managerOnly') }}
       </p>
 
-      <p v-if="loadFailed" class="m-0 text-xs text-danger" role="alert">
-        {{ $t('organizations.repositories.errors.loadFailed') }}
-      </p>
+      <AppListStatus
+        :pending="chosen.isPending.value"
+        :failed="loadFailed"
+        :pending-label="$t('organizations.repositories.loading')"
+        :failed-label="$t('organizations.repositories.errors.loadFailed')"
+        @retry="reload"
+      />
 
       <p v-if="actionErrorKey" class="m-0 text-xs text-danger" role="alert">
         {{ $t(`organizations.repositories.errors.${actionErrorKey}`) }}
@@ -153,6 +157,12 @@ const loadFailed = computed(
     (chosen.isError.value && chosen.data.value === undefined) ||
     (installations.isError.value && installations.data.value === undefined),
 );
+
+/** Reads again whatever failed; a list that loaded keeps its rows. */
+function reload(): void {
+  if (chosen.isError.value) void chosen.refetch();
+  if (installations.isError.value) void installations.refetch();
+}
 
 const chooserOpen = ref(false);
 const notice = ref<string | null>(null);

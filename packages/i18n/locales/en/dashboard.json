@@ -43,6 +43,7 @@
         "aria": "Filter Tasks",
         "repository": "Repository",
         "repositoryPlaceholder": "owner/repo",
+        "repositoryHint": "Type the full name, like owner/repo.",
         "state": "Status",
         "mode": "Mode",
         "from": "From",
@@ -57,7 +58,9 @@
       },
       "emptyTitle": "No Tasks match",
       "emptyBody": "Change the filters or clear them.",
-      "loadFailed": "The Tasks did not load. Go to the first page or refresh."
+      "emptyRepositoryBody": "Nothing matches the repository \"{repository}\". The filter needs the full name, like owner/repo.",
+      "loadFailed": "The Tasks did not load. Try again.",
+      "loading": "Loading Tasks…"
     },
     "status": {
       "queued": "queued",

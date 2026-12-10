@@ -114,7 +114,7 @@
         "unreachable": "GitHub could not be reached.",
         "forbidden": "Only an owner or admin can do this.",
         "generic": "That could not be saved. Try again.",
-        "loadFailed": "The repositories did not load. Refresh the page."
+        "loadFailed": "The repositories did not load. Try again."
       },
       "chooser": {
         "title": "Choose repositories",
@@ -131,7 +131,8 @@
         "saving": "Saving…",
         "cancel": "Cancel",
         "close": "Close"
-      }
+      },
+      "loading": "Loading repositories…"
     }
   }
 }

@@ -6,9 +6,13 @@
   <div class="flex flex-col gap-4 p-4 sm:gap-6 sm:p-6">
     <TaskFilters :filters="filters" @change="setQuery" />
 
-    <p v-if="failed" class="m-0 text-xs text-danger" role="alert">
-      {{ $t('dashboard.tasks.loadFailed') }}
-    </p>
+    <AppListStatus
+      :pending="list.isPending.value"
+      :failed="failed"
+      :pending-label="$t('dashboard.tasks.loading')"
+      :failed-label="$t('dashboard.tasks.loadFailed')"
+      @retry="list.refetch()"
+    />
 
     <TaskTable
       v-if="tasks.length > 0"
@@ -21,7 +25,7 @@
     <CzEmptyState
       v-else-if="list.isSuccess.value"
       :title="filtered ? $t('dashboard.tasks.emptyTitle') : $t('dashboard.queue.emptyTitle')"
-      :body="filtered ? $t('dashboard.tasks.emptyBody') : $t('dashboard.queue.emptyBody')"
+      :body="emptyBody"
     />
 
     <nav
@@ -54,7 +58,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { $orpc } = useNuxtApp();
-const { overview, live } = useDashboardOverview();
+const { overview, loaded, live } = useDashboardOverview();
 
 // The URL is the state: the back button restores a page, and a link shares it.
 const filters = computed(() => taskFiltersFromQuery(route.query));
@@ -74,11 +78,25 @@ const list = useQuery({
 const tasks = computed(() => list.data.value?.tasks ?? []);
 const failed = computed(() => list.isError.value && list.data.value === undefined);
 
-// The stream announces a change of any Task; the page refetches what it shows.
-const stamp = computed(() => overview.value.tasks.map((task) => task.id + task.updatedAt).join());
-watch(stamp, (_next, previous) => {
-  if (previous !== '') void list.refetch({ cancelRefetch: false });
+/** What the reader sees when no Task is listed. Names the repository filter, which is exact. */
+const emptyBody = computed(() => {
+  if (!filtered.value) return t('dashboard.queue.emptyBody');
+  const { repository } = filters.value;
+  return repository === undefined
+    ? t('dashboard.tasks.emptyBody')
+    : t('dashboard.tasks.emptyRepositoryBody', { repository });
 });
+
+// The stream announces a change of any Task; the page refetches what it shows. The overview's own
+// first answer is no change: the list is already on its way. An empty deployment answers with an
+// empty stamp, so the first Task it ever gets is a change like any other.
+const stamp = computed(() => overview.value.tasks.map((task) => task.id + task.updatedAt).join());
+watch(
+  () => [loaded.value, stamp.value] as const,
+  ([, next], [wasLoaded, previous]) => {
+    if (wasLoaded && next !== previous) void list.refetch({ cancelRefetch: false });
+  },
+);
 
 /** The link to a page of this list: the same filters and `after`, or none for the first page. */
 function pageLink(after: string | undefined): string {

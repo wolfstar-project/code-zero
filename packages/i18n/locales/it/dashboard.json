@@ -43,6 +43,7 @@
         "aria": "Filtra i Task",
         "repository": "Repository",
         "repositoryPlaceholder": "owner/repo",
+        "repositoryHint": "Scrivi il nome completo, come owner/repo.",
         "state": "Stato",
         "mode": "Modalità",
         "from": "Da",
@@ -57,7 +58,9 @@
       },
       "emptyTitle": "Nessun Task corrisponde",
       "emptyBody": "Cambia i filtri o azzerali.",
-      "loadFailed": "I Task non si sono caricati. Vai alla prima pagina o aggiorna."
+      "emptyRepositoryBody": "Nessun risultato per il repository «{repository}». Il filtro vuole il nome completo, come owner/repo.",
+      "loadFailed": "I Task non si sono caricati. Riprova.",
+      "loading": "Caricamento dei Task…"
     },
     "status": {
       "queued": "in coda",

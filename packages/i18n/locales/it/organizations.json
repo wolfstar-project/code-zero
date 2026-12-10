@@ -114,7 +114,7 @@
         "unreachable": "Impossibile raggiungere GitHub.",
         "forbidden": "Solo un proprietario o un amministratore può farlo.",
         "generic": "Non è stato possibile salvare. Riprova.",
-        "loadFailed": "Le repository non si sono caricate. Aggiorna la pagina."
+        "loadFailed": "I repository non si sono caricati. Riprova."
       },
       "chooser": {
         "title": "Scegli repository",
@@ -131,7 +131,8 @@
         "saving": "Salvataggio…",
         "cancel": "Annulla",
         "close": "Chiudi"
-      }
+      },
+      "loading": "Caricamento dei repository…"
     }
   }
 }

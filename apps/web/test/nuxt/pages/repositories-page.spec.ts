@@ -142,6 +142,36 @@ describe('Repositories page', () => {
     expect(choose?.attributes('disabled')).toBeUndefined();
   });
 
+  it('says it is loading until the chosen repositories arrive', async () => {
+    let answer: (value: SelectedRepositoryView[]) => void = () => {};
+    chosenList.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    const wrapper = await mountPage();
+
+    expect(wrapper.text()).toContain('Loading repositories…');
+    expect(wrapper.text()).not.toContain('No repository chosen yet');
+    answer(CHOSEN);
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Loading repositories…');
+    expect(wrapper.text()).toContain('acme/api');
+  });
+
+  it('offers a retry that reads again when a list fails to load', async () => {
+    chosenList.mockRejectedValueOnce(new Error('down'));
+    installationsList.mockRejectedValueOnce(new Error('down'));
+
+    const wrapper = await mountPage();
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('The repositories did not load');
+    await wrapper.get('[data-retry]').trigger('click');
+    await flushPromises();
+
+    expect(chosenList).toHaveBeenCalledTimes(2);
+    expect(installationsList).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-retry]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('acme/api');
+  });
+
   it('disables every control for a Member and says why, without reading the Installation', async () => {
     const wrapper = await mountPage('member');
 
