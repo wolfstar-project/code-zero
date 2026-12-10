@@ -12,7 +12,7 @@
 
 ARG NODE_VERSION=24.19.0
 
-FROM node:${NODE_VERSION}-bookworm-slim AS build
+FROM node:${NODE_VERSION}-alpine AS build
 
 ARG AUBE_VERSION=1.41.0
 
@@ -43,13 +43,12 @@ COPY . .
 RUN aube ci \
     && aube exec turbo run build --filter=@code-zero/web
 
-FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+FROM node:${NODE_VERSION}-alpine AS runtime
 
 # The runner boundary clones and inspects target repositories, so the image ships git and the CA
-# bundle it needs for HTTPS remotes.
-RUN apt-get update \
-    && apt-get install --yes --no-install-recommends ca-certificates git tini \
-    && rm -rf /var/lib/apt/lists/*
+# bundle it needs for HTTPS remotes. `bash` is for the scripts of those repositories: Alpine only
+# has the BusyBox shell.
+RUN apk add --no-cache bash ca-certificates git tini
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -68,5 +67,5 @@ USER node
 
 EXPOSE 3000
 
-ENTRYPOINT ["/usr/bin/tini", "--"]
+ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", ".output/server/index.mjs"]
