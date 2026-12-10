@@ -418,11 +418,25 @@ export function seededTasks(now = new Date()): DashboardTask[] {
   return buildTasks(now).toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 
-/** The first page of `tasks.list` with no filter: every Task, newest first. */
-function scenarioPage(overview: DashboardOverview): { tasks: DashboardTask[]; nextCursor: null } {
-  const tasks = overview.tasks.toSorted(
-    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
-  );
+/**
+ * The first page of `tasks.list`, newest first. It honours the `status` and `mode` filters, so a
+ * filtered screenshot shows filtered rows; the other filters answer every Task.
+ */
+function scenarioPage(
+  overview: DashboardOverview,
+  input: unknown,
+): { tasks: DashboardTask[]; nextCursor: null } {
+  const filters = (typeof input === 'object' && input !== null ? input : {}) as {
+    status?: readonly string[];
+    mode?: readonly string[];
+  };
+  const tasks = overview.tasks
+    .filter((task) => filters.status === undefined || filters.status.includes(task.status))
+    .filter(
+      (task) =>
+        filters.mode === undefined || (task.mode !== undefined && filters.mode.includes(task.mode)),
+    )
+    .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { tasks, nextCursor: null };
 }
 
@@ -701,7 +715,7 @@ function taskIdOf(route: Route): string | undefined {
  *
  * - `/rpc/<procedure>`: the oRPC wire body. A procedure named in `answers` (dotted, like
  *   `installations.list`) answers its value, or the return value when it is a function of the
- *   call input; `tasks.list` answers the first page unfiltered; `dashboard.overview`, `tasks.get` and
+ *   call input; `tasks.list` answers the first page, filtered by `status` and `mode`; `dashboard.overview`, `tasks.get` and
  *   `audit.list` (which honours `actor` and `action`), `installations.*` and
  *   `organizationRepositories.*` (which change what `list` answers next) answer the scenario; the
  *   `member` scenario answers `FORBIDDEN` where the server needs a manager; any other procedure
@@ -748,7 +762,7 @@ export async function seedDashboard(
         ? rpcError(route, 'FORBIDDEN', 403, 'The audit log requires the admin role')
         : rpc(route, auditPage(scenario, inputOf(route), now));
     if (procedure === 'tasks.list')
-      return rpc(route, scenarioPage(scenarioOverview(scenario, now)));
+      return rpc(route, scenarioPage(scenarioOverview(scenario, now), inputOf(route)));
     if (procedure === 'tasks.get') {
       const id = taskIdOf(route);
       return rpc(route, id === undefined ? undefined : scenarioDetail(scenario, id, now));
