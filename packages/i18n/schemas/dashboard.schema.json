@@ -666,6 +666,9 @@
             },
             "tasks": {
               "type": "string"
+            },
+            "repositories": {
+              "type": "string"
             }
           },
           "additionalProperties": false

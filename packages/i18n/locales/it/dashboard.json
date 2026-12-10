@@ -220,7 +220,8 @@
       "previous": "Seleziona il task precedente",
       "more": "Carica voci di audit meno recenti",
       "settings": "Vai alle impostazioni utente",
-      "tasks": "Vai ai Task"
+      "tasks": "Vai ai Task",
+      "repositories": "Vai a Repository"
     },
     "newTask": {
       "title": "Nuovo task",

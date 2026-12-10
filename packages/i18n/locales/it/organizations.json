@@ -69,6 +69,69 @@
         "title": "L'installazione non è stata collegata",
         "body": "Qualcosa è andato storto. Avvia di nuovo l'installazione."
       }
+    },
+    "repositories": {
+      "title": "Repository",
+      "table": "Repository scelti",
+      "columns": {
+        "name": "Repository",
+        "mode": "Mode",
+        "lastTask": "Ultimo Task",
+        "week": "Task questa settimana",
+        "installation": "Installazione",
+        "actions": "Azioni"
+      },
+      "installation": {
+        "active": "Attiva",
+        "suspended": "Sospesa",
+        "missing": "Mancante"
+      },
+      "modeLabel": "Mode di {name}",
+      "modeSaved": "{name} ora è in Mode {mode}.",
+      "remove": "Rimuovi",
+      "removeLabel": "Rimuovi {name}",
+      "managerOnly": "Solo un proprietario o un amministratore può cambiare una Mode, rimuovere una repository o sceglierne.",
+      "choose": "Scegli repository",
+      "added": "{n} repository aggiunta.|{n} repository aggiunte.",
+      "empty": {
+        "noServiceTitle": "Nessun servizio di Installazione",
+        "noServiceBody": "Collega una repository dalla CLI o dalla configurazione.",
+        "docs": "Leggi la guida di configurazione",
+        "noRepositoryTitle": "Nessuna repository scelta",
+        "noRepositoryBody": "Apri la checklist per installare la GitHub App e scegliere una repository.",
+        "checklist": "Apri la checklist",
+        "noOrganizationTitle": "Nessuna Organizzazione selezionata",
+        "noOrganizationBody": "Seleziona un'Organizzazione per vedere le sue repository."
+      },
+      "removeDialog": {
+        "title": "Rimuovere {name}?",
+        "body": "Code Zero smette di osservarla. I Task già eseguiti restano.",
+        "confirm": "Rimuovi",
+        "cancel": "Annulla",
+        "close": "Chiudi"
+      },
+      "errors": {
+        "unreachable": "Impossibile raggiungere GitHub.",
+        "forbidden": "Solo un proprietario o un amministratore può farlo.",
+        "generic": "Non è stato possibile salvare. Riprova.",
+        "loadFailed": "Le repository non si sono caricate. Aggiorna la pagina."
+      },
+      "chooser": {
+        "title": "Scegli repository",
+        "body": "Spunta le repository che Code Zero può osservare. Le nuove iniziano in Mode observe.",
+        "installation": "Installazione",
+        "loading": "Caricamento delle repository…",
+        "none": "Questa Installazione non vede nessuna repository.",
+        "noInstallation": "Nessuna Installazione. Installa la GitHub App dalla checklist.",
+        "chosen": "Già scelta",
+        "private": "privata",
+        "archived": "archiviata",
+        "tickHint": "Spunta una repository per aggiungerla.",
+        "save": "Salva",
+        "saving": "Salvataggio…",
+        "cancel": "Annulla",
+        "close": "Chiudi"
+      }
     }
   }
 }

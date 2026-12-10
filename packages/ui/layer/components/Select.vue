@@ -1,9 +1,9 @@
 <template>
-  <SelectRoot v-model="model">
+  <SelectRoot v-model="model" :disabled="disabled">
     <SelectTrigger
       :id="id"
       class="input-field w-full inline-flex max-md:h-11 items-center justify-between gap-2 text-start"
-      :class="invalid && 'border-danger'"
+      :class="[invalid && 'border-danger', disabled && 'cursor-not-allowed opacity-60']"
       :aria-describedby="describedBy"
       :aria-invalid="invalid || undefined"
     >
@@ -80,6 +80,7 @@ const {
   id,
   describedBy,
   invalid = false,
+  disabled = false,
 } = defineProps<{
   options: readonly { value: string; label: string }[];
   /** Shown while no option is chosen. */
@@ -90,6 +91,8 @@ const {
   describedBy?: string;
   /** From `CzField`: whether the value failed validation. */
   invalid?: boolean;
+  /** Blocks changing the value. Say why in text the control's `describedBy` points at. */
+  disabled?: boolean;
 }>();
 
 const model = defineModel<string>();

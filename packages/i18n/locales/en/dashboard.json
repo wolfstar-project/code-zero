@@ -220,7 +220,8 @@
       "previous": "Select the previous task",
       "more": "Load older audit entries",
       "settings": "Go to user settings",
-      "tasks": "Go to Tasks"
+      "tasks": "Go to Tasks",
+      "repositories": "Go to Repositories"
     },
     "newTask": {
       "title": "New task",
