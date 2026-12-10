@@ -12,6 +12,7 @@
     "prelint:fix": "nuxt prepare",
     "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "start:playwright:webserver": "nuxt preview --port 5678",
+    "start:playwright:organizations": "nuxt preview --port 5679",
     "pretest": "nuxt prepare",
     "test": "vitest run",
     "test:browser": "playwright test",

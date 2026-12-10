@@ -137,6 +137,8 @@ const manages = computed(() => member.value.manages);
 const chosen = useChosenRepositories(organizationId);
 const installations = useInstallations(organizationId);
 
+// "Tasks this week" counts the Tasks of `dashboard.overview`. The overview is not capped: it holds
+// every Task the session may read (`scopedOverview` filters, never slices), so the count is exact.
 const now = useNow({ interval: 60_000 });
 const rows = computed(() =>
   repositoryRows({
@@ -161,12 +163,13 @@ function onChosen(count: number): void {
   notice.value = t('organizations.repositories.added', { n: count }, count);
 }
 
-const pendingMode = ref<{ id: string; mode: RepositoryRow['mode'] } | null>(null);
+/** The Mode asked for on each row whose call is in flight, by repository id. */
+const pendingMode = ref<Readonly<Record<string, RepositoryRow['mode']>>>({});
 
 async function changeMode(row: RepositoryRow, mode: RepositoryRow['mode']): Promise<void> {
   const id = organizationId.value;
   if (id === undefined) return;
-  pendingMode.value = { id: row.id, mode };
+  pendingMode.value = { ...pendingMode.value, [row.id]: mode };
   actionErrorKey.value = null;
   notice.value = null;
   const outcome = await client.organizationRepositories
@@ -181,7 +184,9 @@ async function changeMode(row: RepositoryRow, mode: RepositoryRow['mode']): Prom
   } else {
     actionErrorKey.value = repositoryErrorKey(outcome.error);
   }
-  pendingMode.value = null;
+  pendingMode.value = Object.fromEntries(
+    Object.entries(pendingMode.value).filter(([pendingId]) => pendingId !== row.id),
+  );
 }
 
 const removing = ref<RepositoryRow | null>(null);

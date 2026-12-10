@@ -191,6 +191,27 @@ describe('Repositories page', () => {
     expect(chosenList).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the Mode asked for on every row while their calls are in flight', async () => {
+    const release: (() => void)[] = [];
+    setMode.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release.push(() => resolve(CHOSEN[0]!));
+        }),
+    );
+    const wrapper = await mountPage('owner');
+    const table = wrapper.findComponent({ name: 'RepositoriesTable' });
+
+    table.vm.$emit('mode', { id: 'repo-1', name: 'acme/api', mode: 'observe' }, 'suggest');
+    table.vm.$emit('mode', { id: 'repo-2', name: 'acme/web', mode: 'suggest' }, 'observe');
+    await flushPromises();
+
+    expect(table.props('pending')).toEqual({ 'repo-1': 'suggest', 'repo-2': 'observe' });
+    for (const done of release) done();
+    await flushPromises();
+    expect(table.props('pending')).toEqual({});
+  });
+
   it('asks before it removes a repository, and removes it on confirm', async () => {
     const wrapper = await mountPage('owner');
 

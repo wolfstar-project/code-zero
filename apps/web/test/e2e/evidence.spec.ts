@@ -12,7 +12,21 @@ import { mockAuthSession, test } from './test-utils.js';
  * `EVIDENCE_SCENARIO` is `busy`, `empty` or `member` (default `busy`). `EVIDENCE_SCHEME=dark`
  * captures the dark scheme and adds a `-dark` suffix to the file names. The files never belong in
  * the repository: point `EVIDENCE_DIR` at the session scratchpad.
+ *
+ * Two projects run this spec, each against its own server (see `playwright.config.ts`). A route
+ * is captured by exactly one of them, so a run never overwrites its own files:
+ * - `chromium-headless-shell` (Organizations off): `/`, `/tasks/...`, `/audit` and the rest.
+ * - `organizations` (Organizations and the installation service on): the routes in
+ *   `ORGANIZATION_ROUTES`.
+ * Capture every route in one go by running both, or pick one with `--project`:
+ *   EVIDENCE_DIR=<dir> EVIDENCE_ROUTES=/,/audit aube exec playwright test \
+ *     --project=chromium-headless-shell test/e2e/evidence.spec.ts
+ *   EVIDENCE_DIR=<dir> EVIDENCE_ROUTES=/repositories aube exec playwright test \
+ *     --project=organizations test/e2e/evidence.spec.ts
  */
+/** The routes that need Organizations and the installation service on. */
+const ORGANIZATION_ROUTES: ReadonlySet<string> = new Set(['/repositories']);
+const ORGANIZATIONS_PROJECT = 'organizations';
 const evidenceDir = process.env.EVIDENCE_DIR;
 const routes = (process.env.EVIDENCE_ROUTES ?? '/')
   .split(',')
@@ -41,7 +55,12 @@ test.describe('Evidence', () => {
 
   for (const route of routes) {
     for (const { width, height } of viewports) {
-      test(`captures ${route} at ${width} x ${height}`, async ({ page, goto }) => {
+      test(`captures ${route} at ${width} x ${height}`, async ({ page, goto }, testInfo) => {
+        const needsOrganizations = ORGANIZATION_ROUTES.has(route);
+        test.skip(
+          needsOrganizations !== (testInfo.project.name === ORGANIZATIONS_PROJECT),
+          'Another project captures this route',
+        );
         // A typo must fail the run: evidence of the wrong scenario would pass review unnoticed.
         if (scenario === undefined)
           throw new Error(

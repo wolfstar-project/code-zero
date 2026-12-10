@@ -44,7 +44,7 @@ export default defineConfig<ConfigOptions>({
       // Repositories specs. Every `/rpc/**` call of those specs is mocked, so no value below is
       // ever sent to GitHub or to a database. The first server keeps both off, as a default
       // deployment has them.
-      command: 'aube exec nuxt preview --port 5679',
+      command: 'aube run start:playwright:organizations',
       url: organizationsURL,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,

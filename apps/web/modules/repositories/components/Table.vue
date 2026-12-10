@@ -26,8 +26,9 @@
         >
           {{ $t(`organizations.repositories.installation.${row.installation}`) }}
         </span>
+        <!-- A state label takes the room of the age, so the name keeps its width. -->
         <time
-          v-if="row.lastTask"
+          v-if="row.lastTask && row.installation === 'active'"
           class="shrink-0 font-mono text-3xs text-muted"
           :datetime="row.lastTask.updatedAt"
         >
@@ -41,7 +42,7 @@
             :id="`${id}-p-${row.id}`"
             :model-value="shownMode(row)"
             :options="MODE_OPTIONS"
-            :disabled="!manages || pending?.id === row.id"
+            :disabled="!manages || pending?.[row.id] !== undefined"
             :described-by="manages ? undefined : describedBy"
             @update:model-value="(mode) => changeMode(row, mode)"
           />
@@ -73,7 +74,7 @@
               :id="`${id}-d-${row.id}`"
               :model-value="shownMode(row)"
               :options="MODE_OPTIONS"
-              :disabled="!manages || pending?.id === row.id"
+              :disabled="!manages || pending?.[row.id] !== undefined"
               :described-by="manages ? undefined : describedBy"
               @update:model-value="(mode) => changeMode(row, mode)"
             />
@@ -123,8 +124,8 @@ const { pending } = defineProps<{
   rows: readonly RepositoryRow[];
   /** Whether the Member may change a Mode or remove a repository. */
   manages: boolean;
-  /** The Mode change in flight, so its row shows the Mode asked for and locks. */
-  pending?: { id: string; mode: Mode } | null;
+  /** The Mode asked for on each row whose change is in flight, by repository id. */
+  pending?: Readonly<Record<string, Mode>>;
   /** The id of the visible text that says why the controls are disabled. */
   describedBy?: string;
 }>();
@@ -157,7 +158,7 @@ const columns = computed(() => [
 const rowKey = (row: RepositoryRow): string => row.id;
 
 function shownMode(row: RepositoryRow): Mode {
-  return pending?.id === row.id ? pending.mode : row.mode;
+  return pending?.[row.id] ?? row.mode;
 }
 
 function changeMode(row: RepositoryRow, mode: string | undefined): void {
