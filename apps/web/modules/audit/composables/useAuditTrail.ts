@@ -71,7 +71,6 @@ function toRow(event: AuditEvent): AuditRow {
   return {
     id: `control:${event.id}`,
     occurredAt: event.occurredAt,
-    source: 'control-plane',
     // The email is what a reader recognises; the id is the fallback for an actor that has none,
     // which is every operator token.
     actorName: event.actor.email ?? event.actor.displayName ?? event.actor.id,

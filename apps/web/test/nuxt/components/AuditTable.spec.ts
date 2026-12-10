@@ -7,7 +7,6 @@ const RECORDED: AuditRow[] = [
   {
     id: 'control:audit_1',
     occurredAt: '2026-08-09T10:00:00.000Z',
-    source: 'control-plane',
     actorName: 'release-manager',
     actorKind: 'principal',
     action: 'task.created',
@@ -18,7 +17,6 @@ const RECORDED: AuditRow[] = [
   {
     id: 'control:audit_2',
     occurredAt: '2026-08-09T09:59:00.000Z',
-    source: 'control-plane',
     actorName: 'ci',
     actorKind: 'principal',
     action: 'task.create',
@@ -29,7 +27,6 @@ const RECORDED: AuditRow[] = [
   {
     id: 'auth:2026-08-09T09:58:00.000Z:sign-in:0',
     occurredAt: '2026-08-09T09:58:00.000Z',
-    source: 'authentication',
     actorName: 'sam@example.com',
     actorKind: 'user',
     action: 'user.sign_in',
@@ -185,8 +182,16 @@ describe('AuditTable', () => {
 
     expect(wrapper.get('input[name="actor"]').element).toHaveProperty('value', 'ops@x');
     expect(wrapper.get('input[name="action"]').element).toHaveProperty('value', 'task.created');
-    expect(wrapper.get('label:has(input[name="actor"])').text()).toBe('Actor');
-    expect(wrapper.get('label:has(input[name="action"])').text()).toBe('Action');
+    // A visible label, not a placeholder or a hidden one: it stays once a value is typed.
+    for (const [name, text] of [
+      ['actor', 'Actor'],
+      ['action', 'Action'],
+    ] as const) {
+      const id = wrapper.get(`input[name="${name}"]`).attributes('id');
+      const label = wrapper.get(`label[for="${id}"]`);
+      expect(label.text()).toBe(text);
+      expect(label.classes()).not.toContain('sr-only');
+    }
   });
 
   it('follows the Back button into the fields', async () => {

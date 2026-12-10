@@ -48,9 +48,6 @@
             },
             "noMatches": {
               "type": "string"
-            },
-            "sortBy": {
-              "type": "string"
             }
           },
           "additionalProperties": false

@@ -54,7 +54,6 @@ function controlPlanePage(nextCursor: string | null = null): AuditLogPage {
 const AUTH_ROW: AuditRow = {
   id: 'auth:2026-08-09T09:00:00.000Z:evt_1:0',
   occurredAt: '2026-08-09T09:00:00.000Z',
-  source: 'authentication',
   actorName: 'sam@example.com',
   actorKind: 'user',
   action: 'user.sign_in',
@@ -84,7 +83,6 @@ describe('useAuditTrail', () => {
       {
         id: 'control:audit_1',
         occurredAt: '2026-08-09T10:00:00.000Z',
-        source: 'control-plane',
         actorName: 'release-manager',
         actorKind: 'api',
         action: 'task.created',
@@ -101,7 +99,7 @@ describe('useAuditTrail', () => {
 
     await trail.refresh();
 
-    expect(trail.rows.value.map((row) => row.source)).toEqual(['control-plane', 'authentication']);
+    expect(trail.rows.value.map((row) => row.id)).toEqual(['control:audit_1', AUTH_ROW.id]);
     expect(authRefresh).toHaveBeenCalledOnce();
   });
 
@@ -147,7 +145,7 @@ describe('useAuditTrail', () => {
     await trail.refresh();
 
     // The stubbed control plane answers the same page whatever the filter; the server filters it.
-    const signIns = trail.rows.value.filter((row) => row.source === 'authentication');
+    const signIns = trail.rows.value.filter((row) => row.id.startsWith('auth:'));
     expect(signIns.map((row) => row.id)).toEqual([AUTH_ROW.id]);
   });
 
@@ -157,6 +155,6 @@ describe('useAuditTrail', () => {
 
     await trail.refresh();
 
-    expect(trail.rows.value.map((row) => row.source)).toEqual(['control-plane']);
+    expect(trail.rows.value.map((row) => row.id)).toEqual(['control:audit_1']);
   });
 });

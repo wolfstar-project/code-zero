@@ -94,7 +94,6 @@ function toRow(event: DashAuditLog, index: number): AuditRow {
     // page join it. Identity here only has to be stable for rendering, not durable.
     id: `auth:${event.createdAt}:${event.eventKey}:${index}`,
     occurredAt: event.createdAt,
-    source: 'authentication',
     actorName: actorNameOf(event),
     actorKind: 'user',
     action: event.eventType,

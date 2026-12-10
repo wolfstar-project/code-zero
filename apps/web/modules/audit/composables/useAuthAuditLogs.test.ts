@@ -49,7 +49,6 @@ describe('useAuthAuditLogs', () => {
       {
         id: 'auth:2026-08-09T10:00:00.000Z:evt_1:0',
         occurredAt: '2026-08-09T10:00:00.000Z',
-        source: 'authentication',
         actorName: 'sam@example.com',
         actorKind: 'user',
         action: 'user.sign_in',

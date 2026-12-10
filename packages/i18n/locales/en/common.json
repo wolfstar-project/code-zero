@@ -14,8 +14,7 @@
     "table": {
       "filterLabel": "Filter rows",
       "filterPlaceholder": "Filter…",
-      "noMatches": "No rows match this filter.",
-      "sortBy": "Sort by {column}"
+      "noMatches": "No rows match this filter."
     },
     "theme": {
       "switchToLight": "Switch to light mode",

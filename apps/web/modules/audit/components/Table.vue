@@ -11,38 +11,42 @@
 
     <form
       v-if="error !== 'forbidden'"
-      class="flex flex-wrap items-center gap-2 border-b border-line p-3"
+      class="flex flex-wrap items-end gap-3 border-b border-line p-3"
       role="search"
       :aria-label="$t('dashboard.audit.filters.aria')"
       @submit.prevent
     >
-      <label class="block w-full sm:w-72">
-        <span class="sr-only">{{ $t('dashboard.audit.table.columns.actor') }}</span>
-        <CzInput
-          ref="actorField"
-          v-model="actor"
-          name="actor"
-          :maxlength="MAX_ACTOR_LENGTH"
-          type="search"
-          autocomplete="off"
-          spellcheck="false"
-          :placeholder="$t('dashboard.audit.filters.actorPlaceholder')"
-          @update:model-value="commit"
-        />
-      </label>
-      <label class="block w-full sm:w-72">
-        <span class="sr-only">{{ $t('dashboard.audit.table.columns.action') }}</span>
-        <CzInput
-          v-model="action"
-          name="action"
-          :maxlength="MAX_ACTION_LENGTH"
-          type="search"
-          autocomplete="off"
-          spellcheck="false"
-          :placeholder="$t('dashboard.audit.filters.actionPlaceholder')"
-          @update:model-value="commit"
-        />
-      </label>
+      <CzField class="w-full sm:w-72" :label="$t('dashboard.audit.table.columns.actor')">
+        <template #default="field">
+          <CzInput
+            v-bind="field"
+            ref="actorField"
+            v-model="actor"
+            name="actor"
+            :maxlength="MAX_ACTOR_LENGTH"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="$t('dashboard.audit.filters.actorPlaceholder')"
+            @update:model-value="commit"
+          />
+        </template>
+      </CzField>
+      <CzField class="w-full sm:w-72" :label="$t('dashboard.audit.table.columns.action')">
+        <template #default="field">
+          <CzInput
+            v-bind="field"
+            v-model="action"
+            name="action"
+            :maxlength="MAX_ACTION_LENGTH"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="$t('dashboard.audit.filters.actionPlaceholder')"
+            @update:model-value="commit"
+          />
+        </template>
+      </CzField>
       <CzButton v-if="filtered" data-clear class="max-md:h-11" @click="clear">
         {{ $t('dashboard.audit.filters.clear') }}
       </CzButton>
