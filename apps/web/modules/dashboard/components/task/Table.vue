@@ -6,7 +6,7 @@
         <CzCountBadge :count="tasks.length" tone="neutral" />
       </div>
 
-      <label class="relative block w-32 sm:w-56">
+      <label v-if="!hideFilter" class="relative block w-32 sm:w-56">
         <span class="sr-only">{{ $t('common.table.filterLabel') }}</span>
         <CzInput
           ref="filterField"
@@ -91,10 +91,16 @@ import type { DashboardTask } from '@code-zero/api';
 import { matchesTask, subjectLine } from '~~/modules/dashboard/utils/task-view';
 
 /** The table of Tasks, as many as the page gives it, in the order it gives them. */
-const { tasks, label } = defineProps<{
+const {
+  tasks,
+  label,
+  hideFilter = false,
+} = defineProps<{
   tasks: readonly DashboardTask[];
   /** The table's accessible name and its heading. */
   label: string;
+  /** Hides the filter field, for a page whose own filters answer for the whole history. */
+  hideFilter?: boolean;
 }>();
 
 const selected = defineModel<string>('selected');

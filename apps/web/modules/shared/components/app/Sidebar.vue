@@ -172,18 +172,33 @@ const organizationLink = computed(() =>
   enableOrganizations.value ? '/organization/general' : '/organization/deployment',
 );
 
-/**
- * The pages that exist. An entry earns its place when it has somewhere to go, so Tasks and
- * Repositories join this set with their pages.
- */
-const PAGES: ReadonlySet<NavigationKey> = new Set<NavigationKey>(['inbox', 'audit']);
+/** The pages that exist. An entry earns its place when it has somewhere to go. */
+const PAGES: ReadonlySet<NavigationKey> = new Set<NavigationKey>([
+  'inbox',
+  'tasks',
+  'repositories',
+  'audit',
+]);
 
 const { overview } = useDashboardOverview();
 const { activeOrganization, refresh } = useOrganizations();
 
-// No installation service count yet: the Repositories entry is not in `PAGES`.
+// The count comes from the query the Repositories page reads, so the two cost one request. It is
+// null where the deployment has no installation service: a count there would say nothing.
+const serviceOn = computed(
+  () => capabilities.value.installations && capabilities.value.organizations,
+);
+const chosenRepositories = useChosenRepositories(() => activeOrganization.value?.id, serviceOn);
+const repositoryCount = computed(() =>
+  serviceOn.value ? (chosenRepositories.data.value?.length ?? null) : null,
+);
+
 const entries = computed(() =>
-  navigationEntries({ overview: overview.value, repositories: null, pages: PAGES }),
+  navigationEntries({
+    overview: overview.value,
+    repositories: repositoryCount.value,
+    pages: PAGES,
+  }),
 );
 
 /**

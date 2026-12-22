@@ -69,6 +69,70 @@
         "title": "The Installation was not connected",
         "body": "Something went wrong. Start the Installation again."
       }
+    },
+    "repositories": {
+      "title": "Repositories",
+      "table": "Chosen repositories",
+      "columns": {
+        "name": "Repository",
+        "mode": "Mode",
+        "lastTask": "Last Task",
+        "week": "Tasks this week",
+        "installation": "Installation",
+        "actions": "Actions"
+      },
+      "installation": {
+        "active": "Active",
+        "suspended": "Suspended",
+        "missing": "Missing"
+      },
+      "modeLabel": "Mode of {name}",
+      "modeSaved": "{name} is now in {mode} Mode.",
+      "remove": "Remove",
+      "removeLabel": "Remove {name}",
+      "managerOnly": "Only an owner or admin can change a Mode, remove a repository or choose repositories.",
+      "choose": "Choose repositories",
+      "added": "{n} repository added.|{n} repositories added.",
+      "empty": {
+        "noServiceTitle": "No Installation service",
+        "noServiceBody": "Connect a repository through the CLI or the configuration.",
+        "docs": "Read the setup guide",
+        "noRepositoryTitle": "No repository chosen yet",
+        "noRepositoryBody": "Open the checklist to install the GitHub App and choose a repository.",
+        "checklist": "Open the checklist",
+        "noOrganizationTitle": "No Organization selected",
+        "noOrganizationBody": "Select an Organization to see its repositories."
+      },
+      "removeDialog": {
+        "title": "Remove {name}?",
+        "body": "Code Zero stops watching it. Tasks it already ran stay.",
+        "confirm": "Remove",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "errors": {
+        "unreachable": "GitHub could not be reached.",
+        "forbidden": "Only an owner or admin can do this.",
+        "generic": "That could not be saved. Try again.",
+        "loadFailed": "The repositories did not load. Try again."
+      },
+      "chooser": {
+        "title": "Choose repositories",
+        "body": "Tick the repositories Code Zero may watch. New ones start in observe Mode.",
+        "installation": "Installation",
+        "loading": "Loading repositories…",
+        "none": "This Installation sees no repository.",
+        "noInstallation": "No Installation yet. Install the GitHub App from the checklist.",
+        "chosen": "Already chosen",
+        "private": "private",
+        "archived": "archived",
+        "tickHint": "Tick a repository to add it.",
+        "save": "Save",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "loading": "Loading repositories…"
     }
   }
 }

@@ -1,4 +1,13 @@
-import type { DashboardOverview, TaskDetail, TaskFileChange } from '@code-zero/api';
+import type {
+  AuditEvent,
+  AuditLogPage,
+  DashboardOverview,
+  InstallationView,
+  SelectedRepositoryView,
+  TaskDetail,
+  TaskFileChange,
+  VisibleRepository,
+} from '@code-zero/api';
 import type { CheckKind, Finding, RunMode, Verdict } from '@code-zero/shared';
 import { RPCSerializer } from '@orpc/client';
 import type { Page, Route } from '@playwright/test';
@@ -404,6 +413,171 @@ function scenarioOverview(scenario: DashboardScenario, now: Date): DashboardOver
   };
 }
 
+/** The Tasks of the busy Dashboard as `tasks.list` answers them, newest first. */
+export function seededTasks(now = new Date()): DashboardTask[] {
+  return buildTasks(now).toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+/**
+ * The first page of `tasks.list`, newest first. It honours the `status` and `mode` filters, so a
+ * filtered screenshot shows filtered rows; the other filters answer every Task.
+ */
+function scenarioPage(
+  overview: DashboardOverview,
+  input: unknown,
+): { tasks: DashboardTask[]; nextCursor: null } {
+  const filters = (typeof input === 'object' && input !== null ? input : {}) as {
+    status?: readonly string[];
+    mode?: readonly string[];
+  };
+  const tasks = overview.tasks
+    .filter((task) => filters.status === undefined || filters.status.includes(task.status))
+    .filter(
+      (task) =>
+        filters.mode === undefined || (task.mode !== undefined && filters.mode.includes(task.mode)),
+    )
+    .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return { tasks, nextCursor: null };
+}
+
+/**
+ * The records of the Audit log, newest first: Member decisions, Task creations and one refused
+ * delivery, from three actors and four actions.
+ */
+export function seededAuditEvents(now = new Date()): AuditEvent[] {
+  const at = (minutes: number): string =>
+    new Date(now.getTime() - minutes * MINUTE_MS).toISOString();
+  const operator = {
+    type: 'user',
+    id: 'e2e-operator@example.test',
+    email: 'e2e-operator@example.test',
+  } as const;
+  const ci = { type: 'api', id: 'ci-token' } as const;
+  const webhook = { type: 'system', id: 'github-webhook' } as const;
+  return [
+    {
+      id: 'audit-0001',
+      occurredAt: at(3),
+      actor: operator,
+      action: 'approval.decided',
+      outcome: 'success',
+      target: { type: 'task', id: 'task-0008', decision: 'approved' },
+    },
+    {
+      id: 'audit-0002',
+      occurredAt: at(11),
+      actor: ci,
+      action: 'task.create',
+      outcome: 'success',
+      target: { type: 'task', id: 'task-0006', repository: 'acme/api', mode: 'observe' },
+    },
+    {
+      id: 'audit-0003',
+      occurredAt: at(19),
+      actor: webhook,
+      action: 'task.create',
+      outcome: 'denied',
+      reason: 'Repository is not allow-listed for task creation',
+      target: { type: 'repository', id: 'acme/secret' },
+    },
+    {
+      id: 'audit-0004',
+      occurredAt: at(42),
+      actor: operator,
+      action: 'approval.decided',
+      outcome: 'success',
+      target: { type: 'task', id: 'task-0012', decision: 'rejected' },
+    },
+    {
+      id: 'audit-0005',
+      occurredAt: at(65),
+      actor: ci,
+      action: 'task.create',
+      outcome: 'failure',
+      target: { type: 'task', id: 'task-0015', repository: 'acme/web', mode: 'fix' },
+    },
+    {
+      id: 'audit-0006',
+      occurredAt: at(130),
+      actor: operator,
+      action: 'repository.mode.changed',
+      outcome: 'success',
+      target: { type: 'repository', id: 'acme/web', from: 'observe', to: 'suggest' },
+    },
+  ];
+}
+
+/**
+ * The Installations of the busy Dashboard: one active, and one suspended, so a Repositories row
+ * shows each state.
+ */
+function seededInstallations(): InstallationView[] {
+  return [
+    {
+      id: 'inst-acme',
+      provider: 'github',
+      externalId: '100',
+      accountLogin: 'acme',
+      accountType: 'Organization',
+      suspended: false,
+    },
+    {
+      id: 'inst-northwind',
+      provider: 'github',
+      externalId: '200',
+      accountLogin: 'northwind',
+      accountType: 'Organization',
+      suspended: true,
+    },
+  ];
+}
+
+function chosen(
+  id: string,
+  installationId: string,
+  owner: string,
+  name: string,
+  mode: SelectedRepositoryView['mode'],
+): SelectedRepositoryView {
+  return { id, installationId, provider: 'github', owner, name, mode };
+}
+
+/** The repositories the Organization chose: the ones the seeded Tasks run on. */
+function seededRepositories(): SelectedRepositoryView[] {
+  return [
+    chosen('repo-api', 'inst-acme', 'acme', 'api', 'observe'),
+    chosen('repo-web', 'inst-acme', 'acme', 'web', 'suggest'),
+    chosen('repo-billing', 'inst-acme', 'acme', 'billing', 'observe'),
+    chosen('repo-docs', 'inst-northwind', 'northwind', 'docs', 'observe'),
+  ];
+}
+
+function visible(externalId: string, name: string): VisibleRepository {
+  return { externalId, owner: 'acme', name, private: false, archived: false };
+}
+
+/** What the active Installation can see: the chosen repositories and two more to choose. */
+function seededVisibleRepositories(): VisibleRepository[] {
+  return [
+    visible('1', 'api'),
+    visible('2', 'web'),
+    visible('3', 'billing'),
+    visible('4', 'site'),
+    { ...visible('5', 'legacy'), private: true, archived: true },
+  ];
+}
+
+/** `audit.list` as the server answers it: the filters are exact, and one page holds every record. */
+function auditPage(scenario: DashboardScenario, input: unknown, now: Date): AuditLogPage {
+  const { actor, action } = isRecord(input) ? input : {};
+  const events = (scenario === 'empty' ? [] : seededAuditEvents(now)).filter(
+    (event) =>
+      (typeof actor !== 'string' || event.actor.id === actor) &&
+      (typeof action !== 'string' || event.action === action),
+  );
+  return { events, nextCursor: null };
+}
+
 /**
  * One Task as `tasks.get` answers it, or `undefined` for an id the scenario does not hold.
  *
@@ -514,6 +688,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+/** The input of an RPC call: the body is `{ json: input }`, or nothing for a bare call. */
+function inputOf(route: Route): unknown {
+  try {
+    const body: unknown = route.request().postDataJSON();
+    return isRecord(body) ? body.json : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The input of a `tasks.get` call: the RPC body is `{ json: { id } }`. */
 function taskIdOf(route: Route): string | undefined {
   try {
@@ -530,8 +714,12 @@ function taskIdOf(route: Route): string | undefined {
  * database and no running control plane.
  *
  * - `/rpc/<procedure>`: the oRPC wire body. A procedure named in `answers` (dotted, like
- *   `installations.list`) answers its value; `dashboard.overview` and `tasks.get` answer the
- *   scenario; any other procedure answers a `NOT_FOUND` error rather than reaching the real server.
+ *   `installations.list`) answers its value, or the return value when it is a function of the
+ *   call input; `tasks.list` answers the first page, filtered by `status` and `mode`; `dashboard.overview`, `tasks.get` and
+ *   `audit.list` (which honours `actor` and `action`), `installations.*` and
+ *   `organizationRepositories.*` (which change what `list` answers next) answer the scenario; the
+ *   `member` scenario answers `FORBIDDEN` where the server needs a manager; any other procedure
+ *   answers a `NOT_FOUND` error rather than reaching the real server.
  * - `/api/events`: one `data:` frame holding the same overview as `dashboard.overview`.
  * - `/api/capabilities` and the Better Auth Organization reads `useOrganizations` makes
  *   (`organization/list`, `set-active`, `list-members`, `get-active-member`).
@@ -554,16 +742,59 @@ export async function seedDashboard(
     user: { name: 'Operator', email: 'e2e-operator@example.test' },
   };
 
+  // The Organization's chosen repositories, which `setMode` and `remove` change like the server.
+  let repositories = scenario === 'empty' ? [] : seededRepositories();
+  const manager = scenario !== 'member';
+
   await page.route('**/rpc/**', async (route) => {
     const procedure = new URL(route.request().url()).pathname
       .replace(RPC_PREFIX, '')
       .split('/')
       .join('.');
-    if (procedure in answers) return rpc(route, answers[procedure]);
+    if (procedure in answers) {
+      const answer = answers[procedure];
+      return rpc(route, typeof answer === 'function' ? answer(inputOf(route)) : answer);
+    }
     if (procedure === 'dashboard.overview') return rpc(route, scenarioOverview(scenario, now));
+    // The Audit log needs the app-wide admin role, which the Member of `member` does not hold.
+    if (procedure === 'audit.list')
+      return scenario === 'member'
+        ? rpcError(route, 'FORBIDDEN', 403, 'The audit log requires the admin role')
+        : rpc(route, auditPage(scenario, inputOf(route), now));
+    if (procedure === 'tasks.list')
+      return rpc(route, scenarioPage(scenarioOverview(scenario, now), inputOf(route)));
     if (procedure === 'tasks.get') {
       const id = taskIdOf(route);
       return rpc(route, id === undefined ? undefined : scenarioDetail(scenario, id, now));
+    }
+    if (procedure === 'installations.list')
+      return rpc(route, scenario === 'empty' ? [] : seededInstallations());
+    if (procedure === 'organizationRepositories.list') return rpc(route, repositories);
+    if (
+      procedure.startsWith('installations.') ||
+      procedure.startsWith('organizationRepositories.')
+    ) {
+      // Everything below needs the owner or admin role, as `manager()` decides it.
+      if (!manager) return rpcError(route, 'FORBIDDEN', 403, 'Requires the owner or admin role');
+      const input = inputOf(route);
+      const id = isRecord(input) && typeof input.id === 'string' ? input.id : undefined;
+      if (procedure === 'installations.repositories')
+        return rpc(route, seededVisibleRepositories());
+      if (procedure === 'organizationRepositories.select') return rpc(route, []);
+      if (procedure === 'organizationRepositories.remove') {
+        repositories = repositories.filter((repository) => repository.id !== id);
+        return rpc(route, { removed: true });
+      }
+      if (procedure === 'organizationRepositories.setMode') {
+        const mode = isRecord(input) && input.mode === 'suggest' ? 'suggest' : 'observe';
+        repositories = repositories.map((repository) =>
+          repository.id === id ? { ...repository, mode } : repository,
+        );
+        return rpc(
+          route,
+          repositories.find((repository) => repository.id === id),
+        );
+      }
     }
     return rpcError(route, 'NOT_FOUND', 404, `No seeded answer for ${procedure}`);
   });

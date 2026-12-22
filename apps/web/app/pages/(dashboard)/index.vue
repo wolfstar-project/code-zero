@@ -26,6 +26,12 @@
         :label="$t('dashboard.queue.title')"
         @update:selected="select"
       />
+      <NuxtLink
+        class="max-md:min-h-11 inline-flex items-center self-start text-xs text-link underline-offset-2"
+        to="/tasks"
+      >
+        {{ $t('dashboard.queue.allTasks') }}
+      </NuxtLink>
     </div>
 
     <!-- Beside the table from `xl`; below it, a modal sheet that covers the page while a Task is
@@ -63,7 +69,7 @@ import { useMediaQuery } from '@vueuse/core';
 import type { NewTaskRequest } from '~~/modules/dashboard/components/NewTaskForm.vue';
 import { inboxTasks, recentTasks } from '~~/modules/dashboard/utils/task-view';
 
-import { useShortcutsDialog } from '../../../modules/shared/composables/useAppShortcuts';
+import { endsChord, useShortcutsDialog } from '../../../modules/shared/composables/useAppShortcuts';
 
 /** The Tasks the table lists; the Tasks page holds the rest. */
 const RECENT_LIMIT = 20;
@@ -192,7 +198,15 @@ onBeforeUnmount(() => {
 useHotkeys([
   { hotkey: 'J', callback: () => moveSelection(1), options: notWhileModalOpen },
   { hotkey: 'K', callback: () => moveSelection(-1), options: notWhileModalOpen },
-  { hotkey: 'R', callback: refreshDashboard, options: notWhileModalOpen },
+  {
+    hotkey: 'R',
+    // `g r` opens Repositories: its `r` is not a refresh. Checked per key, in the callback:
+    // `enabled` is read when its dependencies change, not on each key.
+    callback: () => {
+      if (!endsChord()) refreshDashboard();
+    },
+    options: notWhileModalOpen,
+  },
   {
     hotkey: '/',
     callback: () => taskTable.value?.focusFilter(),

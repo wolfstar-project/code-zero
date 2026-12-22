@@ -1,14 +1,9 @@
 <template>
   <AppNavbar :title="$t('dashboard.audit.header.title')">
-    <button
-      class="btn-subtle gap-2 px-3 max-sm:h-11 max-sm:w-11 max-sm:px-0"
-      type="button"
-      :disabled="pending"
-      @click="refresh"
-    >
+    <CzButton class="max-sm:h-11 max-sm:w-11 max-sm:px-0" :disabled="pending" @click="refresh">
       <Icon aria-hidden="true" class="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4" name="lucide:refresh-cw" />
       <span class="max-sm:sr-only">{{ $t('common.actions.refresh') }}</span>
-    </button>
+    </CzButton>
   </AppNavbar>
 
   <div class="p-4 sm:p-6">
@@ -26,30 +21,44 @@
            this only says the extension stalled. The button below already retries the same
            cursor, since `loadMore` — not `refresh` — is what set this error. -->
       <p v-if="loadMoreErrorKey" class="m-0 text-3xs text-danger">{{ $t(loadMoreErrorKey) }}</p>
-      <button class="btn-subtle gap-2 px-3" type="button" :disabled="pending" @click="loadMore">
+      <CzButton class="max-md:h-11" :disabled="pending" @click="loadMore">
         <Icon aria-hidden="true" class="h-3.5 w-3.5" name="lucide:chevron-down" />
         {{ $t('dashboard.audit.table.loadMore') }}
-      </button>
+      </CzButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useHotkeys } from '@tanstack/vue-hotkeys';
-
-import { useShortcutsDialog } from '../../../modules/shared/composables/useAppShortcuts';
+import { auditFiltersFromQuery } from '~~/modules/audit/utils/audit-filters';
+import { endsChord, useShortcutsDialog } from '~~/modules/shared/composables/useAppShortcuts';
 
 // The typed client lives on the Nuxt app; the composables take the one call they need rather than
 // the app instance, so they stay drivable from a plain unit test.
 const { $orpc } = useNuxtApp();
+const route = useRoute();
+
+// The URL is the state: the back button restores a filter, and a link shares it.
+const filters = computed(() => auditFiltersFromQuery(route.query));
 const { rows, pending, error, authError, authEnabled, hasMore, refresh, loadMore } = useAuditTrail(
   (query) => $orpc.audit.list(query),
+  () => filters.value,
 );
 const dialogOpen = useShortcutsDialog();
 
 // Client-side only: both trails authenticate the browser's session, and this page is not
 // first-paint content. See `useAuditLogs` for the full reasoning.
 onMounted(refresh);
+
+// A new filter reads the log again from its newest record, never from the old cursor. Compared by
+// value: the query holds other keys, and a new object for the same filters is no change.
+watch(
+  () => [filters.value.actor, filters.value.action],
+  (next, previous) => {
+    if (next[0] !== previous[0] || next[1] !== previous[1]) void refresh();
+  },
+);
 
 // Spelled out rather than interpolated, so `i18n:report` can verify both keys exist.
 const AUTH_NOTICE_KEYS: Readonly<Record<string, string>> = {
@@ -95,7 +104,11 @@ const auditTable = useTemplateRef<{ focusFilter: () => void }>('auditTable');
 useHotkeys([
   {
     hotkey: 'R',
-    callback: () => void refresh(),
+    // `g r` opens Repositories: its `r` is not a refresh. Checked per key, in the callback:
+    // `enabled` is read when its dependencies change, not on each key.
+    callback: () => {
+      if (!endsChord()) void refresh();
+    },
     options: { enabled: () => !pending.value && !dialogOpen.value },
   },
   {

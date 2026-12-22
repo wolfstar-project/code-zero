@@ -14,8 +14,7 @@
     "table": {
       "filterLabel": "Filtra le righe",
       "filterPlaceholder": "Filtra…",
-      "noMatches": "Nessuna riga corrisponde al filtro.",
-      "sortBy": "Ordina per {column}"
+      "noMatches": "Nessuna riga corrisponde al filtro."
     },
     "theme": {
       "switchToLight": "Passa al tema chiaro",

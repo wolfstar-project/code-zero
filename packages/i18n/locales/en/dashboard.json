@@ -34,7 +34,33 @@
         "updated": "Updated"
       },
       "emptyTitle": "No tasks recorded",
-      "emptyBody": "Task data will appear here when a runtime source is connected."
+      "emptyBody": "Task data will appear here when a runtime source is connected.",
+      "allTasks": "All Tasks"
+    },
+    "tasks": {
+      "title": "Tasks",
+      "filters": {
+        "aria": "Filter Tasks",
+        "repository": "Repository",
+        "repositoryPlaceholder": "owner/repo",
+        "repositoryHint": "Type the full name, like owner/repo.",
+        "state": "Status",
+        "mode": "Mode",
+        "from": "From",
+        "to": "To",
+        "clear": "Clear filters"
+      },
+      "table": "Tasks",
+      "pager": {
+        "aria": "Pages",
+        "first": "First page",
+        "next": "Next page"
+      },
+      "emptyTitle": "No Tasks match",
+      "emptyBody": "Change the filters or clear them.",
+      "emptyRepositoryBody": "Nothing matches the repository \"{repository}\". The filter needs the full name, like owner/repo.",
+      "loadFailed": "The Tasks did not load. Try again.",
+      "loading": "Loading Tasks…"
     },
     "status": {
       "queued": "queued",
@@ -144,23 +170,25 @@
       },
       "table": {
         "title": "Recorded actions",
-        "caption": "Actions recorded by Code Zero and by authentication.",
         "columns": {
           "time": "Time",
-          "source": "Source",
           "actor": "Actor",
           "action": "Action",
-          "subject": "Subject",
+          "target": "Target",
           "outcome": "Outcome"
         },
         "loading": "Loading the audit log…",
         "loadMore": "Load older entries",
         "emptyTitle": "No actions recorded yet",
-        "emptyBody": "Task submissions, approval decisions, and sign-ins appear here as they are made."
+        "emptyBody": "Task submissions, approval decisions, and sign-ins appear here as they are made.",
+        "emptyFilteredTitle": "No action matches these filters",
+        "emptyFilteredBody": "Change the actor or the action, or clear the filters."
       },
-      "source": {
-        "controlPlane": "Code Zero",
-        "authentication": "Authentication"
+      "filters": {
+        "aria": "Filter the Audit log",
+        "actorPlaceholder": "Actor, such as an email",
+        "actionPlaceholder": "Action, such as approval.decided",
+        "clear": "Clear filters"
       },
       "outcome": {
         "success": "success",
@@ -194,7 +222,9 @@
       "next": "Select the next task",
       "previous": "Select the previous task",
       "more": "Load older audit entries",
-      "settings": "Go to user settings"
+      "settings": "Go to user settings",
+      "tasks": "Go to Tasks",
+      "repositories": "Go to Repositories"
     },
     "newTask": {
       "title": "New task",

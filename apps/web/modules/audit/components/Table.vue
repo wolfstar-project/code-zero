@@ -2,176 +2,173 @@
   <section class="panel overflow-hidden">
     <div class="section-title">
       <div class="flex items-center gap-2">
-        <h2 class="m-0 text-xs font-650">
+        <h2 class="m-0 whitespace-nowrap text-xs font-650">
           {{ $t('dashboard.audit.table.title') }}
         </h2>
-        <span class="border border-line bg-raised px-1.5 py-0.5 mono text-muted">
-          {{ visibleCount }}
-        </span>
+        <CzCountBadge :count="rows.length" tone="neutral" />
       </div>
-
-      <label class="flex items-center gap-2">
-        <span class="sr-only">{{ $t('common.table.filterLabel') }}</span>
-        <Icon aria-hidden="true" class="h-3.5 w-3.5 text-muted" name="lucide:search" />
-        <input
-          ref="filterInput"
-          v-model="query"
-          class="input-field h-7 w-40 text-xs sm:w-56"
-          type="search"
-          :placeholder="$t('common.table.filterPlaceholder')"
-        />
-      </label>
     </div>
+
+    <form
+      v-if="error !== 'forbidden'"
+      class="flex flex-wrap items-end gap-3 border-b border-line p-3"
+      role="search"
+      :aria-label="$t('dashboard.audit.filters.aria')"
+      @submit.prevent
+    >
+      <CzField class="w-full sm:w-72" :label="$t('dashboard.audit.table.columns.actor')">
+        <template #default="field">
+          <CzInput
+            v-bind="field"
+            ref="actorField"
+            v-model="actor"
+            name="actor"
+            :maxlength="MAX_ACTOR_LENGTH"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="$t('dashboard.audit.filters.actorPlaceholder')"
+            @update:model-value="commit"
+          />
+        </template>
+      </CzField>
+      <CzField class="w-full sm:w-72" :label="$t('dashboard.audit.table.columns.action')">
+        <template #default="field">
+          <CzInput
+            v-bind="field"
+            v-model="action"
+            name="action"
+            :maxlength="MAX_ACTION_LENGTH"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="$t('dashboard.audit.filters.actionPlaceholder')"
+            @update:model-value="commit"
+          />
+        </template>
+      </CzField>
+      <CzButton v-if="filtered" data-clear class="max-md:h-11" @click="clear">
+        {{ $t('dashboard.audit.filters.clear') }}
+      </CzButton>
+    </form>
 
     <!-- Only swaps out the table when there is nothing to show: a failed `loadMore` keeps its
-         rows, and `error` and `rows` cannot both be non-empty for any other reason — a failed
+         rows, and `error` and `rows` cannot both be non-empty for any other reason: a failed
          cursorless refresh clears `rows` itself, see `useAuditLogs`. -->
-    <div
-      v-if="error && rows.length === 0"
-      class="min-h-52 grid place-items-center px-5 py-10 text-center"
-    >
-      <div>
-        <div class="mx-auto h-9 w-9 grid place-items-center border border-danger/45 bg-danger/8">
-          <Icon aria-hidden="true" class="h-4 w-4 text-danger" name="lucide:shield-alert" />
-        </div>
-        <h3 class="mb-0 mt-4 text-sm font-650">{{ $t('dashboard.audit.error.title') }}</h3>
-        <p class="mx-auto mb-0 mt-2 max-w-80 text-xs text-muted leading-relaxed">
-          {{ $t(errorMessageKey) }}
-        </p>
-        <button
-          v-if="error !== 'forbidden'"
-          class="btn-subtle mt-4 gap-2 px-3"
-          type="button"
-          @click="$emit('retry')"
+    <div v-if="error && rows.length === 0" class="px-3">
+      <CzEmptyState
+        :title="$t('dashboard.audit.error.title')"
+        :body="$t(ERROR_MESSAGE_KEYS[error])"
+      >
+        <template v-if="error !== 'forbidden'" #action>
+          <CzButton data-retry class="max-md:h-11" @click="$emit('retry')">
+            {{ $t('dashboard.audit.error.retry') }}
+          </CzButton>
+        </template>
+      </CzEmptyState>
+    </div>
+
+    <p v-else-if="rows.length === 0 && pending" class="m-0 px-3 py-8 text-xs text-muted">
+      {{ $t('dashboard.audit.table.loading') }}
+    </p>
+
+    <div v-else-if="rows.length === 0" class="px-3">
+      <CzEmptyState
+        :title="
+          filtered
+            ? $t('dashboard.audit.table.emptyFilteredTitle')
+            : $t('dashboard.audit.table.emptyTitle')
+        "
+        :body="
+          filtered
+            ? $t('dashboard.audit.table.emptyFilteredBody')
+            : $t('dashboard.audit.table.emptyBody')
+        "
+      />
+    </div>
+
+    <template v-else>
+      <!-- A phone has no room for five columns: one line per record, time first. -->
+      <ul :aria-label="label" class="m-0 list-none p-0 md:hidden">
+        <li
+          v-for="row in rows"
+          :key="row.id"
+          class="min-h-11 flex items-center gap-2 border-t border-line px-3 text-xs first:border-t-0"
         >
-          <Icon aria-hidden="true" class="h-3.5 w-3.5" name="lucide:refresh-cw" />
-          {{ $t('dashboard.audit.error.retry') }}
-        </button>
-      </div>
-    </div>
-
-    <div
-      v-else-if="rows.length === 0 && pending"
-      class="min-h-52 grid place-items-center px-5 py-10"
-    >
-      <p class="m-0 mono text-muted">{{ $t('dashboard.audit.table.loading') }}</p>
-    </div>
-
-    <div
-      v-else-if="rows.length === 0"
-      class="min-h-52 grid place-items-center px-5 py-10 text-center"
-    >
-      <div>
-        <div class="mx-auto h-9 w-9 grid place-items-center border border-line bg-raised">
-          <Icon aria-hidden="true" class="h-4 w-4 text-muted" name="lucide:scroll-text" />
-        </div>
-        <h3 class="mb-0 mt-4 text-sm font-650">{{ $t('dashboard.audit.table.emptyTitle') }}</h3>
-        <p class="mx-auto mb-0 mt-2 max-w-80 text-xs text-muted leading-relaxed">
-          {{ $t('dashboard.audit.table.emptyBody') }}
-        </p>
-      </div>
-    </div>
-
-    <div v-else class="overflow-x-auto">
-      <table class="w-full min-w-180 border-collapse text-start">
-        <caption class="sr-only">
-          {{
-            $t('dashboard.audit.table.caption')
-          }}
-        </caption>
-        <thead>
-          <tr class="border-b border-line bg-raised/55">
-            <th
-              v-for="header in headers"
-              :key="header.id"
-              scope="col"
-              class="px-3.5 py-2.5 label-upper"
-              :aria-sort="ariaSort(header.column.getIsSorted())"
-            >
-              <button
-                class="flex items-center gap-1.5 text-inherit"
-                type="button"
-                :aria-label="
-                  $t('common.table.sortBy', { column: $t(columnLabelKey(header.column.id)) })
-                "
-                @click="header.column.getToggleSortingHandler()?.($event)"
-              >
-                {{ $t(columnLabelKey(header.column.id)) }}
-                <Icon
-                  aria-hidden="true"
-                  class="h-3 w-3"
-                  :class="header.column.getIsSorted() ? 'text-ink' : 'text-muted/60'"
-                  :name="sortIcon(header.column.getIsSorted())"
-                />
-              </button>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-if="tableRows.length === 0">
-            <td class="px-3.5 py-10 text-center text-xs text-muted" :colspan="headers.length">
-              {{ $t('common.table.noMatches') }}
-            </td>
-          </tr>
-          <tr
-            v-for="row in tableRows"
-            :key="row.original.id"
-            class="border-b border-line/70 last:border-b-0"
+          <time
+            class="shrink-0 font-mono text-3xs text-muted"
+            :datetime="row.occurredAt"
+            :title="fullTime(row.occurredAt)"
           >
-            <td class="px-3.5 py-3 font-mono text-3xs text-muted">
-              {{ new Date(row.original.occurredAt).toLocaleString(locale) }}
-            </td>
-            <td class="px-3.5 py-3"><AuditSourceBadge :source="row.original.source" /></td>
-            <td class="px-3.5 py-3">
-              <p class="m-0 text-xs font-650">{{ row.original.actorName }}</p>
-              <p class="m-0 mt-1 font-mono text-3xs text-muted">{{ row.original.actorKind }}</p>
-            </td>
-            <td class="px-3.5 py-3">
-              <p class="m-0 font-mono text-xs text-link">{{ row.original.action }}</p>
-              <p v-if="row.original.details" class="m-0 mt-1 max-w-72 truncate text-3xs text-muted">
-                {{ row.original.details }}
-              </p>
-            </td>
-            <td class="px-3.5 py-3 font-mono text-3xs text-muted">
-              {{ row.original.subject || '—' }}
-            </td>
-            <td class="px-3.5 py-3">
-              <AuditOutcomeBadge v-if="row.original.outcome" :outcome="row.original.outcome" />
-              <!-- The hosted authentication trail records no outcome; an em dash says so without
-                   claiming the action succeeded. -->
-              <span v-else class="font-mono text-3xs text-muted">—</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+            {{ shortTime(row.occurredAt) }}
+          </time>
+          <span class="min-w-0 flex-1 truncate font-mono font-650" :title="row.action">
+            {{ row.action }}
+          </span>
+          <AuditOutcomeBadge v-if="row.outcome" :outcome="row.outcome" />
+        </li>
+      </ul>
+
+      <div class="overflow-x-auto max-md:hidden">
+        <CzDataTable :columns="columns" :rows="rows" :row-key="rowKey" :label="label">
+          <template #time="{ row }">
+            <time
+              class="font-mono text-3xs text-muted"
+              :datetime="row.occurredAt"
+              :title="fullTime(row.occurredAt)"
+            >
+              {{ shortTime(row.occurredAt) }}
+            </time>
+          </template>
+          <template #actor="{ row }">{{ row.actorName }}</template>
+          <template #action="{ row }">
+            <span class="font-mono">{{ row.action }}</span>
+          </template>
+          <template #target="{ row }">
+            <span class="block max-w-96 truncate">
+              <span class="font-mono">{{ row.target }}</span>
+              <span v-if="row.details" class="text-muted">
+                {{ row.target ? ' · ' : '' }}{{ row.details }}
+              </span>
+            </span>
+          </template>
+          <!-- The hosted authentication trail records no outcome: the cell stays empty rather
+               than claim the action succeeded. -->
+          <template #outcome="{ row }">
+            <AuditOutcomeBadge v-if="row.outcome" :outcome="row.outcome" />
+          </template>
+        </CzDataTable>
+      </div>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import {
-  columnFilteringFeature,
-  columnVisibilityFeature,
-  createFilteredRowModel,
-  createSortedRowModel,
-  filterFn_includesString,
-  rowSortingFeature,
-  sortFn_text,
-  tableFeatures,
-  useTable,
-} from '@tanstack/vue-table';
+import { useDebounceFn } from '@vueuse/core';
+import { onScopeDispose } from 'vue';
 
 import type { AuditLogError } from '../composables/useAuditLogs';
 import type { AuditRow } from '../types/audit';
+import {
+  MAX_ACTION_LENGTH,
+  MAX_ACTOR_LENGTH,
+  auditFiltersFromQuery,
+  queryFromAuditFilters,
+} from '../utils/audit-filters';
 
-const props = defineProps<{
+/** How long the reader may pause while typing before the URL changes. */
+const TYPING_PAUSE_MS = 300;
+
+const { rows } = defineProps<{
   rows: AuditRow[];
   pending?: boolean;
   error?: AuditLogError | null;
 }>();
 defineEmits<{ retry: [] }>();
 
-const { locale } = useI18n();
+const { t, locale } = useI18n();
+const route = useRoute();
+const router = useRouter();
 
 // Spelled out rather than interpolated, so `i18n:report` can verify all three keys exist.
 const ERROR_MESSAGE_KEYS: Readonly<Record<AuditLogError, string>> = {
@@ -180,112 +177,70 @@ const ERROR_MESSAGE_KEYS: Readonly<Record<AuditLogError, string>> = {
   generic: 'dashboard.audit.error.generic',
 };
 
-// Same reason as above: the column headers are looked up by column id, so the keys have to appear
-// literally somewhere for the i18n tooling to see them.
-const COLUMN_LABEL_KEYS: Readonly<Record<string, string>> = {
-  occurredAt: 'dashboard.audit.table.columns.time',
-  source: 'dashboard.audit.table.columns.source',
-  actorName: 'dashboard.audit.table.columns.actor',
-  action: 'dashboard.audit.table.columns.action',
-  subject: 'dashboard.audit.table.columns.subject',
-  outcome: 'dashboard.audit.table.columns.outcome',
-};
+const label = computed(() => t('dashboard.audit.table.title'));
+const columns = computed(() => [
+  { key: 'time', label: t('dashboard.audit.table.columns.time') },
+  { key: 'actor', label: t('dashboard.audit.table.columns.actor') },
+  { key: 'action', label: t('dashboard.audit.table.columns.action') },
+  { key: 'target', label: t('dashboard.audit.table.columns.target') },
+  { key: 'outcome', label: t('dashboard.audit.table.columns.outcome') },
+]);
 
-const SORT_ICONS = {
-  asc: 'lucide:arrow-up',
-  desc: 'lucide:arrow-down',
-  none: 'lucide:chevrons-up-down',
-} as const;
+const rowKey = (row: AuditRow): string => row.id;
 
-/** Total lookups: `noUncheckedIndexedAccess` is on, and a column without a label is a bug, not a
- * blank header — falling back to the id makes that visible instead of rendering nothing. */
-function columnLabelKey(id: string): string {
-  return COLUMN_LABEL_KEYS[id] ?? id;
-}
-
-function sortIcon(direction: false | 'asc' | 'desc'): string {
-  return SORT_ICONS[direction || 'none'] ?? SORT_ICONS.none;
-}
-
-const errorMessageKey = computed(() =>
-  props.error ? ERROR_MESSAGE_KEYS[props.error] : ERROR_MESSAGE_KEYS.generic,
+const shortFormat = computed(
+  () => new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }),
 );
+const fullFormat = computed(
+  () => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'medium' }),
+);
+const shortTime = (iso: string): string => shortFormat.value.format(new Date(iso));
+const fullTime = (iso: string): string => fullFormat.value.format(new Date(iso));
 
-// Registered explicitly: v9 ships no row models by default, and a feature that is not listed here
-// leaves its state atoms undefined rather than silently doing nothing.
-const features = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: { text: sortFn_text },
-  columnFilteringFeature,
-  filteredRowModel: createFilteredRowModel(),
-  filterFns: { includesString: filterFn_includesString },
-  columnVisibilityFeature,
+// The URL is the state: the back button restores a filter, and a link shares it.
+const filters = computed(() => auditFiltersFromQuery(route.query));
+const filtered = computed(() => Object.keys(filters.value).length > 0);
+
+// The fields show what the reader types; the URL follows after a pause, and the back button
+// brings the URL's values back into the fields.
+const actor = ref(filters.value.actor ?? '');
+const action = ref(filters.value.action ?? '');
+
+const commit = useDebounceFn(() => {
+  const next = queryFromAuditFilters(
+    auditFiltersFromQuery({ actor: actor.value, action: action.value }),
+  );
+  const current = queryFromAuditFilters(filters.value);
+  if (next.actor !== current.actor || next.action !== current.action)
+    void router.push({ query: next });
+}, TYPING_PAUSE_MS);
+
+// A pause still running when the reader leaves would push a query onto the next page.
+onScopeDispose(() => commit.cancel());
+
+watch(filters, (next) => {
+  // The URL caught up with what the reader typed: nothing to undo.
+  const typed = auditFiltersFromQuery({ actor: actor.value, action: action.value });
+  if (next.actor === typed.actor && next.action === typed.action) return;
+  // The URL moved elsewhere (Back): a pause still running is stale.
+  commit.cancel();
+  actor.value = next.actor ?? '';
+  action.value = next.action ?? '';
 });
 
-// `occurredAt` is ISO-8601, so lexicographic text sorting is already chronological — no Date
-// parsing per comparison. The trailing `search` column is never rendered; it exists so one filter
-// box can match across every field the reader can see, which v9 has no global filter for.
-const columns = [
-  { id: 'occurredAt', accessorKey: 'occurredAt', sortFn: 'text' as const },
-  { id: 'source', accessorKey: 'source', sortFn: 'text' as const },
-  { id: 'actorName', accessorKey: 'actorName', sortFn: 'text' as const },
-  { id: 'action', accessorKey: 'action', sortFn: 'text' as const },
-  { id: 'subject', accessorKey: 'subject', sortFn: 'text' as const },
-  { id: 'outcome', accessorKey: 'outcome', sortFn: 'text' as const },
-  {
-    id: 'search',
-    accessorFn: (row: AuditRow) =>
-      [
-        row.occurredAt,
-        new Date(row.occurredAt).toLocaleString(locale.value),
-        row.actorName,
-        row.actorKind,
-        row.action,
-        row.subject,
-        row.source,
-        row.outcome ?? '',
-        row.details,
-      ].join(' '),
-    filterFn: 'includesString' as const,
-    enableSorting: false,
-  },
-];
-
-const data = computed(() => props.rows);
-
-const table = useTable({
-  features,
-  columns,
-  data,
-  // Both trails page newest-first; stating it here keeps that true once the reader has sorted by
-  // another column and sorted back.
-  initialState: {
-    sorting: [{ id: 'occurredAt', desc: true }],
-    columnVisibility: { search: false },
-  },
-});
-
-const headers = computed(() => table.getHeaderGroups()[0]?.headers ?? []);
-const tableRows = computed(() => table.getRowModel().rows);
-const visibleCount = computed(() => tableRows.value.length);
-
-const query = ref('');
-watch(query, (value) => {
-  table.getColumn('search')?.setFilterValue(value);
-});
-
-function ariaSort(direction: false | 'asc' | 'desc'): 'ascending' | 'descending' | 'none' {
-  if (direction === 'asc') return 'ascending';
-  if (direction === 'desc') return 'descending';
-  return 'none';
+function clear(): void {
+  commit.cancel();
+  actor.value = '';
+  action.value = '';
+  void router.push({ query: {} });
 }
 
-const filterInput = useTemplateRef<HTMLInputElement>('filterInput');
+const actorField = useTemplateRef<{ $el: unknown }>('actorField');
 
-/** Lets the page's `/` shortcut put the caret in the filter without reaching into the DOM. */
+/** Lets the page's `/` shortcut put the caret in the first filter without reaching into the DOM. */
 function focusFilter(): void {
-  filterInput.value?.focus();
+  const field = actorField.value?.$el;
+  if (field instanceof HTMLElement) field.focus();
 }
 
 defineExpose({ focusFilter });

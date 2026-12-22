@@ -82,4 +82,58 @@ describe('useAuditLogs', () => {
     expect(log.events.value).toEqual([]);
     expect(log.nextCursor.value).toBeNull();
   });
+
+  it('sends the filters with every page it reads', async () => {
+    const queries: unknown[] = [];
+    const read: AuditLogReader = (query) => {
+      queries.push(query);
+      return Promise.resolve(page(['audit_1'], queries.length === 1 ? 'cursor_1' : null));
+    };
+    const log = useAuditLogs(read, {
+      filters: () => ({ actor: 'ops@x', action: 'task.created' }),
+      pageSize: 10,
+    });
+
+    await log.refresh();
+    await log.loadMore();
+
+    expect(queries).toEqual([
+      { limit: 10, actor: 'ops@x', action: 'task.created' },
+      { limit: 10, cursor: 'cursor_1', actor: 'ops@x', action: 'task.created' },
+    ]);
+  });
+
+  it('sends no filter key when none is set', async () => {
+    const queries: unknown[] = [];
+    const log = useAuditLogs((query) => {
+      queries.push(query);
+      return Promise.resolve(page([], null));
+    });
+
+    await log.refresh();
+
+    expect(queries).toEqual([{ limit: 25 }]);
+  });
+
+  it('ignores the answer to a read that a newer one replaced', async () => {
+    const answers: ((value: AuditLogPage) => void)[] = [];
+    const log = useAuditLogs(
+      () =>
+        new Promise<AuditLogPage>((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+
+    // The reader changes a filter while the first read is still in flight.
+    const stale = log.refresh();
+    const current = log.refresh();
+    answers[1]?.(page(['audit_new'], null));
+    await current;
+    answers[0]?.(page(['audit_old'], 'cursor_old'));
+    await stale;
+
+    expect(log.events.value.map((entry) => entry.id)).toEqual(['audit_new']);
+    expect(log.nextCursor.value).toBeNull();
+    expect(log.pending.value).toBe(false);
+  });
 });

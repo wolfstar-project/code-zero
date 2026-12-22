@@ -108,6 +108,84 @@
             },
             "emptyBody": {
               "type": "string"
+            },
+            "allTasks": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "tasks": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "filters": {
+              "type": "object",
+              "properties": {
+                "aria": {
+                  "type": "string"
+                },
+                "repository": {
+                  "type": "string"
+                },
+                "repositoryPlaceholder": {
+                  "type": "string"
+                },
+                "repositoryHint": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "clear": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "table": {
+              "type": "string"
+            },
+            "pager": {
+              "type": "object",
+              "properties": {
+                "aria": {
+                  "type": "string"
+                },
+                "first": {
+                  "type": "string"
+                },
+                "next": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "emptyTitle": {
+              "type": "string"
+            },
+            "emptyBody": {
+              "type": "string"
+            },
+            "emptyRepositoryBody": {
+              "type": "string"
+            },
+            "loadFailed": {
+              "type": "string"
+            },
+            "loading": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -436,16 +514,10 @@
                 "title": {
                   "type": "string"
                 },
-                "caption": {
-                  "type": "string"
-                },
                 "columns": {
                   "type": "object",
                   "properties": {
                     "time": {
-                      "type": "string"
-                    },
-                    "source": {
                       "type": "string"
                     },
                     "actor": {
@@ -454,7 +526,7 @@
                     "action": {
                       "type": "string"
                     },
-                    "subject": {
+                    "target": {
                       "type": "string"
                     },
                     "outcome": {
@@ -474,17 +546,29 @@
                 },
                 "emptyBody": {
                   "type": "string"
+                },
+                "emptyFilteredTitle": {
+                  "type": "string"
+                },
+                "emptyFilteredBody": {
+                  "type": "string"
                 }
               },
               "additionalProperties": false
             },
-            "source": {
+            "filters": {
               "type": "object",
               "properties": {
-                "controlPlane": {
+                "aria": {
                   "type": "string"
                 },
-                "authentication": {
+                "actorPlaceholder": {
+                  "type": "string"
+                },
+                "actionPlaceholder": {
+                  "type": "string"
+                },
+                "clear": {
                   "type": "string"
                 }
               },
@@ -587,6 +671,12 @@
               "type": "string"
             },
             "settings": {
+              "type": "string"
+            },
+            "tasks": {
+              "type": "string"
+            },
+            "repositories": {
               "type": "string"
             }
           },

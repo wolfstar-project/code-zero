@@ -33,6 +33,8 @@ function overviewQuery() {
 export interface DashboardOverviewState {
   /** The empty overview until the first answer, so a caller renders a populated shape. */
   overview: ComputedRef<DashboardOverview>;
+  /** Whether the first answer has arrived: `overview` is empty before it, and an empty one after. */
+  loaded: ComputedRef<boolean>;
   live: ComputedRef<LiveState>;
   refresh: () => Promise<void>;
 }
@@ -64,6 +66,7 @@ export function useDashboardOverview(): DashboardOverviewState {
 
   return {
     overview: computed(() => data.value ?? emptyOverview()),
+    loaded: computed(() => data.value !== undefined),
     live: computed(() => liveState.value),
     refresh: async () => {
       await refetch();

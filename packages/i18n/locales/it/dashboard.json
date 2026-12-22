@@ -34,7 +34,33 @@
         "updated": "Aggiornato"
       },
       "emptyTitle": "Nessun task registrato",
-      "emptyBody": "I dati dei task compariranno qui quando sarà collegata una sorgente di runtime."
+      "emptyBody": "I dati dei task compariranno qui quando sarà collegata una sorgente di runtime.",
+      "allTasks": "Tutti i Task"
+    },
+    "tasks": {
+      "title": "Task",
+      "filters": {
+        "aria": "Filtra i Task",
+        "repository": "Repository",
+        "repositoryPlaceholder": "owner/repo",
+        "repositoryHint": "Scrivi il nome completo, come owner/repo.",
+        "state": "Stato",
+        "mode": "Modalità",
+        "from": "Da",
+        "to": "A",
+        "clear": "Azzera i filtri"
+      },
+      "table": "Task",
+      "pager": {
+        "aria": "Pagine",
+        "first": "Prima pagina",
+        "next": "Pagina successiva"
+      },
+      "emptyTitle": "Nessun Task corrisponde",
+      "emptyBody": "Cambia i filtri o azzerali.",
+      "emptyRepositoryBody": "Nessun risultato per il repository «{repository}». Il filtro vuole il nome completo, come owner/repo.",
+      "loadFailed": "I Task non si sono caricati. Riprova.",
+      "loading": "Caricamento dei Task…"
     },
     "status": {
       "queued": "in coda",
@@ -144,23 +170,25 @@
       },
       "table": {
         "title": "Azioni registrate",
-        "caption": "Azioni registrate da Code Zero e dall’autenticazione.",
         "columns": {
           "time": "Data e ora",
-          "source": "Sorgente",
           "actor": "Autore",
           "action": "Azione",
-          "subject": "Oggetto",
+          "target": "Oggetto",
           "outcome": "Esito"
         },
         "loading": "Caricamento del registro di audit…",
         "loadMore": "Carica voci meno recenti",
         "emptyTitle": "Nessuna azione registrata",
-        "emptyBody": "Invii di task, decisioni di approvazione e accessi compariranno qui man mano che avvengono."
+        "emptyBody": "Invii di task, decisioni di approvazione e accessi compariranno qui man mano che avvengono.",
+        "emptyFilteredTitle": "Nessuna azione corrisponde ai filtri",
+        "emptyFilteredBody": "Cambia l’autore o l’azione, oppure azzera i filtri."
       },
-      "source": {
-        "controlPlane": "Code Zero",
-        "authentication": "Autenticazione"
+      "filters": {
+        "aria": "Filtra il registro di audit",
+        "actorPlaceholder": "Autore, come un indirizzo email",
+        "actionPlaceholder": "Azione, come approval.decided",
+        "clear": "Azzera i filtri"
       },
       "outcome": {
         "success": "riuscita",
@@ -194,7 +222,9 @@
       "next": "Seleziona il task successivo",
       "previous": "Seleziona il task precedente",
       "more": "Carica voci di audit meno recenti",
-      "settings": "Vai alle impostazioni utente"
+      "settings": "Vai alle impostazioni utente",
+      "tasks": "Vai ai Task",
+      "repositories": "Vai ai repository"
     },
     "newTask": {
       "title": "Nuovo task",
