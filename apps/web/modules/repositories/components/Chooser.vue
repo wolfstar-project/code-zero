@@ -19,7 +19,7 @@
         {{ $t('organizations.repositories.chooser.noInstallation') }}
       </p>
       <p v-else-if="loadErrorKey" class="m-0 text-xs text-danger" role="alert">
-        {{ $t(`organizations.repositories.errors.${loadErrorKey}`) }}
+        {{ ERROR_MESSAGES[loadErrorKey]() }}
       </p>
       <p v-else-if="loading" class="m-0 text-xs text-muted" role="status">
         {{ $t('organizations.repositories.chooser.loading') }}
@@ -50,7 +50,7 @@
       </ul>
 
       <p v-if="saveErrorKey" class="m-0 text-xs text-danger" role="alert">
-        {{ $t(`organizations.repositories.errors.${saveErrorKey}`) }}
+        {{ ERROR_MESSAGES[saveErrorKey]() }}
       </p>
 
       <div class="flex flex-wrap items-center justify-end gap-2">
@@ -107,6 +107,12 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+// Literal `t()` calls: `i18n:report` sees a key only there.
+const ERROR_MESSAGES = {
+  unreachable: () => t('organizations.repositories.errors.unreachable'),
+  forbidden: () => t('organizations.repositories.errors.forbidden'),
+  generic: () => t('organizations.repositories.errors.generic'),
+} satisfies Record<RepositoryErrorKey, () => string>;
 const client = useRepositoriesClient();
 const queryClient = useQueryClient();
 const member = useActiveMember();

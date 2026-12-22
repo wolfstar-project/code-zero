@@ -19,7 +19,7 @@
         <span class="label-upper">{{ $t('dashboard.newTask.mode') }}</span>
         <select v-model="mode" class="input-field mt-1.5 w-full max-md:h-11" :disabled="pending">
           <option v-for="option in MODES" :key="option" :value="option">
-            {{ $t(`dashboard.newTask.modes.${option}`) }}
+            {{ MODE_LABELS[option]() }}
           </option>
         </select>
       </label>
@@ -28,7 +28,7 @@
         <span class="label-upper">{{ $t('dashboard.newTask.trigger') }}</span>
         <select v-model="trigger" class="input-field mt-1.5 w-full max-md:h-11" :disabled="pending">
           <option v-for="option in TRIGGERS" :key="option" :value="option">
-            {{ $t(`dashboard.newTask.triggers.${option}`) }}
+            {{ TRIGGER_LABELS[option]() }}
           </option>
         </select>
       </label>
@@ -72,6 +72,19 @@ const props = defineProps<{ pending?: boolean; error?: string }>();
 
 /** Submitted rather than sent from here, for the reason `TaskInspector` emits its decision. */
 const emit = defineEmits<{ submit: [request: NewTaskRequest] }>();
+
+const { t } = useI18n();
+// Literal `t()` calls: `i18n:report` sees a key only there.
+const MODE_LABELS = {
+  observe: () => t('dashboard.newTask.modes.observe'),
+  suggest: () => t('dashboard.newTask.modes.suggest'),
+  fix: () => t('dashboard.newTask.modes.fix'),
+  autonomous: () => t('dashboard.newTask.modes.autonomous'),
+} satisfies Record<(typeof MODES)[number], () => string>;
+const TRIGGER_LABELS = {
+  proactive: () => t('dashboard.newTask.triggers.proactive'),
+  feedback: () => t('dashboard.newTask.triggers.feedback'),
+} satisfies Record<(typeof TRIGGERS)[number], () => string>;
 
 const repository = ref('');
 const mode = ref<(typeof MODES)[number]>('observe');
