@@ -257,13 +257,19 @@ describe('Organization Members', () => {
     expect(wrapper.text()).not.toContain('Invitation sent to');
   });
 
-  it.each([
-    ['Member list', OrganizationsMemberList],
-    ['invite form', OrganizationsInviteForm],
-  ])('says in the %s that the role did not load, and reads it again', async (_, component) => {
+  it('says once, in the Member list, that the role did not load', async () => {
     useState('organizations:active').value = ACME;
     useState('organizations:active-member-failed').value = true;
-    const wrapper = await mountSuspended(component);
+    const form = await mountSuspended(OrganizationsInviteForm);
+    mounted.push(form);
+    await flushPromises();
+    expect(form.text()).toBe('');
+  });
+
+  it('says in the Member list that the role did not load, and reads it again', async () => {
+    useState('organizations:active').value = ACME;
+    useState('organizations:active-member-failed').value = true;
+    const wrapper = await mountSuspended(OrganizationsMemberList);
     mounted.push(wrapper);
     await flushPromises();
     expect(wrapper.text()).toContain('Your role did not load.');

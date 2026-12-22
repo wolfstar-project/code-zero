@@ -1,6 +1,6 @@
 <template>
-  <OrganizationsRoleStatus v-if="member.role === null" />
-  <section v-else-if="member.manages">
+  <!-- The Member list above it already says when the role did not load. -->
+  <section v-if="member.manages">
     <h2 class="m-0 text-sm text-ink font-650">
       {{ $t('organizations.invite.title') }}
     </h2>
