@@ -17,10 +17,17 @@
     },
     "general": {
       "name": "Nome",
-      "slug": "Slug"
+      "slug": "Slug",
+      "save": "Salva",
+      "saved": "Organizzazione salvata.",
+      "managerOnly": "Solo un proprietario o un amministratore può modificare questi valori.",
+      "nameRequired": "Inserisci un nome.",
+      "slugFormat": "Usa lettere minuscole, numeri e trattini.",
+      "slugTaken": "Un'altra organizzazione usa già questo slug."
     },
     "noneSelected": "Seleziona prima un'organizzazione.",
     "roles": {
+      "owner": "Proprietario",
       "member": "Membro",
       "admin": "Amministratore"
     },
@@ -31,7 +38,17 @@
       "email": "Email",
       "role": "Ruolo",
       "actions": "Azioni",
-      "remove": "Rimuovi"
+      "remove": "Rimuovi",
+      "managerOnly": "Solo un proprietario o un amministratore può cambiare i ruoli e rimuovere i membri.",
+      "roleLabel": "Ruolo di {name}",
+      "removeLabel": "Rimuovi {name}",
+      "removeDialog": {
+        "title": "Rimuovere {name}?",
+        "body": "Questo membro perde l'accesso all'organizzazione.",
+        "confirm": "Rimuovi",
+        "cancel": "Annulla",
+        "close": "Chiudi"
+      }
     },
     "invite": {
       "title": "Invita un membro",
@@ -139,6 +156,12 @@
         "close": "Chiudi"
       },
       "loading": "Caricamento dei repository…"
+    },
+    "invitations": {
+      "title": "Inviti in sospeso",
+      "empty": "Nessun invito in sospeso.",
+      "cancel": "Annulla",
+      "cancelLabel": "Annulla l'invito per {email}"
     }
   }
 }

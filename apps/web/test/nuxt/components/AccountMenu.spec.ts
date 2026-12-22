@@ -139,7 +139,7 @@ describe('AccountMenu', () => {
     const wrapper = await mountMenu();
 
     expect(wrapper.text()).toContain('Mara Okafor');
-    expect(wrapper.text()).toContain('owner · Acme');
+    expect(wrapper.text()).toContain('Owner · Acme');
   });
 
   it('shows the email under the name when the deployment has no Organizations', async () => {

@@ -722,7 +722,8 @@ function taskIdOf(route: Route): string | undefined {
  *   answers a `NOT_FOUND` error rather than reaching the real server.
  * - `/api/events`: one `data:` frame holding the same overview as `dashboard.overview`.
  * - `/api/capabilities` and the Better Auth Organization reads `useOrganizations` makes
- *   (`organization/list`, `set-active`, `list-members`, `get-active-member`).
+ *   (`organization/list`, `set-active`, `list-members`, `get-active-member`). `others` adds Members
+ *   beside the signed-in one.
  *
  * Call it after `mockAuthSession` and before the first `goto`.
  */
@@ -730,6 +731,7 @@ export async function seedDashboard(
   page: Page,
   scenario: DashboardScenario,
   answers: Readonly<Record<string, unknown>> = {},
+  others: readonly { id: string; role: string; name: string; email: string }[] = [],
 ): Promise<void> {
   const now = new Date();
   const role = scenario === 'member' ? 'member' : 'owner';
@@ -741,6 +743,17 @@ export async function seedDashboard(
     createdAt: now.toISOString(),
     user: { name: 'Operator', email: 'e2e-operator@example.test' },
   };
+
+  const members = [
+    member,
+    ...others.map(({ id, role: otherRole, name, email }) => ({
+      ...member,
+      id,
+      userId: `user-${id}`,
+      role: otherRole,
+      user: { name, email },
+    })),
+  ];
 
   // The Organization's chosen repositories, which `setMode` and `remove` change like the server.
   let repositories = scenario === 'empty' ? [] : seededRepositories();
@@ -818,7 +831,7 @@ export async function seedDashboard(
       case 'set-active':
         return json(route, { ...ORGANIZATION, members: [member], invitations: [] });
       case 'list-members':
-        return json(route, { members: [member], total: 1 });
+        return json(route, { members, total: members.length });
       case 'get-active-member':
         return json(route, member);
       default:

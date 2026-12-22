@@ -30,6 +30,17 @@ export interface OrganizationMember {
   };
 }
 
+/** A pending Invitation into the active Organization. */
+export interface OrganizationInvitation {
+  readonly id: string;
+  readonly email: string;
+  /** The role the Invitation grants. */
+  readonly role: string;
+}
+
+/** What saving the Organization's name and slug came to. */
+export type OrganizationUpdate = { _tag: 'Saved' } | { _tag: 'SlugTaken' } | { _tag: 'Failed' };
+
 /** The signed-in Member's own membership in the active Organization. */
 export interface ActiveMember {
   /** The stored role; several roles are comma-separated, as Better Auth stores them. */

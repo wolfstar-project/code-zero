@@ -1,5 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { useQueryClient } from '@tanstack/vue-query';
+import { flushPromises } from '@vue/test-utils';
 import { clearNuxtState } from 'nuxt/app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
@@ -111,5 +112,29 @@ describe('useOrganizations', () => {
     await organizations.refresh();
 
     expect(organizations.activeMember.value?.role).toBe('owner');
+  });
+
+  it('reads the list once when the sidebar and a page ask together', async () => {
+    const { organizations } = await mountHost();
+
+    await Promise.all([organizations.refresh(), organizations.refresh()]);
+
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(setActive).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the Members of the previous Organization before the new ones arrive', async () => {
+    listMembers.mockResolvedValueOnce({ data: { members: [{ id: 'm1' }] } });
+    const { organizations } = await mountHost();
+    await organizations.refresh();
+    expect(organizations.members.value).toHaveLength(1);
+
+    listMembers.mockReturnValue(new Promise(() => {}));
+    getActiveMember.mockReturnValue(new Promise(() => {}));
+    void organizations.setActive(NORTHWIND.id);
+    await flushPromises();
+
+    expect(organizations.members.value).toEqual([]);
+    expect(organizations.activeMember.value).toBeNull();
   });
 });

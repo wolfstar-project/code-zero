@@ -38,6 +38,7 @@ const { compact = false } = defineProps<{
 const { user, loggedIn, ready, signOut } = useUserSession();
 const { organizations, activeOrganization, setActive } = useOrganizations();
 const member = useActiveMember();
+const roleLabel = useRoleLabel();
 const colorMode = useColorMode();
 const { t, locale, setLocale } = useI18n();
 
@@ -51,7 +52,7 @@ const detail = computed(() => {
   const organization = activeOrganization.value?.name;
   if (!organization) return user.value?.email ?? '';
   const role = member.value.role;
-  return role === null ? organization : `${role} · ${organization}`;
+  return role === null ? organization : `${roleLabel(role)} · ${organization}`;
 });
 
 const items = computed<MenuItem[]>(() => {

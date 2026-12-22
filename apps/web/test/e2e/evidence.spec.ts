@@ -31,6 +31,12 @@ const ORGANIZATION_ROUTES: ReadonlySet<string> = new Set([
   '/organization/members',
 ]);
 const ORGANIZATIONS_PROJECT = 'organizations';
+/** Members beside the signed-in one, so the Members page shows each role. */
+const OTHER_MEMBERS = [
+  { id: 'member-mara', role: 'owner', name: 'Mara Okafor', email: 'mara@acme.example' },
+  { id: 'member-lin', role: 'member', name: 'Lin Zhang', email: 'lin.zhang@northwind.example' },
+  { id: 'member-ivo', role: 'admin', name: 'Ivo Brandt', email: 'ivo@acme.example' },
+];
 const evidenceDir = process.env.EVIDENCE_DIR;
 const routes = (process.env.EVIDENCE_ROUTES ?? '/')
   .split(',')
@@ -71,7 +77,7 @@ test.describe('Evidence', () => {
             `EVIDENCE_SCENARIO must be one of ${scenarios.join(', ')}; got "${requestedScenario}"`,
           );
         await mockAuthSession(page, true);
-        await seedDashboard(page, scenario);
+        await seedDashboard(page, scenario, {}, OTHER_MEMBERS);
         await page.setViewportSize({ width, height });
         // Reduced motion, so a screenshot never catches a menu or a drawer mid fade.
         await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });

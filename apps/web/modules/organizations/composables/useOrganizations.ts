@@ -2,13 +2,15 @@
 // the call site; `nuxt typecheck` resolves either form.
 import { useAuthClient, useUserSession } from '@onmax/nuxt-better-auth/composables';
 import { useQueryClient } from '@tanstack/vue-query';
-import { useState } from 'nuxt/app';
+import { useNuxtApp, useState } from 'nuxt/app';
 
 import type {
   ActiveMember,
   Organization,
+  OrganizationInvitation,
   OrganizationMember,
   OrganizationRole,
+  OrganizationUpdate,
 } from '../types/organization.js';
 
 /**
@@ -16,6 +18,20 @@ import type {
  * page renders what this names.
  */
 const GENERIC_ERROR = 'organizations.errors.generic';
+
+/** The fields read off a Better Enrollment invite. */
+interface EnrollmentInvite {
+  readonly id: string;
+  readonly status: string;
+  readonly email?: string | null;
+  readonly organizationRole?: string | null;
+}
+
+/**
+ * The list read in flight, per Nuxt app. The sidebar and an Organization page both ask on mount, and
+ * one `organization.list` answers both. Kept off `useState`, which the server serializes.
+ */
+const refreshes = new WeakMap<object, Promise<void>>();
 
 /**
  * Better Auth client calls resolve with `{ data, error }` rather than rejecting on an API error.
@@ -51,10 +67,12 @@ export function useOrganizations() {
   const client = useAuthClient();
   const { session } = useUserSession();
   const queryClient = useQueryClient();
+  const nuxtApp = useNuxtApp();
 
   const organizations = useState<Organization[]>('organizations', () => []);
   const activeOrganization = useState<Organization | null>('organizations:active', () => null);
   const members = useState<OrganizationMember[]>('organizations:members', () => []);
+  const invitations = useState<OrganizationInvitation[]>('organizations:invitations', () => []);
   /** The signed-in Member's own membership in the active Organization; null until it is read. */
   const activeMember = useState<ActiveMember | null>('organizations:active-member', () => null);
   const pending = useState('organizations:pending', () => false);
@@ -82,12 +100,24 @@ export function useOrganizations() {
     }
   }
 
-  async function refresh() {
+  async function refreshList() {
     await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.list();
       throwOnApiError(apiError);
       organizations.value = data ?? [];
     });
+  }
+
+  function refresh(): Promise<void> {
+    const running = refreshes.get(nuxtApp);
+    if (running) return running;
+    const next = readOrganizations().finally(() => refreshes.delete(nuxtApp));
+    refreshes.set(nuxtApp, next);
+    return next;
+  }
+
+  async function readOrganizations() {
+    await refreshList();
     if (activeOrganization.value) return;
     // After a full page load the local state is empty while the session still names its active
     // Organization. Adopt that one: calling `setActive` with the first entry would overwrite it.
@@ -116,7 +146,45 @@ export function useOrganizations() {
         query: { organizationId },
       });
       throwOnApiError(apiError);
+      // A read that answers after a switch belongs to the previous Organization.
+      if (activeOrganization.value?.id !== organizationId) return;
       members.value = data?.members ?? [];
+    });
+  }
+
+  /**
+   * The pending Invitations of the active Organization. Code Zero invites through Better
+   * Enrollment: the server does not serve the organization plugin's invitation endpoints. The
+   * server refuses a `member` this read, so only ask for an owner or admin.
+   */
+  async function refreshInvitations() {
+    const organizationId = activeOrganization.value?.id;
+    if (!organizationId) {
+      invitations.value = [];
+      return;
+    }
+    await run(async (authClient) => {
+      const { data, error: apiError } = await authClient.invite.list({
+        query: {
+          organizationId,
+          kind: 'org-join',
+          type: 'private',
+          status: 'pending',
+          limit: 100,
+        },
+      });
+      throwOnApiError(apiError);
+      if (activeOrganization.value?.id !== organizationId) return;
+      // The server's `pending` filter also answers expired rows, and reports them as `expired`.
+      // Annotated because the lint program sees the client's answer as `any`.
+      const answered: readonly EnrollmentInvite[] = data?.invites ?? [];
+      invitations.value = answered
+        .filter((invite) => invite.status === 'pending')
+        .map((invite) => ({
+          id: invite.id,
+          email: invite.email ?? '',
+          role: invite.organizationRole ?? '',
+        }));
     });
   }
 
@@ -146,6 +214,9 @@ export function useOrganizations() {
     // the first activation of a session has no previous rows, and a reset would drop the overview
     // that just loaded.
     if (switched && previous !== undefined && previous !== organizationId) {
+      members.value = [];
+      invitations.value = [];
+      activeMember.value = null;
       await queryClient.resetQueries();
     }
     await Promise.all([refreshMembers(), refreshActiveMember()]);
@@ -157,8 +228,54 @@ export function useOrganizations() {
       throwOnApiError(apiError);
       return data;
     });
-    if (created) await refresh();
+    // Not `refresh`: a read already in flight started before this Organization existed.
+    if (created) await readOrganizations();
     return created;
+  }
+
+  async function update(input: { name: string; slug: string }): Promise<OrganizationUpdate> {
+    const organizationId = activeOrganization.value?.id;
+    if (!organizationId) return { _tag: 'Failed' };
+    const result = await run(async (authClient): Promise<OrganizationUpdate> => {
+      const { error: apiError } = await authClient.organization.update({
+        data: input,
+        organizationId,
+      });
+      if (apiError?.code === 'ORGANIZATION_SLUG_ALREADY_TAKEN') return { _tag: 'SlugTaken' };
+      throwOnApiError(apiError);
+      return { _tag: 'Saved' };
+    });
+    if (result?._tag !== 'Saved') return result ?? { _tag: 'Failed' };
+    await refreshList();
+    activeOrganization.value =
+      organizations.value.find((entry) => entry.id === organizationId) ?? activeOrganization.value;
+    return result;
+  }
+
+  /** The server decides who may grant which role; a refusal shows as the shared error. */
+  async function updateMemberRole(memberId: string, role: OrganizationRole) {
+    const organizationId = activeOrganization.value?.id;
+    if (!organizationId) return;
+    const updated = await run(async (authClient) => {
+      const { error: apiError } = await authClient.organization.updateMemberRole({
+        memberId,
+        role,
+        organizationId,
+      });
+      throwOnApiError(apiError);
+      return true;
+    });
+    // The changed Member can be the signed-in one, who then loses what the old role granted.
+    if (updated) await Promise.all([refreshMembers(), refreshActiveMember()]);
+  }
+
+  async function cancelInvitation(inviteId: string) {
+    const cancelled = await run(async (authClient) => {
+      const { error: apiError } = await authClient.invite.revoke({ inviteId });
+      throwOnApiError(apiError);
+      return true;
+    });
+    if (cancelled) await refreshInvitations();
   }
 
   /**
@@ -171,7 +288,7 @@ export function useOrganizations() {
   async function inviteMember(input: { email: string; role: OrganizationRole }) {
     const organizationId = activeOrganization.value?.id;
     if (!organizationId) return undefined;
-    return run(async (authClient) => {
+    const invited = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.invite.create({
         type: 'private',
         kind: 'org-join',
@@ -182,6 +299,8 @@ export function useOrganizations() {
       throwOnApiError(apiError);
       return data;
     });
+    if (invited) await refreshInvitations();
+    return invited;
   }
 
   async function removeMember(memberIdOrEmail: string) {
@@ -205,13 +324,18 @@ export function useOrganizations() {
     organizations,
     activeOrganization,
     members,
+    invitations,
     activeMember,
     pending,
     error,
     refresh,
     refreshMembers,
+    refreshInvitations,
     setActive,
     create,
+    update,
+    updateMemberRole,
+    cancelInvitation,
     inviteMember,
     removeMember,
   };

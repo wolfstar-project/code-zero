@@ -17,10 +17,17 @@
     },
     "general": {
       "name": "Name",
-      "slug": "Slug"
+      "slug": "Slug",
+      "save": "Save",
+      "saved": "Organization saved.",
+      "managerOnly": "Only an owner or admin can change these values.",
+      "nameRequired": "Enter a name.",
+      "slugFormat": "Use lowercase letters, numbers and hyphens.",
+      "slugTaken": "Another Organization already uses this slug."
     },
     "noneSelected": "Select an organization first.",
     "roles": {
+      "owner": "Owner",
       "member": "Member",
       "admin": "Admin"
     },
@@ -31,7 +38,17 @@
       "email": "Email",
       "role": "Role",
       "actions": "Actions",
-      "remove": "Remove"
+      "remove": "Remove",
+      "managerOnly": "Only an owner or admin can change roles and remove Members.",
+      "roleLabel": "Role of {name}",
+      "removeLabel": "Remove {name}",
+      "removeDialog": {
+        "title": "Remove {name}?",
+        "body": "This Member loses access to the Organization.",
+        "confirm": "Remove",
+        "cancel": "Cancel",
+        "close": "Close"
+      }
     },
     "invite": {
       "title": "Invite a member",
@@ -139,6 +156,12 @@
         "close": "Close"
       },
       "loading": "Loading repositories…"
+    },
+    "invitations": {
+      "title": "Pending Invitations",
+      "empty": "No pending Invitation.",
+      "cancel": "Cancel",
+      "cancelLabel": "Cancel the Invitation for {email}"
     }
   }
 }

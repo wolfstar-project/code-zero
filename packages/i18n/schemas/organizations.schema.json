@@ -57,6 +57,24 @@
             },
             "slug": {
               "type": "string"
+            },
+            "save": {
+              "type": "string"
+            },
+            "saved": {
+              "type": "string"
+            },
+            "managerOnly": {
+              "type": "string"
+            },
+            "nameRequired": {
+              "type": "string"
+            },
+            "slugFormat": {
+              "type": "string"
+            },
+            "slugTaken": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -67,6 +85,9 @@
         "roles": {
           "type": "object",
           "properties": {
+            "owner": {
+              "type": "string"
+            },
             "member": {
               "type": "string"
             },
@@ -99,6 +120,36 @@
             },
             "remove": {
               "type": "string"
+            },
+            "managerOnly": {
+              "type": "string"
+            },
+            "roleLabel": {
+              "type": "string"
+            },
+            "removeLabel": {
+              "type": "string"
+            },
+            "removeDialog": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "confirm": {
+                  "type": "string"
+                },
+                "cancel": {
+                  "type": "string"
+                },
+                "close": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -419,6 +470,24 @@
               "additionalProperties": false
             },
             "loading": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "invitations": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "empty": {
+              "type": "string"
+            },
+            "cancel": {
+              "type": "string"
+            },
+            "cancelLabel": {
               "type": "string"
             }
           },
