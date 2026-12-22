@@ -47,7 +47,7 @@
       />
 
       <p v-if="actionErrorKey" class="m-0 text-xs text-danger" role="alert">
-        {{ $t(`organizations.repositories.errors.${actionErrorKey}`) }}
+        {{ $t(ERROR_MESSAGE_KEYS[actionErrorKey]) }}
       </p>
       <p v-else-if="notice" class="m-0 text-xs text-muted" role="status">{{ notice }}</p>
 
@@ -91,7 +91,7 @@
   >
     <template #default="{ close }">
       <p v-if="removeErrorKey" class="m-0 text-xs text-danger" role="alert">
-        {{ $t(`organizations.repositories.errors.${removeErrorKey}`) }}
+        {{ $t(ERROR_MESSAGE_KEYS[removeErrorKey]) }}
       </p>
       <div class="flex justify-end gap-2">
         <CzButton class="max-md:h-11" @click="close">
@@ -122,6 +122,12 @@ import { repositoryRows, type RepositoryRow } from '~~/modules/repositories/util
 const MANAGER_NOTE_ID = 'repositories-manager-only';
 /** Where the deployment guide explains the GitHub App and the CLI path. */
 const SETUP_GUIDE_URL = 'https://docs.code-zero.dev/guide/deployment';
+// Spelled out rather than interpolated, so `i18n:report` can verify the keys exist.
+const ERROR_MESSAGE_KEYS: Readonly<Record<RepositoryErrorKey, string>> = {
+  unreachable: 'organizations.repositories.errors.unreachable',
+  forbidden: 'organizations.repositories.errors.forbidden',
+  generic: 'organizations.repositories.errors.generic',
+};
 
 const { t } = useI18n();
 const capabilities = await useAuthCapabilities();
