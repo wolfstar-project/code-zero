@@ -133,6 +133,7 @@
 
 <script setup lang="ts">
 import type { InstallationView } from '@code-zero/api';
+import { useEventListener } from '@vueuse/core';
 import { navigateTo } from 'nuxt/app';
 import { computed, onBeforeUnmount, ref, useId } from 'vue';
 
@@ -234,6 +235,10 @@ const startError = ref<keyof typeof START_ERROR_MESSAGES | null>(null);
 let mounted = true;
 onBeforeUnmount(() => {
   mounted = false;
+});
+// Back from GitHub, the browser can restore this page from its cache with the button still busy.
+useEventListener('pageshow', (event: PageTransitionEvent) => {
+  if (event.persisted) starting.value = false;
 });
 
 async function install(): Promise<void> {

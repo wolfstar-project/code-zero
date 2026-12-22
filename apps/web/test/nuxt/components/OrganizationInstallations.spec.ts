@@ -348,6 +348,19 @@ describe('Organization Installations', () => {
     expect(install.attributes('disabled')).toBeDefined();
   });
 
+  it('frees the install button when the browser restores the page from its cache', async () => {
+    const wrapper = await mountPage();
+    const install = button(wrapper, 'Install the GitHub App');
+    await install.trigger('click');
+    await flushPromises();
+
+    // happy-dom has no PageTransitionEvent of its own, so the field is set on a plain event.
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    await flushPromises();
+
+    expect(install.attributes('disabled')).toBeUndefined();
+  });
+
   it('stays and says so when the installation does not start', async () => {
     start.mockRejectedValue(new ORPCError('INTERNAL_SERVER_ERROR', { message: 'secret detail' }));
     const wrapper = await mountPage();
