@@ -1,49 +1,47 @@
 <template>
-  <!-- A suspended Installation grants nothing, so a manager has no list to open. -->
-  <template v-if="!manages || !installation.suspended">
-    <p v-if="!manages && chosenNames.length === 0" class="m-0 py-2 text-muted">
-      {{ $t('organizations.installations.noneChosen') }}
-    </p>
-    <div v-else class="py-0.5">
-      <CzButton
-        variant="ghost"
-        class="max-md:h-11 !px-0"
-        :aria-expanded="open"
-        :aria-controls="listId"
-        @click="open = !open"
-      >
-        <Icon
-          aria-hidden="true"
-          class="h-3.5 w-3.5"
-          :name="open ? 'lucide:chevron-down' : 'lucide:chevron-right'"
-        />
-        {{ toggleLabel }}
-      </CzButton>
+  <p v-if="!live && chosenNames.length === 0" class="m-0 py-2 text-muted">
+    {{ $t('organizations.installations.noneChosen') }}
+  </p>
+  <div v-else class="py-0.5">
+    <CzButton
+      variant="ghost"
+      class="max-md:h-11 !px-0"
+      :aria-expanded="open"
+      :aria-controls="open ? listId : undefined"
+      @click="open = !open"
+    >
+      <Icon
+        aria-hidden="true"
+        class="h-3.5 w-3.5"
+        :name="open ? 'lucide:chevron-down' : 'lucide:chevron-right'"
+      />
+      {{ toggleLabel }}
+      <!-- Each row has this button: the account tells them apart in a list of buttons. -->
+      <span class="sr-only">{{ ` ${installation.accountLogin}` }}</span>
+    </CzButton>
 
-      <div v-if="open" :id="listId" class="pb-1">
-        <AppListStatus
-          v-if="manages"
-          :pending="granted.isFetching.value && granted.data.value === undefined"
-          :failed="granted.isError.value && !granted.isFetching.value"
-          :pending-label="$t('organizations.repositories.loading')"
-          :failed-label="failedLabel"
-          @retry="granted.refetch()"
-        />
-        <p v-if="manages && granted.data.value?.length === 0" class="m-0 text-muted">
-          {{ $t('organizations.repositories.chooser.none') }}
-        </p>
-        <ul v-if="names.length > 0" class="m-0 list-none p-0">
-          <li
-            v-for="name in names"
-            :key="name"
-            class="break-all py-0.5 font-mono whitespace-normal"
-          >
-            {{ name }}
-          </li>
-        </ul>
-      </div>
+    <div v-if="open" :id="listId" class="pb-1">
+      <!-- Names that loaded stay; a later failed read says nothing over them. -->
+      <AppListStatus
+        v-if="live"
+        :pending="granted.isFetching.value && granted.data.value === undefined"
+        :failed="
+          granted.isError.value && !granted.isFetching.value && granted.data.value === undefined
+        "
+        :pending-label="$t('organizations.repositories.loading')"
+        :failed-label="failedLabel"
+        @retry="granted.refetch()"
+      />
+      <p v-if="live && granted.data.value?.length === 0" class="m-0 text-muted">
+        {{ $t('organizations.repositories.chooser.none') }}
+      </p>
+      <ul v-if="names.length > 0" class="m-0 max-h-80 list-none overflow-y-auto p-0">
+        <li v-for="name in names" :key="name" class="break-all py-0.5 font-mono whitespace-normal">
+          {{ name }}
+        </li>
+      </ul>
     </div>
-  </template>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -57,9 +55,12 @@ import { repositoryErrorKey, type RepositoryErrorKey } from '../../repositories/
 const { organizationId, installation, manages, chosen } = defineProps<{
   organizationId: string;
   installation: InstallationView;
-  /** An owner or admin sees what the Installation grants; a `member` sees what was chosen. */
+  /**
+   * An owner or admin sees what the Installation grants. A `member`, and anyone on a suspended
+   * Installation, which grants nothing, sees what was chosen.
+   */
   manages: boolean;
-  /** The chosen repositories of the whole Organization. Read for a `member` only. */
+  /** The chosen repositories of the whole Organization. */
   chosen: readonly SelectedRepositoryView[];
 }>();
 
@@ -67,13 +68,15 @@ const { t } = useI18n();
 const client = useRepositoriesClient();
 const listId = useId();
 const open = ref(false);
+/** The list is what GitHub grants now, not what was chosen. */
+const live = computed(() => manages && !installation.suspended);
 
 // The chooser's key, so what either one loaded serves the other.
 const granted = useQuery({
   queryKey: computed(() => ['installations', 'repositories', organizationId, installation.id]),
   queryFn: () =>
     client.installations.repositories({ organizationId, installationId: installation.id }),
-  enabled: computed(() => manages && open.value),
+  enabled: computed(() => live.value && open.value),
   retry: false,
 });
 
@@ -83,14 +86,14 @@ const chosenNames = computed(() =>
     .map((repository) => `${repository.owner}/${repository.name}`),
 );
 const names = computed(() =>
-  manages
+  live.value
     ? (granted.data.value ?? []).map((repository) => `${repository.owner}/${repository.name}`)
     : chosenNames.value,
 );
 
-// A manager's count is known only after GitHub answers.
+// The granted count is known only after GitHub answers.
 const toggleLabel = computed(() => {
-  if (!manages) {
+  if (!live.value) {
     const count = chosenNames.value.length;
     return t('organizations.installations.chosenCount', { n: count }, count);
   }

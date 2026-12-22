@@ -183,8 +183,10 @@
       },
       "errors": {
         "loadFailed": "The Installations did not load. Try again.",
-        "start": "The Installation did not start. Try again."
-      }
+        "start": "The Installation did not start. Try again.",
+        "role": "Your role did not load."
+      },
+      "roleLoading": "Loading your role…"
     }
   }
 }

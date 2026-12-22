@@ -167,7 +167,7 @@
       "install": "Installa la GitHub App",
       "installReason": "Chiedi a un proprietario o amministratore di installare la GitHub App",
       "chooseReason": "Solo un proprietario o amministratore può scegliere i repository.",
-      "suspendedReason": "Per scegliere i repository di una Installazione sospesa, riattivala su GitHub.",
+      "suspendedReason": "Per scegliere i repository di un'Installazione sospesa, riattivala su GitHub.",
       "show": "Mostra i repository",
       "count": "{n} repository|{n} repository",
       "chosenCount": "{n} repository scelto|{n} repository scelti",
@@ -183,8 +183,10 @@
       },
       "errors": {
         "loadFailed": "Le Installazioni non sono state caricate. Riprova.",
-        "start": "L'Installazione non è iniziata. Riprova."
-      }
+        "start": "L'Installazione non è iniziata. Riprova.",
+        "role": "Il tuo ruolo non è stato caricato."
+      },
+      "roleLoading": "Caricamento del tuo ruolo…"
     }
   }
 }

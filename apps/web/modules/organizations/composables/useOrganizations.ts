@@ -70,6 +70,8 @@ export function useOrganizations() {
   const invitationsFailed = useState('organizations:invitations-failed', () => false);
   /** The signed-in Member's own membership in the active Organization; null until it is read. */
   const activeMember = useState<ActiveMember | null>('organizations:active-member', () => null);
+  /** The last read of the own membership failed, so the role is not coming by itself. */
+  const activeMemberFailed = useState('organizations:active-member-failed', () => false);
   const pending = useState('organizations:pending', () => false);
   const error = useState<string | null>('organizations:error', () => null);
 
@@ -182,11 +184,15 @@ export function useOrganizations() {
       activeMember.value = null;
       return;
     }
-    await run(async (authClient) => {
+    if (!client) return;
+    activeMemberFailed.value = false;
+    const read = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.getActiveMember();
       throwOnApiError(apiError);
       activeMember.value = data ? { id: data.id, role: data.role } : null;
+      return true;
     });
+    if (!read) activeMemberFailed.value = true;
   }
 
   async function setActive(organizationId: string) {
@@ -207,6 +213,7 @@ export function useOrganizations() {
       invitations.value = [];
       invitationsFailed.value = false;
       activeMember.value = null;
+      activeMemberFailed.value = false;
       await queryClient.resetQueries();
     }
     await Promise.all([refreshMembers(), refreshActiveMember()]);
@@ -324,11 +331,13 @@ export function useOrganizations() {
     invitations,
     invitationsFailed,
     activeMember,
+    activeMemberFailed,
     pending,
     error,
     refresh,
     refreshMembers,
     refreshInvitations,
+    refreshActiveMember,
     setActive,
     create,
     update,

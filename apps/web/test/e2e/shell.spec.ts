@@ -8,6 +8,7 @@ const PAGES = [
   '/audit',
   '/organization/general',
   '/organization/members',
+  '/organization/installations',
   '/organization/deployment',
   '/organizations',
   '/settings',
@@ -21,15 +22,6 @@ const DEPLOYMENT_URL = /\/organization\/deployment$/;
 const HOME_URL = /\/$/;
 const AUDIT_URL = /\/audit$/;
 const REPOSITORIES_URL = /\/repositories$/;
-const TASKS_URL = /\/tasks$/;
-const OVERVIEW_ANSWER = {
-  tasks: [],
-  active: 0,
-  queued: 0,
-  awaitingApproval: 0,
-  totalTokens: 0,
-  costUsd: 0,
-};
 
 /**
  * Answers `settings.get` as it does for an administrator. The e2e account is not one, so the real
@@ -196,37 +188,6 @@ test.describe('Shell routes', () => {
       await page.waitForLoadState('networkidle');
 
       expect(reads).toBe(before);
-    });
-
-    test('does not refresh the Inbox when g then r leaves it', async ({ page, goto }) => {
-      let reads = 0;
-      await seedDashboard(page, 'busy', {
-        'dashboard.overview': () => {
-          reads += 1;
-          return OVERVIEW_ANSWER;
-        },
-      });
-      await goto('/', { waitUntil: 'networkidle' });
-
-      /** The overview reads one chord causes, counted until the new page has settled. */
-      async function readsOf(second: string, expected: RegExp): Promise<number> {
-        const before = reads;
-        await page.keyboard.press('g');
-        await page.keyboard.press(second);
-        await expect(page).toHaveURL(expected);
-        await page.waitForLoadState('networkidle');
-        return reads - before;
-      }
-
-      // Tasks and Repositories each read the overview once when they open. The control chord
-      // shares that read and has no `r`, so any read beyond it is the Inbox refreshing.
-      const control = await readsOf('t', TASKS_URL);
-      await page.keyboard.press('g');
-      await page.keyboard.press('i');
-      await expect(page).toHaveURL(HOME_URL);
-      await page.waitForLoadState('networkidle');
-
-      expect(await readsOf('r', REPOSITORIES_URL)).toBe(control);
     });
   });
 

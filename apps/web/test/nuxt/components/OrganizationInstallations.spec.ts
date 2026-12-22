@@ -3,7 +3,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { ORPCError } from '@orpc/client';
 import { useQueryClient } from '@tanstack/vue-query';
 import { flushPromises } from '@vue/test-utils';
-import { useNuxtApp, useState } from 'nuxt/app';
+import { clearNuxtState, useNuxtApp, useState } from 'nuxt/app';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed } from 'vue';
 
@@ -58,6 +58,9 @@ const navigate = vi.hoisted(() =>
   vi.fn<(to: unknown, options?: unknown) => Promise<void>>(() => Promise.resolve()),
 );
 
+type RoleAnswer = { data: { role: string } | null; error: unknown };
+const getActiveMember = vi.fn<() => Promise<RoleAnswer>>();
+
 const fakes = {
   $orpc: {
     installations: { list, repositories, start },
@@ -73,6 +76,14 @@ mockNuxtImport('useNuxtApp', (original) => () => {
   });
 });
 mockNuxtImport('navigateTo', () => navigate);
+mockNuxtImport('useAuthClient', () => () => ({
+  organization: {
+    list: () => Promise.resolve({ data: [ORGANIZATION], error: null }),
+    setActive: () => Promise.resolve({ data: ORGANIZATION, error: null }),
+    listMembers: () => Promise.resolve({ data: { members: [] }, error: null }),
+    getActiveMember,
+  },
+}));
 mockNuxtImport(
   'useAuthCapabilities',
   () => () =>
@@ -95,6 +106,14 @@ async function mountPage(role = 'owner') {
   return wrapper;
 }
 
+/** A page load: no Organization and no role yet, so the page reads both. */
+async function mountWithoutRole() {
+  const wrapper = await mountSuspended(InstallationsPage, { attachTo: document.body });
+  mounted.push(wrapper);
+  await flushPromises();
+  return wrapper;
+}
+
 type Wrapper = Awaited<ReturnType<typeof mountPage>>;
 
 /** The desktop table; the phone list repeats its rows. */
@@ -106,8 +125,11 @@ function rowOf(wrapper: Wrapper, account: string) {
   return row;
 }
 
+/** The text as a browser shows it: a run of spaces is one. */
+const shown = (element: { text: () => string }): string => element.text().replaceAll(/\s+/gu, ' ');
+
 function button(scope: Pick<Wrapper, 'findAll'>, text: string) {
-  const found = scope.findAll('button').find((candidate) => candidate.text() === text);
+  const found = scope.findAll('button').find((candidate) => shown(candidate) === text);
   if (!found) throw new Error(`No button with the text ${text}.`);
   return found;
 }
@@ -120,6 +142,8 @@ function description(element: Element): string {
 
 describe('Organization Installations', () => {
   beforeEach(() => {
+    clearNuxtState();
+    getActiveMember.mockReset().mockResolvedValue({ data: { role: 'owner' }, error: null });
     state.installations = true;
     state.organizations = true;
     list.mockReset().mockResolvedValue([ACME, NORTHWIND]);
@@ -148,7 +172,7 @@ describe('Organization Installations', () => {
     const wrapper = await mountPage('admin');
     expect(repositories).not.toHaveBeenCalled();
 
-    const toggle = button(rowOf(wrapper, 'acme'), 'Show repositories');
+    const toggle = button(rowOf(wrapper, 'acme'), 'Show repositories acme');
     expect(toggle.attributes('aria-expanded')).toBe('false');
     await toggle.trigger('click');
     await flushPromises();
@@ -159,7 +183,7 @@ describe('Organization Installations', () => {
     });
     expect(repositories).toHaveBeenCalledTimes(1);
     expect(toggle.attributes('aria-expanded')).toBe('true');
-    expect(toggle.text()).toBe('2 repositories');
+    expect(shown(toggle)).toBe('2 repositories acme');
     expect(rowOf(wrapper, 'acme').text()).toContain('acme/api');
     expect(rowOf(wrapper, 'acme').text()).toContain('acme/site');
   });
@@ -168,7 +192,7 @@ describe('Organization Installations', () => {
     repositories.mockRejectedValueOnce(new ORPCError('BAD_GATEWAY'));
     const wrapper = await mountPage();
 
-    await button(rowOf(wrapper, 'acme'), 'Show repositories').trigger('click');
+    await button(rowOf(wrapper, 'acme'), 'Show repositories acme').trigger('click');
     await flushPromises();
     expect(rowOf(wrapper, 'acme').text()).toContain('GitHub could not be reached.');
 
@@ -178,24 +202,112 @@ describe('Organization Installations', () => {
     expect(rowOf(wrapper, 'acme').text()).toContain('acme/site');
   });
 
-  it('asks GitHub nothing about a suspended Installation and offers no chooser for it', async () => {
+  it.each(['owner', 'member'])(
+    'shows the chosen repositories of a suspended Installation to an %s without asking GitHub',
+    async (role) => {
+      const wrapper = await mountPage(role);
+
+      const row = rowOf(wrapper, 'northwind');
+      await button(row, '1 chosen repository northwind').trigger('click');
+      await flushPromises();
+
+      expect(row.text()).toContain('northwind/docs');
+      expect(repositories).not.toHaveBeenCalled();
+    },
+  );
+
+  it('offers a manager no chooser for a suspended Installation, and says why', async () => {
     const wrapper = await mountPage();
 
-    const row = rowOf(wrapper, 'northwind');
-    expect(row.findAll('button').map((candidate) => candidate.text())).toEqual([
-      'Choose repositories',
-    ]);
-    const choose = button(row, 'Choose repositories');
+    const choose = button(rowOf(wrapper, 'northwind'), 'Choose repositories northwind');
+
     expect(choose.attributes('disabled')).toBeDefined();
     expect(description(choose.element)).toBe(
       'To choose repositories of a suspended Installation, resume it on GitHub.',
     );
   });
 
+  it('keeps the loaded names, and no error, when a later read fails', async () => {
+    const wrapper = await mountPage();
+    await button(rowOf(wrapper, 'acme'), 'Show repositories acme').trigger('click');
+    await flushPromises();
+
+    repositories.mockRejectedValue(new ORPCError('BAD_GATEWAY'));
+    await useNuxtApp()
+      .vueApp.runWithContext(() => useQueryClient())
+      .invalidateQueries({ queryKey: ['installations', 'repositories'] });
+    await flushPromises();
+
+    expect(repositories).toHaveBeenCalledTimes(2);
+    expect(rowOf(wrapper, 'acme').text()).toContain('acme/site');
+    expect(rowOf(wrapper, 'acme').text()).not.toContain('GitHub could not be reached.');
+  });
+
+  it('names a list to assistive technology only while it is open', async () => {
+    const wrapper = await mountPage();
+    const toggle = button(rowOf(wrapper, 'acme'), 'Show repositories acme');
+    expect(toggle.attributes('aria-controls')).toBeUndefined();
+
+    await toggle.trigger('click');
+
+    const controlled = toggle.attributes('aria-controls') ?? '';
+    expect(document.getElementById(controlled)).not.toBeNull();
+  });
+
+  it('says that the Installations did not load, and reads again on Retry', async () => {
+    list.mockRejectedValueOnce(new ORPCError('INTERNAL_SERVER_ERROR'));
+    const wrapper = await mountPage();
+    expect(wrapper.text()).toContain('The Installations did not load. Try again.');
+    expect(wrapper.text()).not.toContain('No Installation yet');
+
+    await button(wrapper, 'Retry').trigger('click');
+    await flushPromises();
+
+    expect(rowOf(wrapper, 'acme').text()).toContain('Active');
+  });
+
+  it('shows a member no empty list when the chosen repositories fail, and reads again', async () => {
+    chosen.mockRejectedValueOnce(new ORPCError('INTERNAL_SERVER_ERROR'));
+    const wrapper = await mountPage('member');
+    expect(wrapper.text()).toContain('The Installations did not load. Try again.');
+    expect(wrapper.text()).not.toContain('No repository chosen.');
+
+    await button(wrapper, 'Retry').trigger('click');
+    await flushPromises();
+
+    expect(button(rowOf(wrapper, 'acme'), '1 chosen repository acme').exists()).toBe(true);
+  });
+
+  it('gives a reason while the role is unknown, and reads it again after a failure', async () => {
+    getActiveMember.mockResolvedValueOnce({ data: null, error: { code: 'BOOM' } });
+    const wrapper = await mountWithoutRole();
+
+    const install = button(wrapper, 'Install the GitHub App');
+    expect(install.attributes('disabled')).toBeDefined();
+    expect(description(install.element)).toContain('Your role did not load.');
+    const choose = button(rowOf(wrapper, 'acme'), 'Choose repositories acme');
+    expect(description(choose.element)).toContain('Your role did not load.');
+
+    await button(wrapper, 'Retry').trigger('click');
+    await flushPromises();
+
+    expect(install.attributes('disabled')).toBeUndefined();
+    expect(wrapper.text()).not.toContain('Your role did not load.');
+  });
+
+  it('says that the role is loading while nothing has answered', async () => {
+    getActiveMember.mockReturnValue(new Promise(() => {}));
+
+    const wrapper = await mountWithoutRole();
+
+    const install = button(wrapper, 'Install the GitHub App');
+    expect(description(install.element)).toBe('Loading your role…');
+  });
+
   it('gives a member the chosen repositories without asking what is granted', async () => {
     const wrapper = await mountPage('member');
 
-    const toggle = button(rowOf(wrapper, 'acme'), '1 chosen repository');
+    const toggle = button(rowOf(wrapper, 'acme'), '1 chosen repository acme');
     await toggle.trigger('click');
     await flushPromises();
 
@@ -203,7 +315,7 @@ describe('Organization Installations', () => {
     expect(rowOf(wrapper, 'acme').text()).toContain('acme/api');
     expect(rowOf(wrapper, 'acme').text()).not.toContain('northwind/docs');
     expect(repositories).not.toHaveBeenCalled();
-    const choose = button(rowOf(wrapper, 'acme'), 'Choose repositories');
+    const choose = button(rowOf(wrapper, 'acme'), 'Choose repositories acme');
     expect(choose.attributes('disabled')).toBeDefined();
     expect(description(choose.element)).toBe('Only an owner or admin can choose repositories.');
   });
@@ -257,7 +369,7 @@ describe('Organization Installations', () => {
     const wrapper = await mountPage();
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
-    await button(rowOf(wrapper, 'acme'), 'Choose repositories').trigger('click');
+    await button(rowOf(wrapper, 'acme'), 'Choose repositories acme').trigger('click');
     await flushPromises();
 
     const dialog = document.body.querySelector('[role="dialog"]');

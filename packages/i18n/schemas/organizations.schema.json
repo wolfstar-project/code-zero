@@ -555,9 +555,15 @@
                 },
                 "start": {
                   "type": "string"
+                },
+                "role": {
+                  "type": "string"
                 }
               },
               "additionalProperties": false
+            },
+            "roleLoading": {
+              "type": "string"
             }
           },
           "additionalProperties": false

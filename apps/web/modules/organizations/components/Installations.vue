@@ -9,7 +9,7 @@
         class="max-md:h-11"
         :loading="starting"
         :disabled="!manages"
-        :aria-describedby="isMember ? installNoteId : undefined"
+        :aria-describedby="installNote"
         @click="install"
       >
         {{ $t('organizations.installations.install') }}
@@ -17,6 +17,15 @@
     </div>
 
     <!-- The reasons stay on screen: the disabled controls point at them. -->
+    <div v-if="!roleKnown" :id="roleNoteId">
+      <AppListStatus
+        :pending="!activeMemberFailed"
+        :failed="activeMemberFailed"
+        :pending-label="$t('organizations.installations.roleLoading')"
+        :failed-label="$t('organizations.installations.errors.role')"
+        @retry="refreshActiveMember()"
+      />
+    </div>
     <p v-if="isMember" :id="installNoteId" class="m-0 mt-2 text-xs text-muted">
       {{ $t('organizations.installations.installReason') }}
     </p>
@@ -77,6 +86,7 @@
             @click="choose(row)"
           >
             {{ $t('organizations.repositories.choose') }}
+            <span class="sr-only">{{ ` ${row.accountLogin}` }}</span>
           </CzButton>
         </li>
       </ul>
@@ -110,6 +120,7 @@
               @click="choose(row)"
             >
               {{ $t('organizations.repositories.choose') }}
+              <span class="sr-only">{{ ` ${row.accountLogin}` }}</span>
             </CzButton>
           </template>
         </CzDataTable>
@@ -146,28 +157,30 @@ const { organizationId } = defineProps<{ organizationId: string }>();
 const { t } = useI18n();
 const client = useRepositoriesClient();
 const member = useActiveMember();
-const { activeOrganization } = useOrganizations();
+const { activeOrganization, activeMemberFailed, refreshActiveMember } = useOrganizations();
 const installNoteId = useId();
 const chooseNoteId = useId();
 const suspendedNoteId = useId();
+const roleNoteId = useId();
 
 const roleKnown = computed(() => member.value.role !== null);
 const manages = computed(() => member.value.manages);
 const isMember = computed(() => roleKnown.value && !manages.value);
 
 const installations = useInstallations(() => organizationId);
-// A manager's lists come from GitHub, so only a `member` needs the chosen repositories here.
-const chosen = useChosenRepositories(() => organizationId, isMember);
-
 const rows = computed(() => installations.data.value ?? []);
 const hasSuspended = computed(() => rows.value.some((row) => row.suspended));
+// A manager's lists come from GitHub, except on a suspended Installation.
+const needsChosen = computed(() => isMember.value || (roleKnown.value && hasSuspended.value));
+const chosen = useChosenRepositories(() => organizationId, needsChosen);
+
 const pending = computed(
-  () => installations.isPending.value || (isMember.value && chosen.isPending.value),
+  () => installations.isPending.value || (needsChosen.value && chosen.isPending.value),
 );
 const failed = computed(
   () =>
     (installations.isError.value && installations.data.value === undefined) ||
-    (isMember.value && chosen.isError.value && chosen.data.value === undefined),
+    (needsChosen.value && chosen.isError.value && chosen.data.value === undefined),
 );
 
 function reload(): void {
@@ -193,8 +206,15 @@ function statusLabel(row: InstallationView): string {
     : t('organizations.repositories.installation.active');
 }
 
+/** The id of the text that says why the install button is disabled. */
+const installNote = computed(() => {
+  if (!roleKnown.value) return roleNoteId;
+  return isMember.value ? installNoteId : undefined;
+});
+
 /** The id of the text that says why `Choose repositories` of a row is disabled. */
 function chooseNote(row: InstallationView): string | undefined {
+  if (!roleKnown.value) return roleNoteId;
   if (isMember.value) return chooseNoteId;
   return manages.value && row.suspended ? suspendedNoteId : undefined;
 }
