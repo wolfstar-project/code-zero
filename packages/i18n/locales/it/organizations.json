@@ -162,6 +162,29 @@
       "empty": "Nessun invito in sospeso.",
       "cancel": "Annulla",
       "cancelLabel": "Annulla l'invito per {email}"
+    },
+    "installations": {
+      "install": "Installa la GitHub App",
+      "installReason": "Chiedi a un proprietario o amministratore di installare la GitHub App",
+      "chooseReason": "Solo un proprietario o amministratore può scegliere i repository.",
+      "suspendedReason": "Per scegliere i repository di una Installazione sospesa, riattivala su GitHub.",
+      "show": "Mostra i repository",
+      "count": "{n} repository|{n} repository",
+      "chosenCount": "{n} repository scelto|{n} repository scelti",
+      "noneChosen": "Nessun repository scelto.",
+      "loading": "Caricamento delle Installazioni…",
+      "emptyTitle": "Ancora nessuna Installazione",
+      "emptyBody": "Installa la GitHub App per scegliere i repository.",
+      "columns": {
+        "account": "Account",
+        "status": "Stato",
+        "repositories": "Repository",
+        "actions": "Azioni"
+      },
+      "errors": {
+        "loadFailed": "Le Installazioni non sono state caricate. Riprova.",
+        "start": "L'Installazione non è iniziata. Riprova."
+      }
     }
   }
 }

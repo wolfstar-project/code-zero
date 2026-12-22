@@ -29,6 +29,7 @@ const ORGANIZATION_ROUTES: ReadonlySet<string> = new Set([
   '/repositories',
   '/organization/general',
   '/organization/members',
+  '/organization/installations',
 ]);
 const ORGANIZATIONS_PROJECT = 'organizations';
 /** Members beside the signed-in one, so the Members page shows each role. */

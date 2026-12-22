@@ -162,6 +162,29 @@
       "empty": "No pending Invitation.",
       "cancel": "Cancel",
       "cancelLabel": "Cancel the Invitation for {email}"
+    },
+    "installations": {
+      "install": "Install the GitHub App",
+      "installReason": "Ask an owner or admin to install the GitHub App",
+      "chooseReason": "Only an owner or admin can choose repositories.",
+      "suspendedReason": "To choose repositories of a suspended Installation, resume it on GitHub.",
+      "show": "Show repositories",
+      "count": "{n} repository|{n} repositories",
+      "chosenCount": "{n} chosen repository|{n} chosen repositories",
+      "noneChosen": "No repository chosen.",
+      "loading": "Loading Installations…",
+      "emptyTitle": "No Installation yet",
+      "emptyBody": "Install the GitHub App to choose repositories.",
+      "columns": {
+        "account": "Account",
+        "status": "Status",
+        "repositories": "Repositories",
+        "actions": "Actions"
+      },
+      "errors": {
+        "loadFailed": "The Installations did not load. Try again.",
+        "start": "The Installation did not start. Try again."
+      }
     }
   }
 }

@@ -105,3 +105,33 @@ test.describe('Organization Members and General', () => {
     }
   });
 });
+
+test.describe('Organization Installations', () => {
+  test('keeps an opened list on a phone inside the page with 44 px controls', async ({
+    page,
+    goto,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockAuthSession(page, true);
+    await seedDashboard(page, 'busy');
+    await goto('/organization/installations', { waitUntil: 'networkidle' });
+
+    const list = page.getByRole('list', { name: 'Installations' });
+    const row = list.getByRole('listitem').filter({ hasText: 'acme' }).first();
+    await row.getByRole('button', { name: 'Show repositories' }).click();
+    await expect(row.getByText('acme/legacy')).toBeVisible();
+
+    const overflow = await list.evaluate((element) => {
+      const main = element.closest('main');
+      return main ? main.scrollWidth - main.clientWidth : Number.NaN;
+    });
+    expect(overflow).toBe(0);
+    for (const control of [
+      page.getByRole('button', { name: 'Install the GitHub App' }),
+      row.getByRole('button', { name: '5 repositories' }),
+      row.getByRole('button', { name: 'Choose repositories' }),
+    ]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
