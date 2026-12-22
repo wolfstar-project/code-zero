@@ -1,5 +1,6 @@
 <template>
-  <section v-if="member.manages">
+  <OrganizationsRoleStatus v-if="member.role === null" />
+  <section v-else-if="member.manages">
     <h2 class="m-0 text-sm text-ink font-650">
       {{ $t('organizations.invite.title') }}
     </h2>
@@ -53,6 +54,7 @@ const sending = ref(false);
 async function onSubmit() {
   if (sending.value) return;
   sending.value = true;
+  sent.value = '';
   // `inviteMember` resolves on failure too, so the flag always clears.
   const invited = await inviteMember({
     email: email.value,

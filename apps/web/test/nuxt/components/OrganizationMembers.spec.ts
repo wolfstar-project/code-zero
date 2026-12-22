@@ -2,8 +2,11 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { clearNuxtState, useState } from 'nuxt/app';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
 import OrganizationsInviteForm from '~~/modules/organizations/components/InviteForm.vue';
 import OrganizationsMemberList from '~~/modules/organizations/components/MemberList.vue';
+
+import { useOrganizations } from '../../../modules/organizations/composables/useOrganizations.js';
 
 const ACME = { id: 'org_a', name: 'Acme', slug: 'acme' };
 const MEMBERS = [
@@ -21,15 +24,19 @@ const updateMemberRole = vi.fn<(input: unknown) => Answer>();
 const removeMember = vi.fn<(input: unknown) => Answer>();
 const listInvites = vi.fn<(input: unknown) => Answer>();
 const revoke = vi.fn<(input: unknown) => Answer>();
+const create = vi.fn<(input: unknown) => Answer>();
+const setActive = vi.fn<(input: unknown) => Answer>();
+const getActiveMember = vi.fn<() => Answer>();
 
 mockNuxtImport('useAuthClient', () => () => ({
   organization: {
     listMembers,
     updateMemberRole,
     removeMember,
-    getActiveMember: () => Promise.resolve({ data: { role: 'owner' } }),
+    setActive,
+    getActiveMember,
   },
-  invite: { list: listInvites, revoke },
+  invite: { list: listInvites, revoke, create },
 }));
 
 const mounted: { unmount: () => void }[] = [];
@@ -74,6 +81,9 @@ describe('Organization Members', () => {
     removeMember.mockReset().mockResolvedValue({ data: {}, error: null });
     listInvites.mockReset().mockResolvedValue({ data: { invites: INVITES }, error: null });
     revoke.mockReset().mockResolvedValue({ data: { revoked: true }, error: null });
+    create.mockReset().mockResolvedValue({ data: { id: 'i9' }, error: null });
+    setActive.mockReset();
+    getActiveMember.mockReset().mockResolvedValue({ data: { role: 'owner' }, error: null });
   });
 
   afterEach(() => {
@@ -208,5 +218,80 @@ describe('Organization Members', () => {
     const wrapper = await mountSuspended(OrganizationsInviteForm);
 
     expect(wrapper.get('button[type="submit"]').text()).toBe('Send invitation');
+  });
+
+  it('asks for no Invitations of an Organization where the reader is a member', async () => {
+    const northwind = { id: 'org_b', name: 'Northwind', slug: 'northwind' };
+    const host = await mountSuspended(
+      defineComponent({
+        setup: () => ({ organizations: useOrganizations() }),
+        render: () => h('div'),
+      }),
+    );
+    await mountList('owner');
+    listInvites.mockClear().mockResolvedValue({ data: null, error: { code: 'FORBIDDEN' } });
+    setActive.mockResolvedValue({ data: northwind, error: null });
+    getActiveMember.mockResolvedValue({ data: { role: 'member' }, error: null });
+
+    await host.vm.organizations.setActive(northwind.id);
+    await flushPromises();
+
+    expect(listInvites).not.toHaveBeenCalled();
+    expect(useState('organizations:error').value).toBeNull();
+  });
+
+  it('gives no sent line beside a later failed send', async () => {
+    useState('organizations:active').value = ACME;
+    useState('organizations:active-member').value = { role: 'owner' };
+    const wrapper = await mountSuspended(OrganizationsInviteForm);
+    await wrapper.get('input[type="email"]').setValue('x@acme.dev');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Invitation sent to x@acme.dev.');
+
+    create.mockResolvedValue({ data: null, error: { code: 'BOOM' } });
+    await wrapper.get('input[type="email"]').setValue('y@acme.dev');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain('Invitation sent to');
+  });
+
+  it.each([
+    ['Member list', OrganizationsMemberList],
+    ['invite form', OrganizationsInviteForm],
+  ])('says in the %s that the role did not load, and reads it again', async (_, component) => {
+    useState('organizations:active').value = ACME;
+    useState('organizations:active-member-failed').value = true;
+    const wrapper = await mountSuspended(component);
+    mounted.push(wrapper);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Your role did not load.');
+
+    await wrapper.get('[data-retry]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain('Your role did not load.');
+  });
+
+  it('does not say there are no Members while the read is pending', async () => {
+    listMembers.mockReturnValue(new Promise(() => {}));
+
+    const wrapper = await mountList('owner');
+
+    expect(wrapper.text()).not.toContain('This organization has no members yet.');
+    expect(wrapper.text()).toContain('Loading Members');
+  });
+
+  it('says that the Members did not load, and reads them again', async () => {
+    listMembers.mockResolvedValueOnce({ data: null, error: { code: 'BOOM' } });
+    const wrapper = await mountList('owner');
+    expect(wrapper.text()).not.toContain('This organization has no members yet.');
+    expect(wrapper.text()).toContain('The Members did not load.');
+
+    await wrapper.get('[data-retry]').trigger('click');
+    await flushPromises();
+
+    expect(rowOf(wrapper, 'lin@acme.dev').text()).toContain('Lin');
   });
 });

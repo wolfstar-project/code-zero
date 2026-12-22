@@ -3,11 +3,20 @@
     <h2 class="m-0 text-sm text-ink font-650">
       {{ $t('organizations.members.title') }}
     </h2>
-    <p v-if="member.role !== null && !member.manages" class="m-0 mt-1 text-xs text-muted">
+    <OrganizationsRoleStatus v-if="member.role === null" />
+    <p v-else-if="!member.manages" class="m-0 mt-1 text-xs text-muted">
       {{ $t('organizations.members.managerOnly') }}
     </p>
 
-    <p v-if="members.length === 0" class="m-0 mt-2 text-xs text-muted">
+    <AppListStatus
+      v-if="members.length === 0 && membersRead !== 'loaded'"
+      :pending="membersRead === 'pending'"
+      :failed="membersRead === 'failed'"
+      :pending-label="$t('organizations.members.loading')"
+      :failed-label="$t('organizations.members.loadFailed')"
+      @retry="refreshMembers()"
+    />
+    <p v-else-if="members.length === 0" class="m-0 mt-2 text-xs text-muted">
       {{ $t('organizations.members.empty') }}
     </p>
 
@@ -154,6 +163,7 @@ const { invitable = false } = defineProps<{
 const {
   activeOrganization,
   members,
+  membersRead,
   invitations,
   invitationsFailed,
   activeMember: ownMembership,

@@ -48,7 +48,9 @@
         "confirm": "Remove",
         "cancel": "Cancel",
         "close": "Close"
-      }
+      },
+      "loading": "Loading Members…",
+      "loadFailed": "The Members did not load. Try again."
     },
     "invite": {
       "title": "Invite a member",
@@ -183,10 +185,12 @@
       },
       "errors": {
         "loadFailed": "The Installations did not load. Try again.",
-        "start": "The Installation did not start. Try again.",
-        "role": "Your role did not load."
-      },
-      "roleLoading": "Loading your role…"
+        "start": "The Installation did not start. Try again."
+      }
+    },
+    "roleStatus": {
+      "loading": "Loading your role…",
+      "failed": "Your role did not load."
     }
   }
 }

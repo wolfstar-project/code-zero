@@ -9,7 +9,11 @@ const ACME = { id: 'org_a', name: 'Acme', slug: 'acme' };
 const update = vi.fn<(input: unknown) => Promise<{ data: unknown; error: unknown }>>();
 const list = vi.fn<() => Promise<{ data: unknown[] }>>();
 
-mockNuxtImport('useAuthClient', () => () => ({ organization: { update, list } }));
+const getActiveMember = vi.fn<() => Promise<{ data: unknown; error: unknown }>>();
+
+mockNuxtImport('useAuthClient', () => () => ({
+  organization: { update, list, getActiveMember },
+}));
 
 async function mountGeneral(role: string) {
   useState('organizations:active').value = ACME;
@@ -25,6 +29,7 @@ describe('Organization General', () => {
     clearNuxtState();
     update.mockReset().mockResolvedValue({ data: ACME, error: null });
     list.mockReset().mockResolvedValue({ data: [ACME] });
+    getActiveMember.mockReset().mockResolvedValue({ data: { role: 'owner' }, error: null });
   });
 
   it('saves the trimmed name and slug', async () => {
@@ -99,5 +104,18 @@ describe('Organization General', () => {
     expect(slug.attributes('readonly')).toBeDefined();
     expect(wrapper.find('button').exists()).toBe(false);
     expect(wrapper.text()).toContain('Only an owner or admin can change these values.');
+  });
+
+  it('says that the role did not load, and reads it again', async () => {
+    useState('organizations:active').value = ACME;
+    useState('organizations:active-member-failed').value = true;
+    const wrapper = await mountSuspended(OrganizationsGeneral);
+    expect(wrapper.text()).toContain('Your role did not load.');
+
+    await wrapper.get('[data-retry]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain('Your role did not load.');
+    expect(wrapper.get('input').attributes('readonly')).toBeUndefined();
   });
 });

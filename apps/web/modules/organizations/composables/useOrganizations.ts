@@ -65,6 +65,11 @@ export function useOrganizations() {
   const organizations = useState<Organization[]>('organizations', () => []);
   const activeOrganization = useState<Organization | null>('organizations:active', () => null);
   const members = useState<OrganizationMember[]>('organizations:members', () => []);
+  /** How the read of the Members went, so an empty list is not shown before it answered. */
+  const membersRead = useState<'pending' | 'loaded' | 'failed'>(
+    'organizations:members-read',
+    () => 'pending',
+  );
   const invitations = useState<OrganizationInvitation[]>('organizations:invitations', () => []);
   /** The last read of the Invitations failed, so an empty list says nothing about them. */
   const invitationsFailed = useState('organizations:invitations-failed', () => false);
@@ -138,15 +143,21 @@ export function useOrganizations() {
       members.value = [];
       return;
     }
-    await run(async (authClient) => {
+    if (!client) return;
+    membersRead.value = 'pending';
+    const read = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.listMembers({
         query: { organizationId },
       });
       throwOnApiError(apiError);
       // A read that answers after a switch belongs to the previous Organization.
-      if (activeOrganization.value?.id !== organizationId) return;
+      if (activeOrganization.value?.id !== organizationId) return true;
       members.value = data?.members ?? [];
+      return true;
     });
+    if (activeOrganization.value?.id === organizationId) {
+      membersRead.value = read ? 'loaded' : 'failed';
+    }
   }
 
   /**
@@ -180,7 +191,8 @@ export function useOrganizations() {
   }
 
   async function refreshActiveMember() {
-    if (!activeOrganization.value) {
+    const organizationId = activeOrganization.value?.id;
+    if (!organizationId) {
       activeMember.value = null;
       return;
     }
@@ -189,45 +201,45 @@ export function useOrganizations() {
     const read = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.getActiveMember();
       throwOnApiError(apiError);
+      // A read that answers after a switch names the role in the previous Organization.
+      if (activeOrganization.value?.id !== organizationId) return true;
       activeMember.value = data ? { id: data.id, role: data.role } : null;
       return true;
     });
-    if (!read) activeMemberFailed.value = true;
+    if (!read && activeOrganization.value?.id === organizationId) activeMemberFailed.value = true;
   }
 
   async function setActive(organizationId: string) {
     const previous = activeOrganization.value?.id;
+    // Only a switch away from an Organization drops state: the first activation of a session has
+    // no previous rows, and a reset would drop the overview that just loaded.
+    const switching = previous !== undefined && previous !== organizationId;
     const switched = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.setActive({ organizationId });
       throwOnApiError(apiError);
       activeOrganization.value = data ?? null;
+      // In the same tick as the assignment: a watcher of the active Organization runs before this
+      // function resumes, and must not read the previous Organization's role or rows.
+      if (switching) {
+        members.value = [];
+        membersRead.value = 'pending';
+        invitations.value = [];
+        invitationsFailed.value = false;
+        activeMember.value = null;
+        activeMemberFailed.value = false;
+      }
       return true;
     });
     // `resetQueries` rather than `invalidateQueries`: invalidation keeps the previous
     // Organization's rows on screen until the refetch answers, and the stream re-scopes only on
-    // its next push. A reset drops them at once. Only a switch away from an Organization resets:
-    // the first activation of a session has no previous rows, and a reset would drop the overview
-    // that just loaded.
-    if (switched && previous !== undefined && previous !== organizationId) {
-      members.value = [];
-      invitations.value = [];
-      invitationsFailed.value = false;
-      activeMember.value = null;
-      activeMemberFailed.value = false;
-      await queryClient.resetQueries();
+    // its next push. A reset drops them at once.
+    // The settings read stays. A page starts it for the new Organization before this line runs,
+    // and a reset would cancel it with nothing to ask again. Its key names the Organization and
+    // no answered read is served from the cache, so it holds no previous row to drop.
+    if (switched && switching) {
+      await queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'settings' });
     }
     await Promise.all([refreshMembers(), refreshActiveMember()]);
-  }
-
-  async function create(input: { name: string; slug: string }) {
-    const created = await run(async (authClient) => {
-      const { data, error: apiError } = await authClient.organization.create(input);
-      throwOnApiError(apiError);
-      return data;
-    });
-    // Not `refresh`: a read already in flight started before this Organization existed.
-    if (created) await readOrganizations();
-    return created;
   }
 
   async function update(input: { name: string; slug: string }): Promise<OrganizationUpdate> {
@@ -328,6 +340,7 @@ export function useOrganizations() {
     organizations,
     activeOrganization,
     members,
+    membersRead,
     invitations,
     invitationsFailed,
     activeMember,
@@ -339,7 +352,6 @@ export function useOrganizations() {
     refreshInvitations,
     refreshActiveMember,
     setActive,
-    create,
     update,
     updateMemberRole,
     cancelInvitation,

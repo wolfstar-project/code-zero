@@ -152,4 +152,20 @@ describe('useOrganizations', () => {
 
     expect(organizations.activeOrganization.value?.id).toBe(NORTHWIND.id);
   });
+
+  it('drops a role that answers after a switch', async () => {
+    const late = Promise.withResolvers<{ data: { role: string } }>();
+    const { organizations } = await mountHost();
+    await organizations.refresh();
+    getActiveMember
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValue({ data: { role: 'member' } });
+
+    const reading = organizations.refreshActiveMember();
+    await organizations.setActive(NORTHWIND.id);
+    late.resolve({ data: { role: 'owner' } });
+    await reading;
+
+    expect(organizations.activeMember.value?.role).toBe('member');
+  });
 });

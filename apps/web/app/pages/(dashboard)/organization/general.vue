@@ -3,12 +3,13 @@
     <p v-if="error" class="m-0 mb-4 border border-line bg-raised p-3 text-xs text-ink" role="alert">
       {{ $t(error) }}
     </p>
-    <OrganizationsGeneral />
+    <!-- Keyed by the Organization: nothing reported for one is shown against another. -->
+    <OrganizationsGeneral :key="activeOrganization?.id" />
   </div>
 </template>
 
 <script setup lang="ts">
-const { error, refresh } = useOrganizations();
+const { activeOrganization, error, refresh } = useOrganizations();
 
 onMounted(() => {
   void refresh();

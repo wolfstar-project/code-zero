@@ -150,6 +150,12 @@
                 }
               },
               "additionalProperties": false
+            },
+            "loading": {
+              "type": "string"
+            },
+            "loadFailed": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -555,14 +561,20 @@
                 },
                 "start": {
                   "type": "string"
-                },
-                "role": {
-                  "type": "string"
                 }
               },
               "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "roleStatus": {
+          "type": "object",
+          "properties": {
+            "loading": {
+              "type": "string"
             },
-            "roleLoading": {
+            "failed": {
               "type": "string"
             }
           },

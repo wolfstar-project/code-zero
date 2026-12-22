@@ -338,6 +338,16 @@ describe('Organization Installations', () => {
     expect(navigate).toHaveBeenCalledWith(INSTALL_URL, { external: true });
   });
 
+  it('keeps the install button busy while the browser leaves for the address', async () => {
+    const wrapper = await mountPage();
+    const install = button(wrapper, 'Install the GitHub App');
+
+    await install.trigger('click');
+    await flushPromises();
+
+    expect(install.attributes('disabled')).toBeDefined();
+  });
+
   it('stays and says so when the installation does not start', async () => {
     start.mockRejectedValue(new ORPCError('INTERNAL_SERVER_ERROR', { message: 'secret detail' }));
     const wrapper = await mountPage();

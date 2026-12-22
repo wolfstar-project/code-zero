@@ -25,7 +25,8 @@
         {{ saved ? $t('organizations.general.saved') : '' }}
       </p>
     </div>
-    <p v-else-if="member.role !== null" class="m-0 text-xs text-muted">
+    <OrganizationsRoleStatus v-else-if="member.role === null" />
+    <p v-else class="m-0 text-xs text-muted">
       {{ $t('organizations.general.managerOnly') }}
     </p>
   </form>
@@ -62,12 +63,11 @@ watch(
     activeOrganization.value?.name,
     activeOrganization.value?.slug,
   ],
-  ([id], previous) => {
+  () => {
     name.value = activeOrganization.value?.name ?? '';
     slug.value = activeOrganization.value?.slug ?? '';
     nameError.value = false;
     slugError.value = null;
-    if (id !== previous?.[0]) saved.value = false;
   },
   { immediate: true },
 );

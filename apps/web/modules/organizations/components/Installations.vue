@@ -18,13 +18,7 @@
 
     <!-- The reasons stay on screen: the disabled controls point at them. -->
     <div v-if="!roleKnown" :id="roleNoteId">
-      <AppListStatus
-        :pending="!activeMemberFailed"
-        :failed="activeMemberFailed"
-        :pending-label="$t('organizations.installations.roleLoading')"
-        :failed-label="$t('organizations.installations.errors.role')"
-        @retry="refreshActiveMember()"
-      />
+      <OrganizationsRoleStatus />
     </div>
     <p v-if="isMember" :id="installNoteId" class="m-0 mt-2 text-xs text-muted">
       {{ $t('organizations.installations.installReason') }}
@@ -157,7 +151,7 @@ const { organizationId } = defineProps<{ organizationId: string }>();
 const { t } = useI18n();
 const client = useRepositoriesClient();
 const member = useActiveMember();
-const { activeOrganization, activeMemberFailed, refreshActiveMember } = useOrganizations();
+const { activeOrganization } = useOrganizations();
 const installNoteId = useId();
 const chooseNoteId = useId();
 const suspendedNoteId = useId();
@@ -249,10 +243,12 @@ async function install(): Promise<void> {
     ({ url }) => ({ _tag: 'Started', url }) as const,
     (error: unknown) => ({ _tag: 'Refused', error }) as const,
   );
-  starting.value = false;
   // The answer belongs to the Organization and the page that asked for it.
   if (!mounted || activeOrganization.value?.id !== organizationId) return;
+  // Only a refusal frees the button: after an address, the browser is leaving this page, and a
+  // second click would start a second installation.
   if (outcome._tag === 'Refused') {
+    starting.value = false;
     startError.value = repositoryErrorKey(outcome.error) === 'forbidden' ? 'forbidden' : 'generic';
     return;
   }

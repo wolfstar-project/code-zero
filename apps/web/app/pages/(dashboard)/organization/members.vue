@@ -7,13 +7,18 @@
     </p>
 
     <template v-if="activeOrganization">
+      <!-- Keyed by the Organization: nothing typed, asked or reported for one outlives a
+           switch. -->
       <div class="mt-8">
-        <OrganizationsMemberList :invitable="capabilities.organizationInvitations" />
+        <OrganizationsMemberList
+          :key="activeOrganization.id"
+          :invitable="capabilities.organizationInvitations"
+        />
       </div>
       <!-- Organization invitations travel through enrollment invites, so the form is offered only
            where the deployment serves them; the server refuses them everywhere else regardless. -->
       <div v-if="capabilities.organizationInvitations" class="mt-8">
-        <OrganizationsInviteForm />
+        <OrganizationsInviteForm :key="activeOrganization.id" />
       </div>
     </template>
 
