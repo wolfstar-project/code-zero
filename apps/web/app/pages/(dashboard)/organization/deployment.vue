@@ -114,7 +114,7 @@ import { endsChord, useShortcutsDialog } from '~~/modules/shared/composables/use
 // The typed client lives on the Nuxt app; the composables take the one call they need rather than
 // the app instance, so they stay drivable from a plain unit test.
 const { $orpc } = useNuxtApp();
-const { view, pending, error, refresh, replace } = useSettings(() => $orpc.settings.get());
+const { view, pending, error, refresh, replace } = useSettings(useSettingsReader());
 const dialogOpen = useShortcutsDialog();
 const planTitleId = useId();
 

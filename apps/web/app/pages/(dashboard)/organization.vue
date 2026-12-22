@@ -2,7 +2,8 @@
   <AppNavbar :title="$t('organizations.section.title')" />
 
   <!-- One section per route, so a section has its own URL and the back button works. -->
-  <div v-if="tabs.length > 0" class="px-4 pt-4 sm:px-6 sm:pt-6">
+  <!-- The tabs scroll sideways where they are wider than a phone. -->
+  <div v-if="tabs.length > 0" class="overflow-x-auto px-4 pt-4 sm:px-6 sm:pt-6">
     <CzTabs v-model="section" :aria-label="$t('organizations.section.aria')" :tabs="tabs" />
   </div>
 
@@ -18,25 +19,24 @@ import {
 /** The sections that need Organizations; the others are the deployment's own. */
 const ORGANIZATION_SECTIONS: ReadonlySet<OrganizationSection> = new Set(['general', 'members']);
 
-// Spelled out rather than interpolated, so `i18n:report` can verify every key exists.
-const SECTION_LABEL_KEYS = {
-  general: 'organizations.section.general',
-  members: 'organizations.section.members',
-  installations: 'organizations.section.installations',
-  deployment: 'organizations.section.deployment',
-  billing: 'organizations.section.billing',
-} as const satisfies Record<OrganizationSection, string>;
+// Literal `t()` calls: `i18n:report` sees a key only there.
+const SECTION_LABELS = {
+  general: () => t('organizations.section.general'),
+  members: () => t('organizations.section.members'),
+  installations: () => t('organizations.section.installations'),
+  deployment: () => t('organizations.section.deployment'),
+  billing: () => t('organizations.section.billing'),
+} satisfies Record<OrganizationSection, () => string>;
 
 const route = useRoute();
 const { t } = useI18n();
-const { $orpc } = useNuxtApp();
 const capabilities = await useAuthCapabilities();
 const enableOrganizations = computed(() => capabilities.value.organizations);
 
 // Whether this reader may see the deployment settings is the server's answer to the read the
 // Deployment page makes: only a refusal hides the tab, so any other failure still has a page
 // that reports it.
-const settings = useSettings(() => $orpc.settings.get());
+const settings = useSettings(useSettingsReader());
 onMounted(settings.refresh);
 const deploymentAdmin = computed(
   () =>
@@ -54,11 +54,11 @@ const sections = computed(() =>
 );
 
 const tabs = computed(() =>
-  sections.value.map((value) => ({ value, label: t(SECTION_LABEL_KEYS[value]) })),
+  sections.value.map((value) => ({ value, label: SECTION_LABELS[value]() })),
 );
 
 function sectionOf(path: string): OrganizationSection | undefined {
-  return (Object.keys(SECTION_LABEL_KEYS) as OrganizationSection[]).find((candidate) =>
+  return (Object.keys(SECTION_LABELS) as OrganizationSection[]).find((candidate) =>
     path.endsWith(`/organization/${candidate}`),
   );
 }

@@ -92,7 +92,24 @@ test.describe('Shell routes', () => {
     await mockAuthSession(page, true);
     await goto('/organization/deployment', { waitUntil: 'networkidle' });
 
+    // The refusal first: a tab count of zero also holds while the read is still pending.
+    await expect(
+      page.getByText('Managing the deployment settings requires the admin role.'),
+    ).toBeVisible();
     await expect(page.getByRole('tab')).toHaveCount(0);
+  });
+
+  test('reads the deployment settings once on the Deployment page', async ({ page, goto }) => {
+    await mockAuthSession(page, true);
+    await answerSettings(page);
+    let reads = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/rpc/settings/get')) reads += 1;
+    });
+    await goto('/organization/deployment', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('tab', { name: 'Deployment' })).toBeVisible();
+
+    expect(reads).toBe(1);
   });
 
   test('serves no Billing page on a production build', async ({ page, goto }) => {
