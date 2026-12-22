@@ -2,7 +2,7 @@
   <SwitchRoot
     :id="id"
     v-model="model"
-    class="h-5 w-9 inline-flex shrink-0 items-center rounded-md border bg-raised p-0.5 data-[state=checked]:border-ink data-[state=checked]:bg-ink"
+    class="h-5 w-9 inline-flex shrink-0 items-center rounded-md border bg-raised p-0.5 disabled:cursor-not-allowed disabled:opacity-60 data-[state=checked]:border-ink data-[state=checked]:bg-ink"
     :class="invalid ? 'border-danger' : 'border-line-strong'"
     :aria-describedby="describedBy"
     :aria-invalid="invalid || undefined"

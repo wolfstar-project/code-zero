@@ -27,10 +27,6 @@ describe('dashboard shortcuts', () => {
     expect(css).not.toContain('letter-spacing');
   });
 
-  it('rounds the chip', async () => {
-    expect(await generate('chip')).toContain('border-radius');
-  });
-
   it.each(['btn', 'btn-primary', 'btn-subtle', 'input-field'])(
     'sizes %s at 34 px',
     async (shortcut) => {

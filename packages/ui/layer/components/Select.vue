@@ -58,7 +58,7 @@
   </SelectRoot>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="Value extends string = string">
 import {
   SelectContent,
   SelectIcon,
@@ -82,7 +82,7 @@ const {
   invalid = false,
   disabled = false,
 } = defineProps<{
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: Value; label: string }[];
   /** Shown while no option is chosen. */
   placeholder?: string;
   /** From `CzField`: the id its label points at. */
@@ -95,6 +95,6 @@ const {
   disabled?: boolean;
 }>();
 
-const model = defineModel<string>();
+const model = defineModel<Value>();
 const animate = useOverlayMotion();
 </script>

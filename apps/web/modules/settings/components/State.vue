@@ -13,15 +13,10 @@
     />
     <h2 v-if="title" class="m-0 mt-3 text-sm font-650">{{ title }}</h2>
     <p class="mx-auto mb-0 mt-2 max-w-md text-xs text-muted">{{ message }}</p>
-    <button
-      v-if="retry"
-      class="btn-subtle mx-auto mt-4 gap-2 px-3"
-      type="button"
-      @click="emit('retry')"
-    >
+    <CzButton v-if="retry" class="mx-auto mt-4 max-md:h-11" @click="emit('retry')">
       <Icon aria-hidden="true" class="h-3.5 w-3.5" name="lucide:refresh-cw" />
       {{ $t('dashboard.settings.error.retry') }}
-    </button>
+    </CzButton>
   </section>
 </template>
 

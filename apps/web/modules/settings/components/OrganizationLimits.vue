@@ -4,7 +4,7 @@
       <h2 :id="titleId" class="m-0 text-xs font-650">
         {{ $t('dashboard.settings.organization.title') }}
       </h2>
-      <span class="chip">
+      <span class="flex items-center gap-1.5 mono text-muted">
         <Icon aria-hidden="true" class="h-3 w-3" name="lucide:users" />
         {{ organization.role }}
       </span>
@@ -24,16 +24,16 @@
 
     <form v-if="organization.editable" novalidate :aria-busy="saving" @submit.prevent="submit">
       <div class="grid gap-4 p-4 md:grid-cols-2">
-        <SettingsField
-          v-slot="{ id, describedBy, invalid }"
+        <CzField
+          v-slot="field"
           :label="$t('dashboard.settings.fields.maxConcurrentTasks')"
           :hint="$t('dashboard.settings.organization.emptyUsesPlan')"
-          :issues="issues.maxConcurrentTasks"
+          :error="issueText(issues.maxConcurrentTasks)"
         >
-          <input
-            :id="id"
+          <CzInput
+            v-bind="field"
             v-model="form.maxConcurrentTasks"
-            class="input-field w-full mono"
+            class="font-mono"
             type="number"
             inputmode="numeric"
             step="1"
@@ -41,22 +41,20 @@
             :max="plan?.maxConcurrentTasks ?? bounds.maxConcurrentTasks.maximum"
             :placeholder="planPlaceholder(plan?.maxConcurrentTasks)"
             :disabled="saving"
-            :aria-invalid="invalid || undefined"
-            :aria-describedby="describedBy"
             name="maxConcurrentTasks"
           />
-        </SettingsField>
+        </CzField>
 
-        <SettingsField
-          v-slot="{ id, describedBy, invalid }"
+        <CzField
+          v-slot="field"
           :label="$t('dashboard.settings.fields.commandTimeoutMinutes')"
           :hint="$t('dashboard.settings.organization.emptyUsesPlan')"
-          :issues="issues.commandTimeoutMinutes"
+          :error="issueText(issues.commandTimeoutMinutes)"
         >
-          <input
-            :id="id"
+          <CzInput
+            v-bind="field"
             v-model="form.commandTimeoutMinutes"
-            class="input-field w-full mono"
+            class="font-mono"
             type="number"
             inputmode="numeric"
             step="1"
@@ -64,47 +62,37 @@
             :max="plan?.commandTimeoutMinutes ?? bounds.commandTimeoutMinutes.maximum"
             :placeholder="planPlaceholder(plan?.commandTimeoutMinutes)"
             :disabled="saving"
-            :aria-invalid="invalid || undefined"
-            :aria-describedby="describedBy"
             name="commandTimeoutMinutes"
           />
-        </SettingsField>
+        </CzField>
 
-        <SettingsField
+        <SettingsFieldset
+          v-slot="{ describedBy }"
           class="md:col-span-2"
-          group
           :label="$t('dashboard.settings.fields.allowedModes')"
           :hint="$t('dashboard.settings.hints.allowedModes')"
           :issues="issues.allowedModes"
         >
-          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
-            <input
+          <CzField
+            v-slot="field"
+            layout="inline"
+            :label="$t('dashboard.settings.organization.restrictModes')"
+          >
+            <CzSwitch
+              v-bind="field"
               v-model="form.restrictModes"
-              class="h-4 w-4"
-              type="checkbox"
-              name="restrictModes"
+              :aria-describedby="describedBy"
               :disabled="saving"
             />
-            {{ $t('dashboard.settings.organization.restrictModes') }}
-          </label>
-          <div v-if="form.restrictModes" class="mt-1 flex flex-wrap gap-x-4 gap-y-2 ps-6">
-            <label
-              v-for="mode in modes"
-              :key="mode"
-              class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink"
-            >
-              <input
-                v-model="form.allowedModes"
-                class="h-4 w-4"
-                type="checkbox"
-                name="allowedModes"
-                :value="mode"
-                :disabled="saving || isRequiredMode(mode)"
-              />
-              {{ $t(MODE_LABEL_KEYS[mode]) }}
-            </label>
-          </div>
-        </SettingsField>
+          </CzField>
+          <SettingsModeSwitches
+            v-if="form.restrictModes"
+            v-model="form.allowedModes"
+            class="mt-2 ps-6"
+            :modes="modes"
+            :disabled="saving"
+          />
+        </SettingsFieldset>
       </div>
 
       <SettingsSaveBar
@@ -150,9 +138,13 @@
         </div>
         <div class="sm:col-span-2">
           <dt class="label-upper">{{ $t('dashboard.settings.fields.allowedModes') }}</dt>
-          <dd class="m-0 mt-1 flex flex-wrap gap-1.5">
+          <dd class="m-0 mt-1 flex flex-wrap gap-x-3 gap-y-1">
             <template v-if="organization.limits.allowedModes">
-              <span v-for="mode in organization.limits.allowedModes" :key="mode" class="chip">
+              <span
+                v-for="mode in organization.limits.allowedModes"
+                :key="mode"
+                class="mono text-ink"
+              >
                 {{ $t(MODE_LABEL_KEYS[mode]) }}
               </span>
             </template>
@@ -186,7 +178,7 @@ import type { OrganizationSettingsView } from '@code-zero/api';
 import type { ExecutionSettings } from '@code-zero/config';
 
 import type { OrganizationLimitsSaver } from '../composables/useOrganizationLimitsForm';
-import { isRequiredMode, selectableModes, type CloudSettingsView } from '../utils/form';
+import { selectableModes, type CloudSettingsView } from '../utils/form';
 import { MODE_LABEL_KEYS } from '../utils/labels';
 
 const props = defineProps<{
@@ -198,6 +190,7 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: [organization: OrganizationSettingsView] }>();
 
 const { t } = useI18n();
+const issueText = useIssueText();
 const titleId = useId();
 
 /** Only the plan's modes are offered: an organization can narrow them, never add one. */

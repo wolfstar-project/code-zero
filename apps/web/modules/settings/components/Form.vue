@@ -4,8 +4,8 @@
   <form class="panel" novalidate :aria-busy="saving" @submit.prevent="submit">
     <h2 class="section-title m-0 text-xs">{{ $t('dashboard.settings.sections.execution') }}</h2>
     <div class="grid gap-4 p-4 md:grid-cols-2">
-      <SettingsField
-        v-slot="{ id, describedBy, invalid }"
+      <CzField
+        v-slot="field"
         :label="$t('dashboard.settings.fields.maxConcurrentTasks')"
         :hint="
           $t('dashboard.settings.hints.maxConcurrentTasks', {
@@ -13,26 +13,24 @@
             max: bounds.maxConcurrentTasks.maximum,
           })
         "
-        :issues="issues.maxConcurrentTasks"
+        :error="issueText(issues.maxConcurrentTasks)"
       >
-        <input
-          :id="id"
+        <CzInput
+          v-bind="field"
           v-model="form.maxConcurrentTasks"
-          class="input-field w-full mono"
+          class="font-mono"
           type="number"
           inputmode="numeric"
           step="1"
           :min="bounds.maxConcurrentTasks.minimum"
           :max="bounds.maxConcurrentTasks.maximum"
           :disabled="saving"
-          :aria-invalid="invalid || undefined"
-          :aria-describedby="describedBy"
           name="maxConcurrentTasks"
         />
-      </SettingsField>
+      </CzField>
 
-      <SettingsField
-        v-slot="{ id, describedBy, invalid }"
+      <CzField
+        v-slot="field"
         :label="$t('dashboard.settings.fields.commandTimeoutMinutes')"
         :hint="
           $t('dashboard.settings.hints.commandTimeoutMinutes', {
@@ -40,149 +38,103 @@
             max: bounds.commandTimeoutMinutes.maximum,
           })
         "
-        :issues="issues.commandTimeoutMinutes"
+        :error="issueText(issues.commandTimeoutMinutes)"
       >
-        <input
-          :id="id"
+        <CzInput
+          v-bind="field"
           v-model="form.commandTimeoutMinutes"
-          class="input-field w-full mono"
+          class="font-mono"
           type="number"
           inputmode="numeric"
           step="1"
           :min="bounds.commandTimeoutMinutes.minimum"
           :max="bounds.commandTimeoutMinutes.maximum"
           :disabled="saving"
-          :aria-invalid="invalid || undefined"
-          :aria-describedby="describedBy"
           name="commandTimeoutMinutes"
         />
-      </SettingsField>
+      </CzField>
 
-      <SettingsField
+      <SettingsFieldset
         v-slot="{ describedBy }"
-        group
         :label="$t('dashboard.settings.fields.allowedModes')"
         :hint="$t('dashboard.settings.hints.allowedModes')"
         :issues="issues.allowedModes"
       >
-        <div class="flex flex-wrap gap-x-4 gap-y-2" :aria-describedby="describedBy">
-          <label
-            v-for="mode in RUN_MODES"
-            :key="mode"
-            class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink"
-          >
-            <input
-              v-model="form.allowedModes"
-              class="h-4 w-4"
-              type="checkbox"
-              name="allowedModes"
-              :value="mode"
-              :disabled="saving || isRequiredMode(mode)"
-            />
-            {{ $t(MODE_LABEL_KEYS[mode]) }}
-          </label>
-        </div>
-      </SettingsField>
+        <SettingsModeSwitches
+          v-model="form.allowedModes"
+          :modes="RUN_MODES"
+          :disabled="saving"
+          :aria-describedby="describedBy"
+        />
+      </SettingsFieldset>
 
-      <SettingsField
-        v-slot="{ id, describedBy, invalid }"
+      <CzField
+        v-slot="field"
         :label="$t('dashboard.settings.fields.maxNetwork')"
         :hint="$t('dashboard.settings.hints.maxNetwork')"
-        :issues="issues.maxNetwork"
+        :error="issueText(issues.maxNetwork)"
       >
-        <select
-          :id="id"
+        <CzSelect
+          v-bind="field"
           v-model="form.maxNetwork"
-          class="input-field w-full"
+          :options="networkOptions"
           :disabled="saving"
-          :aria-invalid="invalid || undefined"
-          :aria-describedby="describedBy"
-          name="maxNetwork"
-        >
-          <option v-for="policy in NETWORK_POLICIES" :key="policy" :value="policy">
-            {{ $t(NETWORK_LABEL_KEYS[policy]) }}
-          </option>
-        </select>
-      </SettingsField>
+        />
+      </CzField>
     </div>
 
     <h2 class="section-title m-0 border-t border-line text-xs">
       {{ $t('dashboard.settings.sections.model') }}
     </h2>
     <div class="grid gap-4 p-4 md:grid-cols-2">
-      <SettingsField
-        class="md:col-span-2"
-        group
-        :label="$t('dashboard.settings.fields.modelSource')"
-        :hint="$t('dashboard.settings.hints.model')"
-        :issues="issues.modelSource"
-      >
-        <div class="flex flex-col gap-1 sm:flex-row sm:gap-5">
-          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
-            <input
-              v-model="form.modelSource"
-              class="h-4 w-4"
-              type="radio"
-              name="modelSource"
-              value="repository"
-              :disabled="saving"
-            />
-            {{ $t('dashboard.settings.choices.modelRepository') }}
-          </label>
-          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
-            <input
-              v-model="form.modelSource"
-              class="h-4 w-4"
-              type="radio"
-              name="modelSource"
-              value="deployment"
-              :disabled="saving"
-            />
-            {{ $t('dashboard.settings.choices.modelDeployment') }}
-          </label>
-        </div>
-      </SettingsField>
+      <div class="md:col-span-2">
+        <CzField
+          v-slot="field"
+          :label="$t('dashboard.settings.fields.modelSource')"
+          :hint="$t('dashboard.settings.hints.model')"
+          :error="issueText(issues.modelSource)"
+        >
+          <CzSelect
+            v-bind="field"
+            v-model="form.modelSource"
+            :options="modelSourceOptions"
+            :disabled="saving"
+          />
+        </CzField>
+      </div>
 
       <template v-if="form.modelSource === 'deployment'">
-        <SettingsField
-          v-slot="{ id, describedBy, invalid }"
+        <CzField
+          v-slot="field"
           :label="$t('dashboard.settings.fields.provider')"
-          :issues="issues.modelProvider"
+          :error="issueText(issues.modelProvider)"
         >
-          <select
-            :id="id"
+          <CzSelect
+            v-bind="field"
             v-model="form.modelProvider"
-            class="input-field w-full mono"
+            class="font-mono"
+            :options="providerOptions"
             :disabled="saving"
-            :aria-invalid="invalid || undefined"
-            :aria-describedby="describedBy"
-            name="modelProvider"
-          >
-            <option v-for="provider in MODEL_PROVIDERS" :key="provider" :value="provider">
-              {{ provider }}
-            </option>
-          </select>
-        </SettingsField>
+          />
+        </CzField>
 
-        <SettingsField
-          v-slot="{ id, describedBy, invalid }"
+        <CzField
+          v-slot="field"
           :label="$t('dashboard.settings.fields.modelName')"
-          :issues="issues.modelName"
+          :error="issueText(issues.modelName)"
         >
-          <input
-            :id="id"
+          <CzInput
+            v-bind="field"
             v-model="form.modelName"
-            class="input-field w-full mono"
+            class="font-mono"
             type="text"
             autocomplete="off"
             spellcheck="false"
             :placeholder="$t('dashboard.settings.placeholders.modelName')"
             :disabled="saving"
-            :aria-invalid="invalid || undefined"
-            :aria-describedby="describedBy"
             name="modelName"
           />
-        </SettingsField>
+        </CzField>
       </template>
     </div>
 
@@ -190,79 +142,54 @@
       {{ $t('dashboard.settings.sections.runner') }}
     </h2>
     <div class="grid gap-4 p-4 md:grid-cols-2">
-      <SettingsField
-        class="md:col-span-2"
-        group
-        :label="$t('dashboard.settings.fields.runnerSource')"
-        :hint="$t('dashboard.settings.hints.runner')"
-        :issues="issues.runnerSource"
-      >
-        <div class="flex flex-col gap-1 sm:flex-row sm:gap-5">
-          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
-            <input
-              v-model="form.runnerSource"
-              class="h-4 w-4"
-              type="radio"
-              name="runnerSource"
-              value="repository"
-              :disabled="saving"
-            />
-            {{ $t('dashboard.settings.choices.runnerRepository') }}
-          </label>
-          <label class="h-8.5 inline-flex cursor-pointer items-center gap-2 text-xs text-ink">
-            <input
-              v-model="form.runnerSource"
-              class="h-4 w-4"
-              type="radio"
-              name="runnerSource"
-              value="container"
-              :disabled="saving"
-            />
-            {{ $t('dashboard.settings.choices.runnerContainer') }}
-          </label>
-        </div>
-      </SettingsField>
+      <div class="md:col-span-2">
+        <CzField
+          v-slot="field"
+          :label="$t('dashboard.settings.fields.runnerSource')"
+          :hint="$t('dashboard.settings.hints.runner')"
+          :error="issueText(issues.runnerSource)"
+        >
+          <CzSelect
+            v-bind="field"
+            v-model="form.runnerSource"
+            :options="runnerSourceOptions"
+            :disabled="saving"
+          />
+        </CzField>
+      </div>
 
       <template v-if="form.runnerSource === 'container'">
-        <SettingsField
-          v-slot="{ id, describedBy, invalid }"
+        <CzField
+          v-slot="field"
           :label="$t('dashboard.settings.fields.engine')"
-          :issues="issues.runnerEngine"
+          :error="issueText(issues.runnerEngine)"
         >
-          <select
-            :id="id"
+          <CzSelect
+            v-bind="field"
             v-model="form.runnerEngine"
-            class="input-field w-full mono"
+            class="font-mono"
+            :options="engineOptions"
             :disabled="saving"
-            :aria-invalid="invalid || undefined"
-            :aria-describedby="describedBy"
-            name="runnerEngine"
-          >
-            <option v-for="engine in CONTAINER_ENGINES" :key="engine" :value="engine">
-              {{ engine }}
-            </option>
-          </select>
-        </SettingsField>
+          />
+        </CzField>
 
-        <SettingsField
-          v-slot="{ id, describedBy, invalid }"
+        <CzField
+          v-slot="field"
           :label="$t('dashboard.settings.fields.image')"
-          :issues="issues.runnerImage"
+          :error="issueText(issues.runnerImage)"
         >
-          <input
-            :id="id"
+          <CzInput
+            v-bind="field"
             v-model="form.runnerImage"
-            class="input-field w-full mono"
+            class="font-mono"
             type="text"
             autocomplete="off"
             spellcheck="false"
             :placeholder="$t('dashboard.settings.placeholders.image')"
             :disabled="saving"
-            :aria-invalid="invalid || undefined"
-            :aria-describedby="describedBy"
             name="runnerImage"
           />
-        </SettingsField>
+        </CzField>
       </template>
     </div>
 
@@ -284,18 +211,33 @@ import type { SettingsView } from '@code-zero/api';
 import type { SettingsSaver } from '../composables/useDeploymentSettingsForm';
 import {
   CONTAINER_ENGINES,
-  isRequiredMode,
   MODEL_PROVIDERS,
   NETWORK_POLICIES,
   RUN_MODES,
   type SelfHostedSettingsView,
 } from '../utils/form';
-import { MODE_LABEL_KEYS, NETWORK_LABEL_KEYS } from '../utils/labels';
+import { NETWORK_LABEL_KEYS } from '../utils/labels';
 
 const props = defineProps<{ view: SelfHostedSettingsView; save: SettingsSaver }>();
 const emit = defineEmits<{ saved: [view: SettingsView] }>();
 
+const { t } = useI18n();
+const issueText = useIssueText();
 const bounds = computed(() => props.view.bounds);
+
+const networkOptions = computed(() =>
+  NETWORK_POLICIES.map((value) => ({ value, label: t(NETWORK_LABEL_KEYS[value]) })),
+);
+const providerOptions = MODEL_PROVIDERS.map((value) => ({ value, label: value }));
+const engineOptions = CONTAINER_ENGINES.map((value) => ({ value, label: value }));
+const modelSourceOptions = computed(() => [
+  { value: 'repository' as const, label: t('dashboard.settings.choices.modelRepository') },
+  { value: 'deployment' as const, label: t('dashboard.settings.choices.modelDeployment') },
+]);
+const runnerSourceOptions = computed(() => [
+  { value: 'repository' as const, label: t('dashboard.settings.choices.runnerRepository') },
+  { value: 'container' as const, label: t('dashboard.settings.choices.runnerContainer') },
+]);
 
 const { form, issues, error, dirty, saving, saved, submit, reset } = useDeploymentSettingsForm(
   () => props.view,

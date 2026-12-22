@@ -15,15 +15,10 @@
       </template>
     </div>
     <div class="flex shrink-0 items-center gap-2">
-      <button
-        class="btn-subtle px-3"
-        type="button"
-        :disabled="saving || !dirty"
-        @click="emit('reset')"
-      >
+      <CzButton class="max-md:h-11" :disabled="saving || !dirty" @click="emit('reset')">
         {{ $t('dashboard.settings.form.reset') }}
-      </button>
-      <button class="btn-primary gap-2 px-3" type="submit" :disabled="saving">
+      </CzButton>
+      <CzButton class="max-md:h-11" type="submit" variant="primary" :loading="saving">
         <Icon
           aria-hidden="true"
           class="h-3.5 w-3.5"
@@ -31,7 +26,7 @@
           :name="saving ? 'lucide:loader-circle' : 'lucide:save'"
         />
         {{ saving ? $t('dashboard.settings.form.saving') : saveLabel }}
-      </button>
+      </CzButton>
     </div>
   </div>
 </template>

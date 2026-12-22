@@ -9,21 +9,11 @@
         {{ $t('dashboard.settings.export.unavailable') }}
       </p>
       <div class="mt-3 flex flex-wrap gap-2">
-        <button
-          class="btn-subtle gap-2 px-3"
-          type="button"
-          :disabled="!available || pending"
-          @click="download"
-        >
+        <CzButton class="max-md:h-11" :disabled="!available || pending" @click="download">
           <Icon aria-hidden="true" class="h-3.5 w-3.5" name="lucide:download" />
           {{ $t('dashboard.settings.export.download') }}
-        </button>
-        <button
-          class="btn-subtle gap-2 px-3"
-          type="button"
-          :disabled="!available || pending"
-          @click="copy"
-        >
+        </CzButton>
+        <CzButton class="max-md:h-11" :disabled="!available || pending" @click="copy">
           <Icon
             aria-hidden="true"
             class="h-3.5 w-3.5"
@@ -32,7 +22,7 @@
           {{
             copied ? $t('dashboard.settings.export.copied') : $t('dashboard.settings.export.copy')
           }}
-        </button>
+        </CzButton>
       </div>
       <p v-if="error || copyFailed" class="m-0 mt-2 text-xs text-danger" role="alert">
         {{

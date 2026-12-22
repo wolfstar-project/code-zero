@@ -1,7 +1,10 @@
 <template>
   <div v-if="layout === 'inline'" class="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1">
     <slot v-bind="{ id, describedBy, invalid }" />
-    <label :for="id" class="text-xs text-ink">{{ label }}</label>
+    <!-- On a phone the label is part of the touch target of the small control beside it. -->
+    <label :for="id" class="text-xs text-ink max-md:min-h-11 max-md:flex max-md:items-center">
+      {{ label }}
+    </label>
     <p v-if="hint" :id="hintId" class="col-start-2 m-0 text-xs text-muted">{{ hint }}</p>
     <p v-if="error" :id="errorId" class="col-start-2 m-0 text-xs text-danger">{{ error }}</p>
   </div>

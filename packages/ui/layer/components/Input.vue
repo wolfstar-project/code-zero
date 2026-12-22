@@ -9,7 +9,7 @@
   />
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="Value extends string | number = string">
 const {
   id,
   describedBy,
@@ -23,5 +23,6 @@ const {
   invalid?: boolean;
 }>();
 
-const model = defineModel<string>();
+/** A `type="number"` input gives a number, and text while it cannot cast the value. */
+const model = defineModel<Value>();
 </script>

@@ -3,12 +3,14 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { seedDashboard, type DashboardScenario } from './fixtures/dashboard.js';
+import { seedSettings } from './fixtures/settings.js';
 import { mockAuthSession, test } from './test-utils.js';
 
 /**
  * Screenshots for pull request evidence, written to `EVIDENCE_DIR` as `<route>-<width>.png`.
  *
  * Runs only when `EVIDENCE_DIR` is set. `EVIDENCE_ROUTES` is a comma list (default `/`) and
+ * `EVIDENCE_SETTINGS` is the deployment settings view, `cloud` (default) or `self-hosted`.
  * `EVIDENCE_SCENARIO` is `busy`, `empty` or `member` (default `busy`). `EVIDENCE_SCHEME=dark`
  * captures the dark scheme and adds a `-dark` suffix to the file names. The files never belong in
  * the repository: point `EVIDENCE_DIR` at the session scratchpad.
@@ -79,6 +81,10 @@ test.describe('Evidence', () => {
           );
         await mockAuthSession(page, true);
         await seedDashboard(page, scenario, {}, OTHER_MEMBERS);
+        await seedSettings(
+          page,
+          process.env.EVIDENCE_SETTINGS === 'self-hosted' ? 'self-hosted' : 'cloud',
+        );
         await page.setViewportSize({ width, height });
         // Reduced motion, so a screenshot never catches a menu or a drawer mid fade.
         await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });

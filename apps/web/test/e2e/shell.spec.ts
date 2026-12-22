@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { seedDashboard } from './fixtures/dashboard.js';
+import { seedSettings } from './fixtures/settings.js';
 import { expect, mockAuthSession, test } from './test-utils.js';
 
 const PAGES = [
@@ -225,6 +226,34 @@ test.describe('Shell routes', () => {
       const tab = page.getByRole('tab', { name: 'Deployment' });
       const box = await tab.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    });
+
+    test('keeps the Deployment form inside the page with 44 px controls', async ({
+      page,
+      goto,
+    }) => {
+      await mockAuthSession(page, true);
+      await seedSettings(page, 'self-hosted');
+      await goto('/organization/deployment', { waitUntil: 'networkidle' });
+
+      const save = page.getByRole('button', { name: 'Save settings' });
+      const overflow = await save.evaluate((element) => {
+        const main = element.closest('main');
+        return main ? main.scrollWidth - main.clientWidth : Number.NaN;
+      });
+      expect(overflow).toBe(0);
+      // A switch is small: its label beside it takes the tap, so the label is the target.
+      for (const target of [
+        page.getByRole('button', { name: 'Refresh' }),
+        page.getByLabel('Max concurrent tasks'),
+        page.getByLabel('Max network access'),
+        page.locator('label', { hasText: 'Suggest' }),
+        page.getByRole('button', { name: 'Discard changes' }),
+        save,
+        page.getByRole('button', { name: 'Download config.yml' }),
+      ]) {
+        expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      }
     });
 
     test('gives the user settings close button, inputs and selects a 44 px target', async ({
