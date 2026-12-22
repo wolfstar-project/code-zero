@@ -19,10 +19,5 @@ export default defineCodeZeroUno({
     // marketing site's primary action, at the Dashboard's density.
     ['btn-primary', 'btn rounded-md border-ink bg-ink text-canvas hover:bg-ink/88'],
     ['btn-link', 'text-xs text-link'],
-    // A small tag for a value that is one of a few: a mode, a source, an edition.
-    [
-      'chip',
-      'h-6 inline-flex items-center gap-1.5 rounded-md border border-line bg-raised px-2 text-3xs text-ink font-650',
-    ],
   ],
 });

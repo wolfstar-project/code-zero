@@ -8,6 +8,8 @@ import { nextTick, shallowRef } from 'vue';
 
 import SettingsPage from '~/pages/(dashboard)/organization/deployment.vue';
 
+import { labelled } from '../helpers/labelled';
+
 /**
  * The page renders whatever `settings.get` described, and nothing it decided for itself: which
  * edition, which source, and who may edit are the server's answers. These specs replace the read
@@ -108,7 +110,7 @@ describe('deployment settings page', () => {
     expect(wrapper.text()).toContain('60 min');
     // Read-only means no control that could even look like it saves something.
     expect(wrapper.find('form').exists()).toBe(false);
-    expect(wrapper.findAll('input')).toHaveLength(0);
+    expect(wrapper.findAll('input, [role="switch"], [role="combobox"]')).toHaveLength(0);
     expect(wrapper.text()).toContain('Download config.yml');
   });
 
@@ -143,12 +145,11 @@ describe('deployment settings page', () => {
 
     expect(wrapper.text()).toContain('Plan limits');
     expect(wrapper.find('form').exists()).toBe(true);
-    expect(wrapper.find('input[name="maxConcurrentTasks"]').attributes('placeholder')).toBe(
-      'Plan: 4',
-    );
+    expect(labelled(wrapper, 'Max concurrent tasks').attributes('placeholder')).toBe('Plan: 4');
     // The service's own wiring is never a control on the cloud.
-    expect(wrapper.find('select[name="modelProvider"]').exists()).toBe(false);
-    expect(wrapper.find('input[name="runnerImage"]').exists()).toBe(false);
+    const labels = wrapper.findAll('label').map((label) => label.text());
+    expect(labels).not.toContain('Provider');
+    expect(labels).not.toContain('Image');
   });
 
   it('shows a member the limits without any control to change them', async () => {
@@ -157,7 +158,7 @@ describe('deployment settings page', () => {
     const wrapper = await mountSuspended(SettingsPage);
 
     expect(wrapper.find('form').exists()).toBe(false);
-    expect(wrapper.findAll('input')).toHaveLength(0);
+    expect(wrapper.findAll('input, [role="switch"], [role="combobox"]')).toHaveLength(0);
     expect(wrapper.text()).toContain(
       'Only an organization owner or admin can change these limits.',
     );

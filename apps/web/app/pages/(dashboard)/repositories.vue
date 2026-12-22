@@ -117,11 +117,10 @@ import { useNow } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { repositoryErrorKey, type RepositoryErrorKey } from '~~/modules/repositories/utils/errors';
 import { repositoryRows, type RepositoryRow } from '~~/modules/repositories/utils/rows';
+import { SETUP_GUIDE_URL } from '~~/modules/repositories/utils/setup-guide';
 
 /** The id of the visible text that says why the controls are disabled. */
 const MANAGER_NOTE_ID = 'repositories-manager-only';
-/** Where the deployment guide explains the GitHub App and the CLI path. */
-const SETUP_GUIDE_URL = 'https://docs.code-zero.dev/guide/deployment';
 // Spelled out rather than interpolated, so `i18n:report` can verify the keys exist.
 const ERROR_MESSAGE_KEYS: Readonly<Record<RepositoryErrorKey, string>> = {
   unreachable: 'organizations.repositories.errors.unreachable',

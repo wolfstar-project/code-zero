@@ -1,19 +1,14 @@
 <template>
   <div class="p-4 sm:p-6">
     <div class="mb-4 flex justify-end">
-      <button
-        class="btn-subtle gap-2 px-3 max-sm:h-11 max-sm:w-11 max-sm:px-0"
-        type="button"
-        :disabled="pending"
-        @click="refresh"
-      >
+      <CzButton class="max-md:h-11 max-md:w-11 max-md:px-0" :disabled="pending" @click="refresh">
         <Icon
           aria-hidden="true"
-          class="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4"
+          class="h-3.5 w-3.5 max-md:h-4 max-md:w-4"
           name="lucide:refresh-cw"
         />
-        <span class="max-sm:sr-only">{{ $t('common.actions.refresh') }}</span>
-      </button>
+        <span class="max-md:sr-only">{{ $t('common.actions.refresh') }}</span>
+      </CzButton>
     </div>
     <SettingsState
       v-if="!view && (pending || !error)"
@@ -114,7 +109,7 @@ import { endsChord, useShortcutsDialog } from '~~/modules/shared/composables/use
 // The typed client lives on the Nuxt app; the composables take the one call they need rather than
 // the app instance, so they stay drivable from a plain unit test.
 const { $orpc } = useNuxtApp();
-const { view, pending, error, refresh, replace } = useSettings(() => $orpc.settings.get());
+const { view, pending, error, refresh, replace } = useSettings(useSettingsReader());
 const dialogOpen = useShortcutsDialog();
 const planTitleId = useId();
 

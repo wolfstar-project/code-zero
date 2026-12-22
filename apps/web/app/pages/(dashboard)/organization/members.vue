@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto max-w-4xl w-full p-4 sm:p-6">
+  <div class="max-w-4xl w-full p-4 sm:p-6">
     <p class="m-0 text-xs text-muted">{{ $t('organizations.subtitle') }}</p>
 
     <p v-if="error" class="m-0 mt-4 border border-line bg-raised p-3 text-xs text-ink" role="alert">
@@ -7,13 +7,18 @@
     </p>
 
     <template v-if="activeOrganization">
+      <!-- Keyed by the Organization: nothing typed, asked or reported for one outlives a
+           switch. -->
       <div class="mt-8">
-        <OrganizationsMemberList />
+        <OrganizationsMemberList
+          :key="activeOrganization.id"
+          :invitable="capabilities.organizationInvitations"
+        />
       </div>
       <!-- Organization invitations travel through enrollment invites, so the form is offered only
            where the deployment serves them; the server refuses them everywhere else regardless. -->
       <div v-if="capabilities.organizationInvitations" class="mt-8">
-        <OrganizationsInviteForm />
+        <OrganizationsInviteForm :key="activeOrganization.id" />
       </div>
     </template>
 

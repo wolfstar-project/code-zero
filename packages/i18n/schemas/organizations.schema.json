@@ -25,7 +25,25 @@
             "members": {
               "type": "string"
             },
+            "installations": {
+              "type": "string"
+            },
             "deployment": {
+              "type": "string"
+            },
+            "billing": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "billing": {
+          "type": "object",
+          "properties": {
+            "none": {
+              "type": "string"
+            },
+            "devOnly": {
               "type": "string"
             }
           },
@@ -39,6 +57,24 @@
             },
             "slug": {
               "type": "string"
+            },
+            "save": {
+              "type": "string"
+            },
+            "saved": {
+              "type": "string"
+            },
+            "managerOnly": {
+              "type": "string"
+            },
+            "nameRequired": {
+              "type": "string"
+            },
+            "slugFormat": {
+              "type": "string"
+            },
+            "slugTaken": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -49,6 +85,9 @@
         "roles": {
           "type": "object",
           "properties": {
+            "owner": {
+              "type": "string"
+            },
             "member": {
               "type": "string"
             },
@@ -80,6 +119,42 @@
               "type": "string"
             },
             "remove": {
+              "type": "string"
+            },
+            "managerOnly": {
+              "type": "string"
+            },
+            "roleLabel": {
+              "type": "string"
+            },
+            "removeLabel": {
+              "type": "string"
+            },
+            "removeDialog": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "confirm": {
+                  "type": "string"
+                },
+                "cancel": {
+                  "type": "string"
+                },
+                "close": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "loading": {
+              "type": "string"
+            },
+            "loadFailed": {
               "type": "string"
             }
           },
@@ -401,6 +476,105 @@
               "additionalProperties": false
             },
             "loading": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "invitations": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "empty": {
+              "type": "string"
+            },
+            "cancel": {
+              "type": "string"
+            },
+            "cancelLabel": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "installations": {
+          "type": "object",
+          "properties": {
+            "install": {
+              "type": "string"
+            },
+            "installReason": {
+              "type": "string"
+            },
+            "chooseReason": {
+              "type": "string"
+            },
+            "suspendedReason": {
+              "type": "string"
+            },
+            "show": {
+              "type": "string"
+            },
+            "count": {
+              "type": "string"
+            },
+            "chosenCount": {
+              "type": "string"
+            },
+            "noneChosen": {
+              "type": "string"
+            },
+            "loading": {
+              "type": "string"
+            },
+            "emptyTitle": {
+              "type": "string"
+            },
+            "emptyBody": {
+              "type": "string"
+            },
+            "columns": {
+              "type": "object",
+              "properties": {
+                "account": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "repositories": {
+                  "type": "string"
+                },
+                "actions": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "errors": {
+              "type": "object",
+              "properties": {
+                "loadFailed": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "roleStatus": {
+          "type": "object",
+          "properties": {
+            "loading": {
+              "type": "string"
+            },
+            "failed": {
               "type": "string"
             }
           },

@@ -3,6 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { seedDashboard, type DashboardScenario } from './fixtures/dashboard.js';
+import { seedSettings, type SettingsScenario } from './fixtures/settings.js';
 import { mockAuthSession, test } from './test-utils.js';
 
 /**
@@ -12,6 +13,8 @@ import { mockAuthSession, test } from './test-utils.js';
  * `EVIDENCE_SCENARIO` is `busy`, `empty` or `member` (default `busy`). `EVIDENCE_SCHEME=dark`
  * captures the dark scheme and adds a `-dark` suffix to the file names. The files never belong in
  * the repository: point `EVIDENCE_DIR` at the session scratchpad.
+ *
+ * `EVIDENCE_SETTINGS` picks the deployment settings view, `cloud` (default) or `self-hosted`.
  *
  * Two projects run this spec, each against its own server (see `playwright.config.ts`). A route
  * is captured by exactly one of them, so a run never overwrites its own files:
@@ -25,8 +28,19 @@ import { mockAuthSession, test } from './test-utils.js';
  *     --project=organizations test/e2e/evidence.spec.ts
  */
 /** The routes that need Organizations and the installation service on. */
-const ORGANIZATION_ROUTES: ReadonlySet<string> = new Set(['/repositories']);
+const ORGANIZATION_ROUTES: ReadonlySet<string> = new Set([
+  '/repositories',
+  '/organization/general',
+  '/organization/members',
+  '/organization/installations',
+]);
 const ORGANIZATIONS_PROJECT = 'organizations';
+/** Members beside the signed-in one, so the Members page shows each role. */
+const OTHER_MEMBERS = [
+  { id: 'member-mara', role: 'owner', name: 'Mara Okafor', email: 'mara@acme.example' },
+  { id: 'member-lin', role: 'member', name: 'Lin Zhang', email: 'lin.zhang@northwind.example' },
+  { id: 'member-ivo', role: 'admin', name: 'Ivo Brandt', email: 'ivo@acme.example' },
+];
 const evidenceDir = process.env.EVIDENCE_DIR;
 const routes = (process.env.EVIDENCE_ROUTES ?? '/')
   .split(',')
@@ -35,6 +49,10 @@ const routes = (process.env.EVIDENCE_ROUTES ?? '/')
 const scenarios: readonly DashboardScenario[] = ['busy', 'empty', 'member'];
 const requestedScenario = process.env.EVIDENCE_SCENARIO ?? 'busy';
 const scenario = scenarios.find((candidate) => candidate === requestedScenario);
+
+const settingsScenarios: readonly SettingsScenario[] = ['cloud', 'self-hosted'];
+const requestedSettings = process.env.EVIDENCE_SETTINGS ?? 'cloud';
+const settings = settingsScenarios.find((candidate) => candidate === requestedSettings);
 
 const scheme = process.env.EVIDENCE_SCHEME === 'dark' ? 'dark' : 'light';
 const suffix = scheme === 'dark' ? '-dark' : '';
@@ -66,8 +84,13 @@ test.describe('Evidence', () => {
           throw new Error(
             `EVIDENCE_SCENARIO must be one of ${scenarios.join(', ')}; got "${requestedScenario}"`,
           );
+        if (settings === undefined)
+          throw new Error(
+            `EVIDENCE_SETTINGS must be one of ${settingsScenarios.join(', ')}; got "${requestedSettings}"`,
+          );
         await mockAuthSession(page, true);
-        await seedDashboard(page, scenario);
+        await seedDashboard(page, scenario, {}, OTHER_MEMBERS);
+        await seedSettings(page, settings);
         await page.setViewportSize({ width, height });
         // Reduced motion, so a screenshot never catches a menu or a drawer mid fade.
         await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });

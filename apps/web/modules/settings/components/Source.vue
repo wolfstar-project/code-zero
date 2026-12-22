@@ -9,7 +9,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <dt class="label-upper">{{ $t('dashboard.settings.source.edition') }}</dt>
         <dd class="m-0">
-          <span class="chip">
+          <span class="mono text-ink">
             {{
               view.edition === 'cloud'
                 ? $t('dashboard.settings.source.editions.cloud')
@@ -23,7 +23,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <dt class="label-upper">{{ $t('dashboard.settings.source.source') }}</dt>
           <dd class="m-0">
-            <span class="chip" :class="view.source === 'dashboard' ? 'border-ink' : ''">
+            <span class="flex items-center gap-1.5 mono text-ink">
               <Icon
                 aria-hidden="true"
                 class="h-3 w-3"

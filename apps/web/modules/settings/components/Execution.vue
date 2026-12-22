@@ -12,8 +12,8 @@
     </div>
     <div>
       <dt class="label-upper">{{ $t('dashboard.settings.fields.allowedModes') }}</dt>
-      <dd class="m-0 mt-1 flex flex-wrap gap-1.5">
-        <span v-for="mode in execution.allowedModes" :key="mode" class="chip">
+      <dd class="m-0 mt-1 flex flex-wrap gap-x-3 gap-y-1">
+        <span v-for="mode in execution.allowedModes" :key="mode" class="mono text-ink">
           {{ $t(MODE_LABEL_KEYS[mode]) }}
         </span>
       </dd>

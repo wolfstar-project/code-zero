@@ -1,6 +1,7 @@
 <template>
   <SelectRoot v-model="model" :disabled="disabled">
     <SelectTrigger
+      v-bind="$attrs"
       :id="id"
       class="input-field w-full inline-flex max-md:h-11 items-center justify-between gap-2 text-start"
       :class="[invalid && 'border-danger', disabled && 'cursor-not-allowed opacity-60']"
@@ -36,7 +37,7 @@
             v-for="option in options"
             :key="option.value"
             :value="option.value"
-            class="h-8 flex cursor-default items-center justify-between gap-3 rounded-md px-2 text-xs text-ink outline-none data-[highlighted]:bg-canvas"
+            class="h-8 flex max-md:h-11 cursor-default items-center justify-between gap-3 rounded-md px-2 text-xs text-ink outline-none data-[highlighted]:bg-canvas"
           >
             <SelectItemText>{{ option.label }}</SelectItemText>
             <SelectItemIndicator>
@@ -58,7 +59,7 @@
   </SelectRoot>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="Value extends string = string">
 import {
   SelectContent,
   SelectIcon,
@@ -74,6 +75,9 @@ import {
 
 import { useOverlayMotion } from '../motion';
 
+// `SelectRoot` renders no element, so a class or an attribute belongs on the trigger.
+defineOptions({ inheritAttrs: false });
+
 const {
   options,
   placeholder,
@@ -82,7 +86,7 @@ const {
   invalid = false,
   disabled = false,
 } = defineProps<{
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: Value; label: string }[];
   /** Shown while no option is chosen. */
   placeholder?: string;
   /** From `CzField`: the id its label points at. */
@@ -95,6 +99,6 @@ const {
   disabled?: boolean;
 }>();
 
-const model = defineModel<string>();
+const model = defineModel<Value>();
 const animate = useOverlayMotion();
 </script>

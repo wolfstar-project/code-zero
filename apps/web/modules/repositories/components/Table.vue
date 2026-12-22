@@ -24,7 +24,7 @@
           class="shrink-0 text-3xs text-danger font-650"
           data-installation
         >
-          {{ $t(`organizations.repositories.installation.${row.installation}`) }}
+          {{ INSTALLATION_LABELS[row.installation]() }}
         </span>
         <!-- A state label takes the room of the age, so the name keeps its width. -->
         <time
@@ -94,7 +94,7 @@
         </template>
         <template #installation="{ row }">
           <span :class="row.installation === 'active' ? 'text-ok' : 'text-danger'">
-            {{ $t(`organizations.repositories.installation.${row.installation}`) }}
+            {{ INSTALLATION_LABELS[row.installation]() }}
           </span>
         </template>
         <template #actions="{ row }">
@@ -138,6 +138,13 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const age = useAge();
 const id = useId();
+
+// Literal `t()` calls: `i18n:report` sees a key only there.
+const INSTALLATION_LABELS = {
+  active: () => t('organizations.repositories.installation.active'),
+  suspended: () => t('organizations.repositories.installation.suspended'),
+  missing: () => t('organizations.repositories.installation.missing'),
+} satisfies Record<RepositoryRow['installation'], () => string>;
 
 // Mode values are never translated.
 const MODE_OPTIONS: readonly { value: Mode; label: Mode }[] = [

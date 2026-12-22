@@ -7,14 +7,27 @@
       "aria": "Sezioni dell'organizzazione",
       "general": "Generale",
       "members": "Membri",
-      "deployment": "Distribuzione"
+      "installations": "Installazioni",
+      "deployment": "Distribuzione",
+      "billing": "Fatturazione"
+    },
+    "billing": {
+      "none": "Code Zero non ha ancora la fatturazione.",
+      "devOnly": "Questa sezione è visibile solo sul server di sviluppo."
     },
     "general": {
       "name": "Nome",
-      "slug": "Slug"
+      "slug": "Slug",
+      "save": "Salva",
+      "saved": "Organizzazione salvata.",
+      "managerOnly": "Solo un proprietario o un amministratore può modificare questi valori.",
+      "nameRequired": "Inserisci un nome.",
+      "slugFormat": "Usa lettere minuscole, numeri e trattini.",
+      "slugTaken": "Un'altra organizzazione usa già questo slug."
     },
     "noneSelected": "Seleziona prima un'organizzazione.",
     "roles": {
+      "owner": "Proprietario",
       "member": "Membro",
       "admin": "Amministratore"
     },
@@ -25,7 +38,19 @@
       "email": "Email",
       "role": "Ruolo",
       "actions": "Azioni",
-      "remove": "Rimuovi"
+      "remove": "Rimuovi",
+      "managerOnly": "Solo un proprietario o un amministratore può cambiare i ruoli e rimuovere i membri.",
+      "roleLabel": "Ruolo di {name}",
+      "removeLabel": "Rimuovi {name}",
+      "removeDialog": {
+        "title": "Rimuovere {name}?",
+        "body": "Questo membro perde l'accesso all'organizzazione.",
+        "confirm": "Rimuovi",
+        "cancel": "Annulla",
+        "close": "Chiudi"
+      },
+      "loading": "Caricamento dei membri…",
+      "loadFailed": "I membri non sono stati caricati. Riprova."
     },
     "invite": {
       "title": "Invita un membro",
@@ -133,6 +158,39 @@
         "close": "Chiudi"
       },
       "loading": "Caricamento dei repository…"
+    },
+    "invitations": {
+      "title": "Inviti in sospeso",
+      "empty": "Nessun invito in sospeso.",
+      "cancel": "Annulla",
+      "cancelLabel": "Annulla l'invito per {email}"
+    },
+    "installations": {
+      "install": "Installa la GitHub App",
+      "installReason": "Chiedi a un proprietario o amministratore di installare la GitHub App",
+      "chooseReason": "Solo un proprietario o amministratore può scegliere i repository.",
+      "suspendedReason": "Per scegliere i repository di un'Installazione sospesa, riattivala su GitHub.",
+      "show": "Mostra i repository",
+      "count": "{n} repository|{n} repository",
+      "chosenCount": "{n} repository scelto|{n} repository scelti",
+      "noneChosen": "Nessun repository scelto.",
+      "loading": "Caricamento delle Installazioni…",
+      "emptyTitle": "Ancora nessuna Installazione",
+      "emptyBody": "Installa la GitHub App per scegliere i repository.",
+      "columns": {
+        "account": "Account",
+        "status": "Stato",
+        "repositories": "Repository",
+        "actions": "Azioni"
+      },
+      "errors": {
+        "loadFailed": "Le Installazioni non sono state caricate. Riprova.",
+        "start": "L'Installazione non è iniziata. Riprova."
+      }
+    },
+    "roleStatus": {
+      "loading": "Caricamento del tuo ruolo…",
+      "failed": "Il tuo ruolo non è stato caricato."
     }
   }
 }

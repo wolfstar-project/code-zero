@@ -1,5 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { useQueryClient } from '@tanstack/vue-query';
+import { flushPromises } from '@vue/test-utils';
 import { clearNuxtState } from 'nuxt/app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
@@ -13,6 +14,7 @@ const list = vi.fn<() => Promise<{ data: unknown[] }>>();
 const setActive = vi.fn<(input: { organizationId: string }) => Promise<{ data: unknown }>>();
 const listMembers = vi.fn<() => Promise<{ data: { members: unknown[] } }>>();
 const getActiveMember = vi.fn<() => Promise<{ data: { role: string } }>>();
+const update = vi.fn<() => Promise<{ data: unknown; error: null }>>();
 
 const session = vi.hoisted(() => ({ activeOrganizationId: null as string | null }));
 
@@ -21,7 +23,7 @@ mockNuxtImport('useUserSession', () => () => ({
 }));
 
 mockNuxtImport('useAuthClient', () => () => ({
-  organization: { list, setActive, listMembers, getActiveMember },
+  organization: { list, setActive, listMembers, getActiveMember, update },
 }));
 
 const OVERVIEW_KEY = ['dashboard', 'overview'];
@@ -111,5 +113,59 @@ describe('useOrganizations', () => {
     await organizations.refresh();
 
     expect(organizations.activeMember.value?.role).toBe('owner');
+  });
+
+  it('reads the list once when the sidebar and a page ask together', async () => {
+    const { organizations } = await mountHost();
+
+    await Promise.all([organizations.refresh(), organizations.refresh()]);
+
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(setActive).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the Members of the previous Organization before the new ones arrive', async () => {
+    listMembers.mockResolvedValueOnce({ data: { members: [{ id: 'm1' }] } });
+    const { organizations } = await mountHost();
+    await organizations.refresh();
+    expect(organizations.members.value).toHaveLength(1);
+
+    listMembers.mockReturnValue(new Promise(() => {}));
+    getActiveMember.mockReturnValue(new Promise(() => {}));
+    void organizations.setActive(NORTHWIND.id);
+    await flushPromises();
+
+    expect(organizations.members.value).toEqual([]);
+    expect(organizations.activeMember.value).toBeNull();
+  });
+
+  it('stays on the Organization switched to while a save of the previous one answers', async () => {
+    const save = Promise.withResolvers<{ data: unknown; error: null }>();
+    update.mockReturnValue(save.promise);
+    const { organizations } = await mountHost();
+    await organizations.refresh();
+
+    const saving = organizations.update({ name: 'Acme Labs', slug: 'acme' });
+    await organizations.setActive(NORTHWIND.id);
+    save.resolve({ data: ACME, error: null });
+    await saving;
+
+    expect(organizations.activeOrganization.value?.id).toBe(NORTHWIND.id);
+  });
+
+  it('drops a role that answers after a switch', async () => {
+    const late = Promise.withResolvers<{ data: { role: string } }>();
+    const { organizations } = await mountHost();
+    await organizations.refresh();
+    getActiveMember
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValue({ data: { role: 'member' } });
+
+    const reading = organizations.refreshActiveMember();
+    await organizations.setActive(NORTHWIND.id);
+    late.resolve({ data: { role: 'owner' } });
+    await reading;
+
+    expect(organizations.activeMember.value?.role).toBe('member');
   });
 });

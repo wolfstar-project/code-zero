@@ -121,7 +121,7 @@ borders and solid ink actions.
 - Each app defines its own `btn`, `btn-primary` and `btn-link` shortcuts at its density.
 - An app may refine a shared shortcut for its density. It keeps the shared colours and radius.
 - Shared shortcuts: `panel`, `mono`, `btn-subtle`, `btn-icon`, `input-field`.
-- Dashboard shortcuts: `section-title`, `label-upper`, `btn`, `btn-primary`, `btn-link`, `chip`.
+- Dashboard shortcuts: `section-title`, `label-upper`, `btn`, `btn-primary`, `btn-link`.
 - Marketing shortcuts: `shell`, `section-y`, `card`, `eyebrow`, `lede`, `btn`, `btn-primary`,
   `btn-icon`, `input-field`, `btn-link`.
 - `label-upper` keeps its old name. It renders text as written, never in uppercase.

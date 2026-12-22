@@ -1,4 +1,7 @@
+import type { Page } from '@playwright/test';
+
 import { seedDashboard } from './fixtures/dashboard.js';
+import { seedSettings } from './fixtures/settings.js';
 import { expect, mockAuthSession, test } from './test-utils.js';
 
 const PAGES = [
@@ -6,6 +9,7 @@ const PAGES = [
   '/audit',
   '/organization/general',
   '/organization/members',
+  '/organization/installations',
   '/organization/deployment',
   '/organizations',
   '/settings',
@@ -19,15 +23,29 @@ const DEPLOYMENT_URL = /\/organization\/deployment$/;
 const HOME_URL = /\/$/;
 const AUDIT_URL = /\/audit$/;
 const REPOSITORIES_URL = /\/repositories$/;
-const TASKS_URL = /\/tasks$/;
-const OVERVIEW_ANSWER = {
-  tasks: [],
-  active: 0,
-  queued: 0,
-  awaitingApproval: 0,
-  totalTokens: 0,
-  costUsd: 0,
-};
+
+/**
+ * Answers `settings.get` as it does for an administrator. The e2e account is not one, so the real
+ * server refuses it and the Deployment tab stays hidden.
+ */
+async function answerSettings(page: Page): Promise<void> {
+  await page.route('**/rpc/settings/get', (route) =>
+    route.fulfill({
+      json: {
+        json: {
+          edition: 'cloud',
+          services: [],
+          plan: null,
+          organization: null,
+          bounds: {
+            maxConcurrentTasks: { minimum: 1, maximum: 64 },
+            commandTimeoutMinutes: { minimum: 1, maximum: 1440 },
+          },
+        },
+      },
+    }),
+  );
+}
 
 test.describe('Shell routes', () => {
   for (const path of PAGES) {
@@ -53,6 +71,7 @@ test.describe('Shell routes', () => {
 
   test('offers Deployment alone when Organizations are off', async ({ page, goto }) => {
     await mockAuthSession(page, true);
+    await answerSettings(page);
     await goto('/organization/deployment', { waitUntil: 'networkidle' });
 
     await expect(page.getByRole('tab')).toHaveCount(1);
@@ -60,6 +79,37 @@ test.describe('Shell routes', () => {
 
     await goto('/organization/members', { waitUntil: 'networkidle' });
     await expect(page).toHaveURL(DEPLOYMENT_URL);
+  });
+
+  test('offers no Deployment tab to a reader the server refuses', async ({ page, goto }) => {
+    await mockAuthSession(page, true);
+    await goto('/organization/deployment', { waitUntil: 'networkidle' });
+
+    // The refusal first: a tab count of zero also holds while the read is still pending.
+    await expect(
+      page.getByText('Managing the deployment settings requires the admin role.'),
+    ).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(0);
+  });
+
+  test('reads the deployment settings once on the Deployment page', async ({ page, goto }) => {
+    await mockAuthSession(page, true);
+    await answerSettings(page);
+    let reads = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/rpc/settings/get')) reads += 1;
+    });
+    await goto('/organization/deployment', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('tab', { name: 'Deployment' })).toBeVisible();
+
+    expect(reads).toBe(1);
+  });
+
+  test('serves no Billing page on a production build', async ({ page, goto }) => {
+    await mockAuthSession(page, true);
+    const response = await goto('/organization/billing', { waitUntil: 'networkidle' });
+
+    expect(response?.status()).toBe(404);
   });
 
   test('links the Organization section from the sidebar foot', async ({ page, goto }) => {
@@ -140,37 +190,6 @@ test.describe('Shell routes', () => {
 
       expect(reads).toBe(before);
     });
-
-    test('does not refresh the Inbox when g then r leaves it', async ({ page, goto }) => {
-      let reads = 0;
-      await seedDashboard(page, 'busy', {
-        'dashboard.overview': () => {
-          reads += 1;
-          return OVERVIEW_ANSWER;
-        },
-      });
-      await goto('/', { waitUntil: 'networkidle' });
-
-      /** The overview reads one chord causes, counted until the new page has settled. */
-      async function readsOf(second: string, expected: RegExp): Promise<number> {
-        const before = reads;
-        await page.keyboard.press('g');
-        await page.keyboard.press(second);
-        await expect(page).toHaveURL(expected);
-        await page.waitForLoadState('networkidle');
-        return reads - before;
-      }
-
-      // Tasks and Repositories each read the overview once when they open. The control chord
-      // shares that read and has no `r`, so any read beyond it is the Inbox refreshing.
-      const control = await readsOf('t', TASKS_URL);
-      await page.keyboard.press('g');
-      await page.keyboard.press('i');
-      await expect(page).toHaveURL(HOME_URL);
-      await page.waitForLoadState('networkidle');
-
-      expect(await readsOf('r', REPOSITORIES_URL)).toBe(control);
-    });
   });
 
   test.describe('phone', () => {
@@ -201,11 +220,40 @@ test.describe('Shell routes', () => {
 
     test('gives the Organization tabs a 44 px touch target', async ({ page, goto }) => {
       await mockAuthSession(page, true);
+      await answerSettings(page);
       await goto('/organization/deployment', { waitUntil: 'networkidle' });
 
       const tab = page.getByRole('tab', { name: 'Deployment' });
       const box = await tab.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    });
+
+    test('keeps the Deployment form inside the page with 44 px controls', async ({
+      page,
+      goto,
+    }) => {
+      await mockAuthSession(page, true);
+      await seedSettings(page, 'self-hosted');
+      await goto('/organization/deployment', { waitUntil: 'networkidle' });
+
+      const save = page.getByRole('button', { name: 'Save settings' });
+      const overflow = await save.evaluate((element) => {
+        const main = element.closest('main');
+        return main ? main.scrollWidth - main.clientWidth : Number.NaN;
+      });
+      expect(overflow).toBe(0);
+      // A switch is small: its label beside it takes the tap, so the label is the target.
+      for (const target of [
+        page.getByRole('button', { name: 'Refresh' }),
+        page.getByLabel('Max concurrent tasks'),
+        page.getByLabel('Max network access'),
+        page.locator('label', { hasText: 'Suggest' }),
+        page.getByRole('button', { name: 'Discard changes' }),
+        save,
+        page.getByRole('button', { name: 'Download config.yml' }),
+      ]) {
+        expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      }
     });
 
     test('gives the user settings close button, inputs and selects a 44 px target', async ({

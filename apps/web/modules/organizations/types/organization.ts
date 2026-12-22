@@ -7,8 +7,8 @@
  */
 
 /**
- * Roles an invitation can grant. `owner` is not one of them: ownership is handed over by an owner
- * from the member list, never granted to an address by whoever holds the invite permission.
+ * Roles an invitation or the member list can grant. `owner` is not one of them: it is never granted
+ * to an address by whoever holds the invite permission, and no page grants it yet.
  */
 export const ORGANIZATION_ROLES = ['member', 'admin'] as const;
 
@@ -30,8 +30,21 @@ export interface OrganizationMember {
   };
 }
 
+/** A pending Invitation into the active Organization. */
+export interface OrganizationInvitation {
+  readonly id: string;
+  readonly email: string;
+  /** The role the Invitation grants. */
+  readonly role: string;
+}
+
+/** What saving the Organization's name and slug came to. */
+export type OrganizationUpdate = { _tag: 'Saved' } | { _tag: 'SlugTaken' } | { _tag: 'Failed' };
+
 /** The signed-in Member's own membership in the active Organization. */
 export interface ActiveMember {
+  /** The membership's id, which names the Member's own row in the list. */
+  readonly id: string;
   /** The stored role; several roles are comma-separated, as Better Auth stores them. */
   readonly role: string;
 }
