@@ -7,7 +7,13 @@
       "aria": "Sezioni dell'organizzazione",
       "general": "Generale",
       "members": "Membri",
-      "deployment": "Distribuzione"
+      "installations": "Installazioni",
+      "deployment": "Distribuzione",
+      "billing": "Fatturazione"
+    },
+    "billing": {
+      "none": "Code Zero non ha ancora la fatturazione.",
+      "devOnly": "Questa sezione è visibile solo sul server di sviluppo."
     },
     "general": {
       "name": "Nome",

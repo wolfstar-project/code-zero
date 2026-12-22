@@ -25,7 +25,25 @@
             "members": {
               "type": "string"
             },
+            "installations": {
+              "type": "string"
+            },
             "deployment": {
+              "type": "string"
+            },
+            "billing": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "billing": {
+          "type": "object",
+          "properties": {
+            "none": {
+              "type": "string"
+            },
+            "devOnly": {
               "type": "string"
             }
           },

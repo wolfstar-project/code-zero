@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { seedDashboard } from './fixtures/dashboard.js';
 import { expect, mockAuthSession, test } from './test-utils.js';
 
@@ -29,6 +31,29 @@ const OVERVIEW_ANSWER = {
   costUsd: 0,
 };
 
+/**
+ * Answers `settings.get` as it does for an administrator. The e2e account is not one, so the real
+ * server refuses it and the Deployment tab stays hidden.
+ */
+async function answerSettings(page: Page): Promise<void> {
+  await page.route('**/rpc/settings/get', (route) =>
+    route.fulfill({
+      json: {
+        json: {
+          edition: 'cloud',
+          services: [],
+          plan: null,
+          organization: null,
+          bounds: {
+            maxConcurrentTasks: { minimum: 1, maximum: 64 },
+            commandTimeoutMinutes: { minimum: 1, maximum: 1440 },
+          },
+        },
+      },
+    }),
+  );
+}
+
 test.describe('Shell routes', () => {
   for (const path of PAGES) {
     test(`sends a guest from ${path} to the sign-in page`, async ({ page, goto }) => {
@@ -53,6 +78,7 @@ test.describe('Shell routes', () => {
 
   test('offers Deployment alone when Organizations are off', async ({ page, goto }) => {
     await mockAuthSession(page, true);
+    await answerSettings(page);
     await goto('/organization/deployment', { waitUntil: 'networkidle' });
 
     await expect(page.getByRole('tab')).toHaveCount(1);
@@ -60,6 +86,20 @@ test.describe('Shell routes', () => {
 
     await goto('/organization/members', { waitUntil: 'networkidle' });
     await expect(page).toHaveURL(DEPLOYMENT_URL);
+  });
+
+  test('offers no Deployment tab to a reader the server refuses', async ({ page, goto }) => {
+    await mockAuthSession(page, true);
+    await goto('/organization/deployment', { waitUntil: 'networkidle' });
+
+    await expect(page.getByRole('tab')).toHaveCount(0);
+  });
+
+  test('serves no Billing page on a production build', async ({ page, goto }) => {
+    await mockAuthSession(page, true);
+    const response = await goto('/organization/billing', { waitUntil: 'networkidle' });
+
+    expect(response?.status()).toBe(404);
   });
 
   test('links the Organization section from the sidebar foot', async ({ page, goto }) => {
@@ -201,6 +241,7 @@ test.describe('Shell routes', () => {
 
     test('gives the Organization tabs a 44 px touch target', async ({ page, goto }) => {
       await mockAuthSession(page, true);
+      await answerSettings(page);
       await goto('/organization/deployment', { waitUntil: 'networkidle' });
 
       const tab = page.getByRole('tab', { name: 'Deployment' });

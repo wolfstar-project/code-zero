@@ -7,7 +7,13 @@
       "aria": "Organization sections",
       "general": "General",
       "members": "Members",
-      "deployment": "Deployment"
+      "installations": "Installations",
+      "deployment": "Deployment",
+      "billing": "Billing"
+    },
+    "billing": {
+      "none": "Code Zero has no billing yet.",
+      "devOnly": "This section shows only on the development server."
     },
     "general": {
       "name": "Name",

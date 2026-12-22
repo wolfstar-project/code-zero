@@ -25,7 +25,11 @@ import { mockAuthSession, test } from './test-utils.js';
  *     --project=organizations test/e2e/evidence.spec.ts
  */
 /** The routes that need Organizations and the installation service on. */
-const ORGANIZATION_ROUTES: ReadonlySet<string> = new Set(['/repositories']);
+const ORGANIZATION_ROUTES: ReadonlySet<string> = new Set([
+  '/repositories',
+  '/organization/general',
+  '/organization/members',
+]);
 const ORGANIZATIONS_PROJECT = 'organizations';
 const evidenceDir = process.env.EVIDENCE_DIR;
 const routes = (process.env.EVIDENCE_ROUTES ?? '/')

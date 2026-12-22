@@ -10,7 +10,7 @@ import { infraFromEnvironment } from '@code-zero/auth/config';
 import { defaultLocale, i18nLocalesFor, localeCookieName } from '@code-zero/i18n';
 import { defineNuxtConfig } from 'nuxt/config';
 
-import { designRoutes } from './config/design-route.js';
+import { designRoutes, organizationDevRoutes } from './config/design-route.js';
 import {
   viteHubPresetFromEnvironment,
   viteHubVercelEntryAlias,
@@ -96,11 +96,14 @@ export default defineNuxtConfig({
     '@onmax/nuxt-better-auth',
     '@nuxt/test-utils',
     '@nuxtjs/color-mode',
-    // The design page (`/_design`) exists only under `nuxt dev`. A production build never sees the
-    // route, so the page is neither bundled nor served. See `config/design-route.ts`.
+    // The design page (`/_design`) and the Organization's Billing section exist only under
+    // `nuxt dev`. A production build never sees the routes, so the pages are neither bundled nor
+    // served. See `config/design-route.ts`.
     (_options, nuxt) => {
       nuxt.hook('pages:extend', (pages) => {
         pages.push(...designRoutes(nuxt.options.dev));
+        const organization = pages.find((page) => page.path === '/organization');
+        organization?.children?.push(...organizationDevRoutes(nuxt.options.dev));
       });
     },
   ],
