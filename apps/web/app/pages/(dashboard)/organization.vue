@@ -76,6 +76,15 @@ watch(
   { immediate: true },
 );
 
+// One title for every section, named after its tab.
+useHead({
+  title: () => {
+    const current = sectionOf(route.path);
+    const name = current ? SECTION_LABELS[current]() : t('organizations.section.title');
+    return `${name} · Code Zero`;
+  },
+});
+
 const section = computed<string | undefined>({
   get: () => sectionOf(route.path),
   set: (next) => {

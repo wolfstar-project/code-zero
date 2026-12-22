@@ -109,4 +109,12 @@ describe('Organization section tabs', () => {
 
     expect(document.body.querySelector('[role="tablist"]')).toBeNull();
   });
+
+  it('names the section in the document title', async () => {
+    state.organizations = true;
+    state.path = '/organization/members';
+    await mountSuspended(OrganizationPage, mountOptions);
+
+    await vi.waitFor(() => expect(document.title).toBe('Members · Code Zero'));
+  });
 });

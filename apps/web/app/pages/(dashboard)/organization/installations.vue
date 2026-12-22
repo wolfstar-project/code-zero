@@ -39,7 +39,4 @@ const serviceOn = computed(
 onMounted(() => {
   if (serviceOn.value) void refresh();
 });
-
-const { t } = useI18n();
-useHead({ title: () => `${t('organizations.section.installations')} · Code Zero` });
 </script>
