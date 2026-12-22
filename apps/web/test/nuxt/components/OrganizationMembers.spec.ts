@@ -34,9 +34,9 @@ mockNuxtImport('useAuthClient', () => () => ({
 
 const mounted: { unmount: () => void }[] = [];
 
-async function mountList(role: string) {
+async function mountList(role: string, ownId = 'm1') {
   useState('organizations:active').value = ACME;
-  useState('organizations:active-member').value = { role };
+  useState('organizations:active-member').value = { id: ownId, role };
   const wrapper = await mountSuspended(OrganizationsMemberList, {
     props: { invitable: true },
     attachTo: document.body,
@@ -78,7 +78,6 @@ describe('Organization Members', () => {
 
   afterEach(() => {
     while (mounted.length > 0) mounted.pop()?.unmount();
-    document.body.innerHTML = '';
   });
 
   it('shows the name, email and translated role of each Member', async () => {
@@ -169,5 +168,45 @@ describe('Organization Members', () => {
     await flushPromises();
 
     expect(wrapper.find('form').exists()).toBe(true);
+  });
+
+  it('offers an owner no removal of their own row', async () => {
+    const owners = MEMBERS.map((row) => ({ ...row, role: 'owner' }));
+    listMembers.mockResolvedValue({ data: { members: owners }, error: null });
+    const wrapper = await mountList('owner', 'm2');
+
+    expect(rowOf(wrapper, 'lin@acme.dev').find('[aria-label="Remove Lin"]').exists()).toBe(false);
+    expect(rowOf(wrapper, 'mara@acme.dev').find('[aria-label="Remove Mara"]').exists()).toBe(true);
+  });
+
+  it('drops a row whose cancel failed because it is gone, and keeps the error', async () => {
+    revoke.mockResolvedValue({ data: null, error: { code: 'INVITE_NOT_FOUND' } });
+    const wrapper = await mountList('owner');
+    listInvites.mockResolvedValue({ data: { invites: [] }, error: null });
+
+    await wrapper.get('[aria-label="Cancel the Invitation for new@acme.dev"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain('new@acme.dev');
+    expect(useState('organizations:error').value).toBe('organizations.errors.generic');
+  });
+
+  it('does not say there is no Invitation when the read failed', async () => {
+    listInvites.mockResolvedValue({ data: null, error: { code: 'BOOM' } });
+
+    const wrapper = await mountList('owner');
+
+    expect(wrapper.text()).not.toContain('No pending Invitation.');
+    expect(useState('organizations:error').value).toBe('organizations.errors.generic');
+  });
+
+  it('keeps the invite button idle while another action runs', async () => {
+    useState('organizations:active').value = ACME;
+    useState('organizations:active-member').value = { role: 'owner' };
+    useState('organizations:pending').value = true;
+
+    const wrapper = await mountSuspended(OrganizationsInviteForm);
+
+    expect(wrapper.get('button[type="submit"]').text()).toBe('Send invitation');
   });
 });

@@ -14,6 +14,7 @@ const list = vi.fn<() => Promise<{ data: unknown[] }>>();
 const setActive = vi.fn<(input: { organizationId: string }) => Promise<{ data: unknown }>>();
 const listMembers = vi.fn<() => Promise<{ data: { members: unknown[] } }>>();
 const getActiveMember = vi.fn<() => Promise<{ data: { role: string } }>>();
+const update = vi.fn<() => Promise<{ data: unknown; error: null }>>();
 
 const session = vi.hoisted(() => ({ activeOrganizationId: null as string | null }));
 
@@ -22,7 +23,7 @@ mockNuxtImport('useUserSession', () => () => ({
 }));
 
 mockNuxtImport('useAuthClient', () => () => ({
-  organization: { list, setActive, listMembers, getActiveMember },
+  organization: { list, setActive, listMembers, getActiveMember, update },
 }));
 
 const OVERVIEW_KEY = ['dashboard', 'overview'];
@@ -136,5 +137,19 @@ describe('useOrganizations', () => {
 
     expect(organizations.members.value).toEqual([]);
     expect(organizations.activeMember.value).toBeNull();
+  });
+
+  it('stays on the Organization switched to while a save of the previous one answers', async () => {
+    const save = Promise.withResolvers<{ data: unknown; error: null }>();
+    update.mockReturnValue(save.promise);
+    const { organizations } = await mountHost();
+    await organizations.refresh();
+
+    const saving = organizations.update({ name: 'Acme Labs', slug: 'acme' });
+    await organizations.setActive(NORTHWIND.id);
+    save.resolve({ data: ACME, error: null });
+    await saving;
+
+    expect(organizations.activeOrganization.value?.id).toBe(NORTHWIND.id);
   });
 });

@@ -17,8 +17,8 @@
         </CzField>
       </div>
 
-      <CzButton type="submit" class="max-md:h-11" :loading="pending">
-        {{ pending ? $t('organizations.invite.submitPending') : $t('organizations.invite.submit') }}
+      <CzButton type="submit" class="max-md:h-11" :loading="sending">
+        {{ sending ? $t('organizations.invite.submitPending') : $t('organizations.invite.submit') }}
       </CzButton>
     </form>
 
@@ -31,7 +31,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
-const { pending, inviteMember } = useOrganizations();
+const { inviteMember } = useOrganizations();
 const activeMember = useActiveMember();
 const member = computed(() => activeMember.value);
 const { t } = useI18n();
@@ -47,12 +47,18 @@ const roleOptions = computed(() => [
 const email = ref('');
 const role = ref('member');
 const sent = ref('');
+/** This form's own send: the shared `pending` also covers every other action of the page. */
+const sending = ref(false);
 
 async function onSubmit() {
+  if (sending.value) return;
+  sending.value = true;
+  // `inviteMember` resolves on failure too, so the flag always clears.
   const invited = await inviteMember({
     email: email.value,
     role: role.value === 'admin' ? 'admin' : 'member',
   });
+  sending.value = false;
   // Only confirm once the server accepted it; the address is echoed back so the operator can spot
   // a typo before chasing a missing invitation.
   if (invited) {

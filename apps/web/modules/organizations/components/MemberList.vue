@@ -94,10 +94,14 @@
       <h2 class="m-0 mt-8 text-sm text-ink font-650">
         {{ $t('organizations.invitations.title') }}
       </h2>
-      <p v-if="invitations.length === 0" class="m-0 mt-2 text-xs text-muted">
+      <p v-if="invitations.length === 0 && !invitationsFailed" class="m-0 mt-2 text-xs text-muted">
         {{ $t('organizations.invitations.empty') }}
       </p>
-      <ul v-else :aria-label="$t('organizations.invitations.title')" class="m-0 mt-3 list-none p-0">
+      <ul
+        v-else-if="invitations.length > 0"
+        :aria-label="$t('organizations.invitations.title')"
+        class="m-0 mt-3 list-none p-0"
+      >
         <li
           v-for="invitation in invitations"
           :key="invitation.id"
@@ -151,6 +155,8 @@ const {
   activeOrganization,
   members,
   invitations,
+  invitationsFailed,
+  activeMember: ownMembership,
   pending,
   refreshMembers,
   refreshInvitations,
@@ -192,7 +198,8 @@ function canChangeRole(row: OrganizationMember): boolean {
 
 // The server refuses an admin who removes an owner, and anyone who removes the last owner.
 function canRemove(row: OrganizationMember): boolean {
-  if (!member.value.manages) return false;
+  // Removing oneself is leaving, which this page does not offer.
+  if (!member.value.manages || row.id === ownMembership.value?.id) return false;
   if (!isOwner(row.role)) return true;
   return isOwner(member.value.role ?? '') && ownerCount.value > 1;
 }
@@ -211,15 +218,16 @@ async function confirmRemove() {
 
 const showsInvitations = computed(() => invitable && member.value.manages);
 
-watch(
-  () => [activeOrganization.value?.id, showsInvitations.value] as const,
-  ([organizationId, shows]) => {
-    if (organizationId && shows) void refreshInvitations();
-  },
-  { immediate: true },
-);
-
+// Both reads start on mount, the Members first: each read clears the shared error as it starts, so
+// one started later would wipe the failure of an earlier one.
 onMounted(() => {
   void refreshMembers();
+  watch(
+    () => [activeOrganization.value?.id, showsInvitations.value] as const,
+    ([organizationId, shows]) => {
+      if (organizationId && shows) void refreshInvitations();
+    },
+    { immediate: true },
+  );
 });
 </script>

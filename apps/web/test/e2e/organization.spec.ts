@@ -48,7 +48,6 @@ test.describe('Organization Members and General', () => {
     await seedDashboard(page, 'busy');
     let reads = 0;
     page.on('request', (request) => {
-      if (request.url().includes('/api/auth/organization/list-members')) return;
       if (request.url().endsWith('/api/auth/organization/list')) reads += 1;
     });
 

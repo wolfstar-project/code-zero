@@ -12,20 +12,13 @@ import type {
   OrganizationRole,
   OrganizationUpdate,
 } from '../types/organization.js';
+import { parsePendingInvitations } from '../utils/invitations.js';
 
 /**
  * The translation key every failure renders: the server's own text is untrusted input, and the
  * page renders what this names.
  */
 const GENERIC_ERROR = 'organizations.errors.generic';
-
-/** The fields read off a Better Enrollment invite. */
-interface EnrollmentInvite {
-  readonly id: string;
-  readonly status: string;
-  readonly email?: string | null;
-  readonly organizationRole?: string | null;
-}
 
 /**
  * The list read in flight, per Nuxt app. The sidebar and an Organization page both ask on mount, and
@@ -73,6 +66,8 @@ export function useOrganizations() {
   const activeOrganization = useState<Organization | null>('organizations:active', () => null);
   const members = useState<OrganizationMember[]>('organizations:members', () => []);
   const invitations = useState<OrganizationInvitation[]>('organizations:invitations', () => []);
+  /** The last read of the Invitations failed, so an empty list says nothing about them. */
+  const invitationsFailed = useState('organizations:invitations-failed', () => false);
   /** The signed-in Member's own membership in the active Organization; null until it is read. */
   const activeMember = useState<ActiveMember | null>('organizations:active-member', () => null);
   const pending = useState('organizations:pending', () => false);
@@ -163,7 +158,8 @@ export function useOrganizations() {
       invitations.value = [];
       return;
     }
-    await run(async (authClient) => {
+    invitationsFailed.value = false;
+    const read = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.invite.list({
         query: {
           organizationId,
@@ -174,18 +170,11 @@ export function useOrganizations() {
         },
       });
       throwOnApiError(apiError);
-      if (activeOrganization.value?.id !== organizationId) return;
-      // The server's `pending` filter also answers expired rows, and reports them as `expired`.
-      // Annotated because the lint program sees the client's answer as `any`.
-      const answered: readonly EnrollmentInvite[] = data?.invites ?? [];
-      invitations.value = answered
-        .filter((invite) => invite.status === 'pending')
-        .map((invite) => ({
-          id: invite.id,
-          email: invite.email ?? '',
-          role: invite.organizationRole ?? '',
-        }));
+      if (activeOrganization.value?.id !== organizationId) return true;
+      invitations.value = parsePendingInvitations(data?.invites);
+      return true;
     });
+    if (!read && activeOrganization.value?.id === organizationId) invitationsFailed.value = true;
   }
 
   async function refreshActiveMember() {
@@ -196,7 +185,7 @@ export function useOrganizations() {
     await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.getActiveMember();
       throwOnApiError(apiError);
-      activeMember.value = data ? { role: data.role } : null;
+      activeMember.value = data ? { id: data.id, role: data.role } : null;
     });
   }
 
@@ -216,6 +205,7 @@ export function useOrganizations() {
     if (switched && previous !== undefined && previous !== organizationId) {
       members.value = [];
       invitations.value = [];
+      invitationsFailed.value = false;
       activeMember.value = null;
       await queryClient.resetQueries();
     }
@@ -247,8 +237,12 @@ export function useOrganizations() {
     });
     if (result?._tag !== 'Saved') return result ?? { _tag: 'Failed' };
     await refreshList();
-    activeOrganization.value =
-      organizations.value.find((entry) => entry.id === organizationId) ?? activeOrganization.value;
+    // The Member may have switched while the save ran: the saved one must not come back.
+    if (activeOrganization.value?.id === organizationId) {
+      activeOrganization.value =
+        organizations.value.find((entry) => entry.id === organizationId) ??
+        activeOrganization.value;
+    }
     return result;
   }
 
@@ -275,7 +269,10 @@ export function useOrganizations() {
       throwOnApiError(apiError);
       return true;
     });
-    if (cancelled) await refreshInvitations();
+    // A refusal can mean the row is gone, such as an accepted Invitation, so read again either way.
+    await refreshInvitations();
+    // The read starts by clearing the error, and the refusal still needs saying.
+    if (!cancelled) error.value = GENERIC_ERROR;
   }
 
   /**
@@ -325,6 +322,7 @@ export function useOrganizations() {
     activeOrganization,
     members,
     invitations,
+    invitationsFailed,
     activeMember,
     pending,
     error,
