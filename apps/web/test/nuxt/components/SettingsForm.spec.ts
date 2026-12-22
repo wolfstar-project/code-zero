@@ -129,6 +129,16 @@ describe('SettingsForm', () => {
     });
   });
 
+  it('toggles a mode when a person clicks its label', async () => {
+    const wrapper = await mountForm();
+    const label = wrapper.findAll('label').find((candidate) => candidate.text() === 'Fix');
+    expect(labelled(wrapper, 'Fix').attributes('aria-checked')).toBe('true');
+
+    await label?.trigger('click');
+
+    expect(labelled(wrapper, 'Fix').attributes('aria-checked')).toBe('false');
+  });
+
   it('keeps observe on and out of reach, since no deployment can drop it', async () => {
     const wrapper = await mountForm();
 

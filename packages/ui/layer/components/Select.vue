@@ -1,6 +1,7 @@
 <template>
   <SelectRoot v-model="model" :disabled="disabled">
     <SelectTrigger
+      v-bind="$attrs"
       :id="id"
       class="input-field w-full inline-flex max-md:h-11 items-center justify-between gap-2 text-start"
       :class="[invalid && 'border-danger', disabled && 'cursor-not-allowed opacity-60']"
@@ -36,7 +37,7 @@
             v-for="option in options"
             :key="option.value"
             :value="option.value"
-            class="h-8 flex cursor-default items-center justify-between gap-3 rounded-md px-2 text-xs text-ink outline-none data-[highlighted]:bg-canvas"
+            class="h-8 flex max-md:h-11 cursor-default items-center justify-between gap-3 rounded-md px-2 text-xs text-ink outline-none data-[highlighted]:bg-canvas"
           >
             <SelectItemText>{{ option.label }}</SelectItemText>
             <SelectItemIndicator>
@@ -73,6 +74,9 @@ import {
 } from 'reka-ui';
 
 import { useOverlayMotion } from '../motion';
+
+// `SelectRoot` renders no element, so a class or an attribute belongs on the trigger.
+defineOptions({ inheritAttrs: false });
 
 const {
   options,

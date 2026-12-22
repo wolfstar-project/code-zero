@@ -11,6 +11,7 @@ import {
   CzField,
   CzInput,
   CzMenu,
+  CzSelect,
   CzSwitch,
   CzTabs,
   CzToast,
@@ -156,6 +157,15 @@ describe('Cz controls', () => {
     expect(field.get('label').attributes('for')).toBe(control.attributes('id'));
     expect(control.attributes('aria-invalid')).toBeUndefined();
     expect(control.attributes('aria-describedby')).toBeUndefined();
+  });
+
+  it('puts a class given to a select on its trigger', async () => {
+    const select = await mountSuspended(CzSelect, {
+      props: { options: [{ value: 'docker', label: 'docker' }], modelValue: 'docker' },
+      attrs: { class: 'font-mono' },
+    });
+
+    expect(select.get('[role="combobox"]').classes()).toContain('font-mono');
   });
 
   it('returns focus to the trigger when a dialog opened by its trigger closes on Escape', async () => {

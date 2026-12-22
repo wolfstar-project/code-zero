@@ -3,17 +3,18 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { seedDashboard, type DashboardScenario } from './fixtures/dashboard.js';
-import { seedSettings } from './fixtures/settings.js';
+import { seedSettings, type SettingsScenario } from './fixtures/settings.js';
 import { mockAuthSession, test } from './test-utils.js';
 
 /**
  * Screenshots for pull request evidence, written to `EVIDENCE_DIR` as `<route>-<width>.png`.
  *
  * Runs only when `EVIDENCE_DIR` is set. `EVIDENCE_ROUTES` is a comma list (default `/`) and
- * `EVIDENCE_SETTINGS` is the deployment settings view, `cloud` (default) or `self-hosted`.
  * `EVIDENCE_SCENARIO` is `busy`, `empty` or `member` (default `busy`). `EVIDENCE_SCHEME=dark`
  * captures the dark scheme and adds a `-dark` suffix to the file names. The files never belong in
  * the repository: point `EVIDENCE_DIR` at the session scratchpad.
+ *
+ * `EVIDENCE_SETTINGS` picks the deployment settings view, `cloud` (default) or `self-hosted`.
  *
  * Two projects run this spec, each against its own server (see `playwright.config.ts`). A route
  * is captured by exactly one of them, so a run never overwrites its own files:
@@ -49,6 +50,10 @@ const scenarios: readonly DashboardScenario[] = ['busy', 'empty', 'member'];
 const requestedScenario = process.env.EVIDENCE_SCENARIO ?? 'busy';
 const scenario = scenarios.find((candidate) => candidate === requestedScenario);
 
+const settingsScenarios: readonly SettingsScenario[] = ['cloud', 'self-hosted'];
+const requestedSettings = process.env.EVIDENCE_SETTINGS ?? 'cloud';
+const settings = settingsScenarios.find((candidate) => candidate === requestedSettings);
+
 const scheme = process.env.EVIDENCE_SCHEME === 'dark' ? 'dark' : 'light';
 const suffix = scheme === 'dark' ? '-dark' : '';
 
@@ -79,12 +84,13 @@ test.describe('Evidence', () => {
           throw new Error(
             `EVIDENCE_SCENARIO must be one of ${scenarios.join(', ')}; got "${requestedScenario}"`,
           );
+        if (settings === undefined)
+          throw new Error(
+            `EVIDENCE_SETTINGS must be one of ${settingsScenarios.join(', ')}; got "${requestedSettings}"`,
+          );
         await mockAuthSession(page, true);
         await seedDashboard(page, scenario, {}, OTHER_MEMBERS);
-        await seedSettings(
-          page,
-          process.env.EVIDENCE_SETTINGS === 'self-hosted' ? 'self-hosted' : 'cloud',
-        );
+        await seedSettings(page, settings);
         await page.setViewportSize({ width, height });
         // Reduced motion, so a screenshot never catches a menu or a drawer mid fade.
         await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: scheme });
