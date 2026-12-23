@@ -51,7 +51,7 @@
         },
         "key": {
           "title": "Aggiungi la tua chiave OpenAI",
-          "body": "La chiave resta in questo file, sul tuo computer.",
+          "body": "Apri il nuovo file `.env` e imposta `OPENAI_API_KEY`. Solo il tuo provider di modelli riceve la chiave.",
           "other": "Usa un altro provider di modelli"
         },
         "run": {
@@ -68,11 +68,11 @@
       "facts": {
         "need": {
           "term": "Ti serve",
-          "value": "Node.js 24, Git, mise e una chiave OpenAI"
+          "value": "Git, mise e una chiave OpenAI"
         },
         "read": {
           "term": "Legge",
-          "value": "Le modifiche che non hai ancora messo in commit"
+          "value": "Le modifiche non ancora in commit e l'elenco dei file tracciati"
         },
         "write": {
           "term": "Scrive",

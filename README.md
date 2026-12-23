@@ -105,21 +105,23 @@ The root `.env` configures the CLI. Each app loads its own file: the dashboard u
 
 ### Review another repository
 
-`aube run zero` reviews the Code Zero clone itself. To review another repository, build the command line and call its file from that repository. You need Node.js 24, Git, mise, and an OpenAI key.
+`aube run zero` reviews the Code Zero clone itself. To review another repository, build the command line and call its file from that repository. You need Git, mise, and an OpenAI key. mise installs the right Node.js and aube.
 
 ```bash
 git clone https://github.com/wolfstar-project/code-zero.git ~/code-zero
-cd ~/code-zero && mise install && aube ci
-aube run build --filter=@code-zero/cli
+cd ~/code-zero && mise install
+mise exec -- aube ci
+mise exec -- aube run build --filter=@code-zero/cli...
 
 cp .env.example .env
-# then set OPENAI_API_KEY in .env
 cz="$HOME/code-zero"
-alias zero="node --env-file=$cz/.env $cz/packages/cli/dist/index.js"
+alias zero="$(mise -C "$cz" which node) --env-file=$cz/.env $cz/packages/cli/dist/index.js"
 
 cd ~/your-repository
 zero review --proactive
 ```
+
+Set `OPENAI_API_KEY` in `~/code-zero/.env` before the first review. The alias lives in the current shell. To keep it, add the `cz` and `alias` lines to your shell profile.
 
 `zero review --proactive` reads the changes you have not committed yet. It writes nothing. The model provider receives the diff and the list of tracked files. To use another model provider, set `model.provider` in that repository's `.code-zero.yml`.
 

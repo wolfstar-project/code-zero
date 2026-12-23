@@ -18,7 +18,9 @@
                 <span aria-hidden="true" class="font-mono text-muted">{{ index + 1 }}</span>
                 {{ $t(`marketing.install.steps.${step.id}.title`) }}
               </h3>
-              <p class="m-0 mt-2 text-muted">{{ $t(`marketing.install.steps.${step.id}.body`) }}</p>
+              <p class="m-0 mt-2 text-muted">
+                <InlineCode :text="$t(`marketing.install.steps.${step.id}.body`)" />
+              </p>
               <HomeCopyCommand class="mt-4" :command="step.command" :step="index + 1" />
               <NuxtLink
                 v-if="step.id === 'key'"

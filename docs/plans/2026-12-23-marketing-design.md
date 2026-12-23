@@ -110,11 +110,11 @@ Anchor `#install`. Three numbered steps, each with one command block and a copy 
 
 1. **Get Code Zero.** Clone the repository and build the command line.
 2. **Add your OpenAI key.** Copy `.env.example`, set `OPENAI_API_KEY`, and define the `zero` alias.
-   The key stays in that file. A link explains how to use another model provider.
+   Only the model provider receives the key. A link explains how to use another model provider.
 3. **Review your change.** In any repository with uncommitted changes, run
    `zero review --proactive`.
 
-Beside the steps: what you need (Node.js 24, Git, mise, an OpenAI key), what it reads (your
+Beside the steps: what you need (Git, mise, an OpenAI key), what it reads (your
 uncommitted changes), what it writes (nothing), the licence, and a link to the installation guide.
 
 - The steps are data in `config/content.ts`, so they can shrink to one command later.

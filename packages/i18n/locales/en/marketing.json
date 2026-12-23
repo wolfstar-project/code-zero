@@ -51,7 +51,7 @@
         },
         "key": {
           "title": "Add your OpenAI key",
-          "body": "The key stays in this file, on your machine.",
+          "body": "Open the new `.env` file and set `OPENAI_API_KEY`. Only your model provider receives the key.",
           "other": "Use another model provider"
         },
         "run": {
@@ -68,11 +68,11 @@
       "facts": {
         "need": {
           "term": "You need",
-          "value": "Node.js 24, Git, mise, and an OpenAI key"
+          "value": "Git, mise, and an OpenAI key"
         },
         "read": {
           "term": "It reads",
-          "value": "The changes you have not committed yet"
+          "value": "Your uncommitted changes and the list of tracked files"
         },
         "write": {
           "term": "It writes",

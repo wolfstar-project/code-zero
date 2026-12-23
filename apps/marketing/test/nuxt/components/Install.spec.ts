@@ -45,8 +45,8 @@ describe('MarketingInstall', () => {
       'Licence',
     ]);
     expect(wrapper.findAll('dl dd').map((value) => value.text())).toEqual([
-      'Node.js 24, Git, mise, and an OpenAI key',
-      'The changes you have not committed yet',
+      'Git, mise, and an OpenAI key',
+      'Your uncommitted changes and the list of tracked files',
       'Nothing',
       'Apache-2.0',
     ]);
