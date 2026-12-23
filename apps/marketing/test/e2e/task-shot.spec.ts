@@ -44,8 +44,8 @@ for (const layout of LAYOUTS) {
 }
 
 for (const [path, alt] of [
-  ['/', 'A Task page in the Dashboard with its findings, its log and the diff'],
-  ['/it', 'Una pagina Task nella Dashboard con i rilievi, il log e la diff'],
+  ['/', 'A Task page in the Dashboard with a finding, its verdict and the diff'],
+  ['/it', 'Una pagina Task nella Dashboard con un rilievo, il verdetto e la diff'],
 ] as const) {
   test(`gives both screenshots on ${path} a fixed size, lazy loading and one alt`, async ({
     page,
