@@ -1,3 +1,5 @@
+import type { Locator, Page } from '@playwright/test';
+
 import { expect, mockAuthSession, test } from './test-utils.js';
 
 const LOGIN_URL = /\/login/;
@@ -76,6 +78,80 @@ test.describe('Authentication', () => {
     await page.getByRole('option', { name: 'Italiano' }).click();
     await expect(page.getByRole('heading', { name: 'Accedi', level: 1 })).toBeVisible();
   });
+
+  // The other sign-in pages. `/device` needs a session; the Invitation lookup is mocked, because
+  // the preview server holds no Invitation.
+  const phonePages: readonly {
+    readonly path: string;
+    readonly signedIn: boolean;
+    readonly controls: (page: Page) => readonly Locator[];
+  }[] = [
+    {
+      path: '/signup',
+      signedIn: false,
+      controls: (page) => [
+        page.getByLabel('Name'),
+        page.getByLabel('Email'),
+        page.getByLabel('Password'),
+        page.getByRole('button', { name: 'Create account' }),
+        page.getByRole('link', { name: 'Already have an account?' }),
+      ],
+    },
+    {
+      path: '/two-factor',
+      signedIn: false,
+      controls: (page) => [
+        page.getByRole('textbox'),
+        page.getByRole('button', { name: 'Verify' }),
+        page.getByRole('button', { name: 'Use a backup code instead' }),
+      ],
+    },
+    {
+      path: '/invite?token=e2e-invitation',
+      signedIn: false,
+      controls: (page) => [
+        page.getByLabel('Email'),
+        page.getByLabel('Name'),
+        page.getByLabel('Password'),
+        page.getByRole('button', { name: 'Create account' }),
+      ],
+    },
+    {
+      path: '/device',
+      signedIn: true,
+      controls: (page) => [
+        page.getByRole('textbox'),
+        page.getByRole('button', { name: 'Continue' }),
+      ],
+    },
+  ];
+  for (const { path, signedIn, controls } of phonePages) {
+    test(`fits ${path} on a phone with 44 px controls`, async ({ page, goto }) => {
+      await mockAuthSession(page, signedIn);
+      await page.route('**/api/auth/invite/get*', (request) =>
+        request.fulfill({
+          json: {
+            nextAction: 'SIGN_UP',
+            requiredFields: ['email', 'name', 'password'],
+            organizationName: 'Acme',
+          },
+        }),
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      await goto(path, { waitUntil: 'networkidle' });
+
+      for (const control of [
+        page.getByRole('combobox', { name: 'Language' }),
+        page.getByRole('button', { name: THEME_TOGGLE }),
+        ...controls(page),
+      ]) {
+        await expect(control).toBeVisible();
+        const box = await control.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390);
+    });
+  }
 
   test('fits a phone with 44 px controls and submits with Enter', async ({ page, goto }) => {
     await mockAuthSession(page, false);

@@ -100,6 +100,20 @@ test.describe('Inbox', () => {
     expect((await line.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   });
 
+  test('gives the New task dialog a 44 px close button on a phone', async ({ page, goto }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedDashboard(page, 'busy');
+    await goto('/', { waitUntil: 'networkidle' });
+
+    await page.getByRole('button', { name: 'New task' }).click();
+
+    const close = page.getByRole('dialog').getByRole('button', { name: 'Close' });
+    await expect(close).toBeVisible();
+    const box = await close.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  });
+
   test('opens the inspector as a sheet on a phone, with 44 px decisions', async ({
     page,
     goto,

@@ -1,6 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick, ref } from 'vue';
+import { createSSRApp, defineComponent, h, nextTick, ref } from 'vue';
+import { renderToString } from 'vue/server-renderer';
 
 // Resolved through Nuxt's component registry, which the `@code-zero/ui/layer` extension fills with
 // the `Cz` prefix. Importing the `.vue` files by path would pass even if the layer were not wired.
@@ -166,6 +167,23 @@ describe('Cz controls', () => {
     });
 
     expect(select.get('[role="combobox"]').classes()).toContain('font-mono');
+  });
+
+  it('names the chosen option in the server HTML, before any option is registered', async () => {
+    const html = await renderToString(
+      createSSRApp({
+        render: () =>
+          h(CzSelect, { options: [{ value: 'en', label: 'English' }], modelValue: 'en' }),
+      }),
+    );
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const value = [...template.content.querySelectorAll('span')].find(
+      (span) => span.textContent === 'English',
+    );
+
+    expect(value).toBeDefined();
+    expect(value?.className).not.toContain('text-muted');
   });
 
   it('returns focus to the trigger when a dialog opened by its trigger closes on Escape', async () => {

@@ -7,7 +7,6 @@
           class="!w-auto"
           :aria-label="$t('common.locale.label')"
           :options="languages"
-          :placeholder="languageName"
         />
         <ClientOnly>
           <CzButton
@@ -66,11 +65,6 @@ const language = computed<string>({
     if (next !== locale.value) void setLocale(next as LocaleCode);
   },
 });
-
-// Reka renders no chosen value on the server, so the placeholder names the language until then.
-const languageName = computed(
-  () => languages.find((option) => option.value === language.value)?.label,
-);
 
 const isDark = computed(() => colorMode.value === 'dark');
 const themeLabel = computed(() =>

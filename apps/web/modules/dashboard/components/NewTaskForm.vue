@@ -24,7 +24,7 @@
           <select
             :id="field.id"
             v-model="mode"
-            class="h-8.5 w-full rounded-md border border-line-strong bg-raised px-2.5 text-xs text-ink max-md:h-11"
+            class="input-field w-full max-md:h-11"
             :disabled="pending"
           >
             <option v-for="option in MODES" :key="option" :value="option">
@@ -39,7 +39,7 @@
           <select
             :id="field.id"
             v-model="trigger"
-            class="h-8.5 w-full rounded-md border border-line-strong bg-raised px-2.5 text-xs text-ink max-md:h-11"
+            class="input-field w-full max-md:h-11"
             :disabled="pending"
           >
             <option v-for="option in TRIGGERS" :key="option" :value="option">

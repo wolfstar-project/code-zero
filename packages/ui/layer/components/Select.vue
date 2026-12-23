@@ -8,7 +8,10 @@
       :aria-describedby="describedBy"
       :aria-invalid="invalid || undefined"
     >
-      <SelectValue :placeholder="placeholder" class="truncate data-[placeholder]:text-muted" />
+      <!-- Named from `options`: Reka registers no item on the server or before hydration. -->
+      <SelectValue class="truncate" :class="chosen === undefined && 'text-muted'">
+        {{ chosen?.label ?? placeholder }}
+      </SelectValue>
       <SelectIcon class="text-muted">
         <svg
           aria-hidden="true"
@@ -72,6 +75,7 @@ import {
   SelectValue,
   SelectViewport,
 } from 'reka-ui';
+import { computed } from 'vue';
 
 import { useOverlayMotion } from '../motion';
 
@@ -100,5 +104,6 @@ const {
 }>();
 
 const model = defineModel<Value>();
+const chosen = computed(() => options.find((option) => option.value === model.value));
 const animate = useOverlayMotion();
 </script>
