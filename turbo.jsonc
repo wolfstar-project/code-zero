@@ -145,6 +145,23 @@
       "dependsOn": ["^build"],
       "outputs": ["*.tsbuildinfo"],
     },
+    // These four type-check without emitting, so there is no build info to cache.
+    "@code-zero/i18n#typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+    },
+    "@code-zero/mail#typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+    },
+    "@code-zero/marketing#typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+    },
+    "@code-zero/web#typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+    },
     "lint": {
       "dependsOn": ["^build"],
       "outputs": [],
