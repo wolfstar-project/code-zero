@@ -194,14 +194,6 @@ export default defineNuxtConfig({
     },
   },
 
-  runtimeConfig: {
-    public: {
-      // Falls back to the dashboard's dev port; a deployment sets MARKETING_DASHBOARD_URL
-      // (see .env.example) rather than rebuilding with a different default.
-      dashboardUrl: process.env.MARKETING_DASHBOARD_URL || 'http://localhost:3000',
-    },
-  },
-
   app: {
     head: {
       meta: [{ name: 'color-scheme', content: 'dark light' }],

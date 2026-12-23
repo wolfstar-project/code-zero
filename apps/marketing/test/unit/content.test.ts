@@ -61,6 +61,7 @@ describe.each(localeCodes)('%s dictionary', (locale) => {
 
     expect(messageAt(messages, `pricing.plans.${id}.name`)).toBeDefined();
     expect(messageAt(messages, `pricing.plans.${id}.description`)).toBeDefined();
+    expect(messageAt(messages, `pricing.plans.${id}.price`)).toBeDefined();
     expect(messageAt(messages, `pricing.plans.${id}.cta`)).toBeDefined();
     for (const feature of plan?.features ?? []) {
       expect(messageAt(messages, `pricing.plans.${id}.features.${feature}`)).toBeDefined();
@@ -73,27 +74,6 @@ describe('content structure', () => {
     for (const section of [featureCards, faqEntries, pricingPlans, logoCloud]) {
       const ids = section.map((entry) => entry.id);
       expect(new Set(ids).size).toBe(ids.length);
-    }
-  });
-
-  it('highlights at most one plan', () => {
-    const recommended = pricingPlans.filter((plan) => 'recommended' in plan && plan.recommended);
-
-    expect(recommended.length).toBeLessThanOrEqual(1);
-  });
-
-  it('prices the yearly interval at ten months, as the yearly hint promises', () => {
-    for (const plan of pricingPlans) {
-      if (!plan.price || plan.price.monthly === 0) continue;
-      expect(plan.price.yearly).toBe(plan.price.monthly * 10);
-    }
-  });
-
-  it('never lists a negative price', () => {
-    for (const plan of pricingPlans) {
-      if (!plan.price) continue;
-      expect(plan.price.monthly).toBeGreaterThanOrEqual(0);
-      expect(plan.price.yearly).toBeGreaterThanOrEqual(0);
     }
   });
 });

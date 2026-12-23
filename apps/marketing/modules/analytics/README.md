@@ -6,6 +6,6 @@ first, not just an implementation.
 
 If a provider is approved, this is where its integration belongs: a `useAnalytics()` composable in
 `composables/` that no-ops when its provider environment variable is unset (matching the pattern
-`config/app.ts` already uses for `MARKETING_SITE_URL`/`MARKETING_DASHBOARD_URL`), loaded from
+`config/app.ts` already uses for `MARKETING_SITE_URL`), loaded from
 `app.vue` behind that same check. Keep it a thin wrapper over the provider's script — this module
 should never grow enough logic to need its own tests beyond the no-op path.
