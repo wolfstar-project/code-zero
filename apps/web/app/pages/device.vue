@@ -7,18 +7,20 @@
     <form v-if="stage === 'enter'" class="mt-4 flex flex-col gap-3" @submit.prevent="onVerify">
       <p class="m-0 text-xs text-muted">{{ $t('auth.device.subtitle') }}</p>
 
-      <label class="flex flex-col gap-1.5">
-        <span class="label-upper">{{ $t('auth.device.code') }}</span>
-        <input
-          v-model="userCode"
-          autocapitalize="characters"
-          autocomplete="one-time-code"
-          class="input-field mono"
-          required
-          spellcheck="false"
-          type="text"
-        />
-      </label>
+      <CzField :label="$t('auth.device.code')">
+        <template #default="field">
+          <CzInput
+            v-model="userCode"
+            autocapitalize="characters"
+            autocomplete="one-time-code"
+            class="mono"
+            required
+            spellcheck="false"
+            type="text"
+            v-bind="field"
+          />
+        </template>
+      </CzField>
 
       <p
         v-if="errorMessage"
@@ -28,9 +30,9 @@
         {{ errorMessage }}
       </p>
 
-      <button class="btn-primary" :disabled="isPending" type="submit">
+      <CzButton :loading="isPending" size="md" type="submit" variant="primary">
         {{ isPending ? $t('auth.device.submitPending') : $t('auth.device.submit') }}
-      </button>
+      </CzButton>
     </form>
 
     <template v-else-if="stage === 'confirm'">
@@ -50,12 +52,18 @@
       </p>
 
       <div class="mt-4 flex gap-2">
-        <button class="btn-subtle flex-1" :disabled="isPending" type="button" @click="onDeny">
+        <CzButton :loading="isPending" class="flex-1" size="md" @click="onDeny">
           {{ isPending ? $t('auth.device.denyPending') : $t('auth.device.deny') }}
-        </button>
-        <button class="btn-primary flex-1" :disabled="isPending" type="button" @click="onApprove">
+        </CzButton>
+        <CzButton
+          :loading="isPending"
+          class="flex-1"
+          size="md"
+          variant="primary"
+          @click="onApprove"
+        >
           {{ isPending ? $t('auth.device.approvePending') : $t('auth.device.approve') }}
-        </button>
+        </CzButton>
       </div>
     </template>
 
@@ -63,7 +71,9 @@
       <p class="m-0 mt-4 text-xs" :class="stage === 'approved' ? 'text-muted' : 'text-ink'">
         {{ outcomeMessage }}
       </p>
-      <NuxtLink class="btn-subtle mt-4 w-full" to="/">{{ $t('auth.invite.continue') }}</NuxtLink>
+      <CzButton class="mt-4 w-full" to="/" size="md">
+        {{ $t('auth.invite.continue') }}
+      </CzButton>
     </template>
   </section>
 </template>

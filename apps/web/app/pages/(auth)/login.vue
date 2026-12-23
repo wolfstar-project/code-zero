@@ -4,25 +4,23 @@
     <p class="mb-6 mt-1 text-xs text-muted">{{ $t('auth.login.subtitle') }}</p>
 
     <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
-      <label class="flex flex-col gap-1.5">
-        <span class="label-upper">
-          {{ $t('auth.login.email') }}
-        </span>
-        <input v-model="email" class="input-field" autocomplete="email" required type="email" />
-      </label>
+      <CzField :label="$t('auth.login.email')">
+        <template #default="field">
+          <CzInput v-model="email" autocomplete="email" required type="email" v-bind="field" />
+        </template>
+      </CzField>
 
-      <label class="flex flex-col gap-1.5">
-        <span class="label-upper">
-          {{ $t('auth.login.password') }}
-        </span>
-        <input
-          v-model="password"
-          class="input-field"
-          autocomplete="current-password"
-          required
-          type="password"
-        />
-      </label>
+      <CzField :label="$t('auth.login.password')">
+        <template #default="field">
+          <CzInput
+            v-model="password"
+            autocomplete="current-password"
+            required
+            type="password"
+            v-bind="field"
+          />
+        </template>
+      </CzField>
 
       <p
         v-if="errorMessage"
@@ -32,21 +30,25 @@
         {{ errorMessage }}
       </p>
 
-      <button class="btn-primary" :disabled="isPending" type="submit">
+      <CzButton :loading="isPending" size="md" type="submit" variant="primary">
         {{ isPending ? $t('auth.login.submitPending') : $t('auth.login.submit') }}
-      </button>
+      </CzButton>
     </form>
 
     <template v-if="canUseGithub">
       <p class="my-4 text-center label-upper">
         {{ $t('auth.login.separator') }}
       </p>
-      <button class="btn-subtle w-full" :disabled="isPending" type="button" @click="onGithub">
+      <CzButton :disabled="isPending" class="w-full" size="md" @click="onGithub">
         {{ $t('auth.login.github') }}
-      </button>
+      </CzButton>
     </template>
 
-    <NuxtLink v-if="canSignUp" class="btn-link mt-5 block w-full text-center" to="/signup">
+    <NuxtLink
+      v-if="canSignUp"
+      class="mt-5 min-h-11 flex items-center justify-center text-sm text-link"
+      to="/signup"
+    >
       {{ $t('auth.login.toSignUp') }}
     </NuxtLink>
   </section>

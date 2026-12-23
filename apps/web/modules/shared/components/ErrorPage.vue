@@ -11,12 +11,12 @@
     </p>
 
     <div class="flex flex-col gap-3">
-      <button v-if="!isNotFound" class="btn-primary" type="button" @click="retry">
+      <CzButton v-if="!isNotFound" class="max-md:h-11" variant="primary" @click="retry">
         {{ t('common.retry') }}
-      </button>
-      <button class="btn-subtle" type="button" @click="goHome">
+      </CzButton>
+      <CzButton class="max-md:h-11" @click="goHome">
         {{ t('errors.back_to_home') }}
-      </button>
+      </CzButton>
     </div>
   </section>
 </template>

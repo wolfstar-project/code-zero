@@ -6,6 +6,8 @@ import { computed, ref } from 'vue';
 
 import LoginPage from '~/pages/(auth)/login.vue';
 
+import { labelled } from '../helpers/labelled';
+
 /**
  * The login page renders whatever sign-in capabilities `/api/capabilities` publishes, which the
  * server derives at runtime through `authCapabilities()` from the same environment it builds Better
@@ -109,8 +111,17 @@ describe('login page', () => {
     // cannot act on, and `app/auth.config.ts` turns it into a navigation (see auth-config.spec).
     // What this page owes is to leave the form clean rather than call that a failed sign-in.
     const wrapper = await mountSuspended(LoginPage);
-    await wrapper.get('input[type="email"]').setValue('ada@example.test');
-    await wrapper.get('input[type="password"]').setValue('correct horse battery staple');
+    const email = labelled(wrapper, 'Email');
+    const password = labelled(wrapper, 'Password');
+    // What a password manager reads to fill the form.
+    expect(email.attributes()).toMatchObject({ type: 'email', autocomplete: 'email' });
+    expect(password.attributes()).toMatchObject({
+      type: 'password',
+      autocomplete: 'current-password',
+    });
+    await email.setValue('ada@example.test');
+    await password.setValue('correct horse battery staple');
+    expect(getButtonByText(wrapper, 'Sign in').attributes('type')).toBe('submit');
     await wrapper.get('form').trigger('submit');
     await flushPromises();
 

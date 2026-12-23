@@ -18,6 +18,5 @@ export default defineCodeZeroUno({
     // The one solid control on a screen: queue a Task, approve a Task. Same treatment as the
     // marketing site's primary action, at the Dashboard's density.
     ['btn-primary', 'btn rounded-md border-ink bg-ink text-canvas hover:bg-ink/88'],
-    ['btn-link', 'text-xs text-link'],
   ],
 });

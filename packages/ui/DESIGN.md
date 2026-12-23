@@ -118,10 +118,10 @@ borders and solid ink actions.
 - Marketing and docs body text is 16 px or larger.
 - Exception: marketing card, FAQ, pricing, contact and footer copy ships at 14 px (`text-sm`). The
   marketing spec (spec 3) owns this change.
-- Each app defines its own `btn`, `btn-primary` and `btn-link` shortcuts at its density.
+- Each app defines its own `btn` and `btn-primary` shortcuts at its density.
 - An app may refine a shared shortcut for its density. It keeps the shared colours and radius.
 - Shared shortcuts: `panel`, `mono`, `btn-subtle`, `btn-icon`, `input-field`.
-- Dashboard shortcuts: `section-title`, `label-upper`, `btn`, `btn-primary`, `btn-link`.
+- Dashboard shortcuts: `section-title`, `label-upper`, `btn`, `btn-primary`.
 - Marketing shortcuts: `shell`, `section-y`, `card`, `eyebrow`, `lede`, `btn`, `btn-primary`,
   `btn-icon`, `input-field`, `btn-link`.
 - `label-upper` keeps its old name. It renders text as written, never in uppercase.

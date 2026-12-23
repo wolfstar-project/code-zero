@@ -17,6 +17,10 @@ import { mockAuthSession, test } from './test-utils.js';
  * `EVIDENCE_ONBOARDING=1` captures `/` with the `organizations` project, for the checklist of a
  * new Organization. `chosen` also answers one Installation and one chosen repository.
  *
+ * The sign-in pages (`/login`, `/signup`, `/two-factor`, `/invite`) are captured signed out,
+ * because a guest route rule sends a signed-in visitor away. `/invite?token=...` also answers the
+ * Invitation lookup with a sign-up, so the form shows without an Invitation store.
+ *
  * `EVIDENCE_SETTINGS` picks the deployment settings view, `cloud` (default) or `self-hosted`.
  *
  * Two projects run this spec, each against its own server (see `playwright.config.ts`). A route
@@ -37,6 +41,19 @@ const ORGANIZATION_ROUTES: ReadonlySet<string> = new Set([
   '/organization/members',
   '/organization/installations',
 ]);
+/** The routes of a visitor without a session. */
+const SIGNED_OUT_PATHS: ReadonlySet<string> = new Set([
+  '/login',
+  '/signup',
+  '/two-factor',
+  '/invite',
+]);
+/** An Invitation that asks for every field of a new account. */
+const INVITATION = {
+  nextAction: 'SIGN_UP',
+  requiredFields: ['email', 'name', 'password'],
+  organizationName: 'Acme',
+};
 const onboarding = process.env.EVIDENCE_ONBOARDING;
 /** An Organization that installed the GitHub App and chose one repository. */
 const CHOSEN_ANSWERS = {
@@ -116,7 +133,10 @@ test.describe('Evidence', () => {
           throw new Error(
             `EVIDENCE_SETTINGS must be one of ${settingsScenarios.join(', ')}; got "${requestedSettings}"`,
           );
-        await mockAuthSession(page, true);
+        await mockAuthSession(page, !SIGNED_OUT_PATHS.has(route.split('?')[0] ?? route));
+        await page.route('**/api/auth/invite/get*', (request) =>
+          request.fulfill({ json: INVITATION }),
+        );
         await seedDashboard(
           page,
           scenario,

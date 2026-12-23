@@ -6,6 +6,8 @@ import { computed } from 'vue';
 
 import SignupPage from '~/pages/(auth)/signup.vue';
 
+import { labelled } from '../helpers/labelled';
+
 /**
  * Registration renders whatever `/api/capabilities` publishes, which the server derives at runtime
  * through `authCapabilities()` from the same environment it builds Better Auth from. That derivation
@@ -72,10 +74,19 @@ describe('signup page', () => {
     const wrapper = await mountSuspended(SignupPage);
 
     expect(wrapper.find('form').exists()).toBe(true);
-    expect(wrapper.text()).toContain('Name');
-    expect(wrapper.text()).toContain('Email');
-    expect(wrapper.text()).toContain('Password');
-    expect(getButtonByText(wrapper, 'Create account').exists()).toBe(true);
+    expect(labelled(wrapper, 'Name').attributes()).toMatchObject({
+      type: 'text',
+      autocomplete: 'name',
+    });
+    expect(labelled(wrapper, 'Email').attributes()).toMatchObject({
+      type: 'email',
+      autocomplete: 'email',
+    });
+    expect(labelled(wrapper, 'Password').attributes()).toMatchObject({
+      type: 'password',
+      autocomplete: 'new-password',
+    });
+    expect(getButtonByText(wrapper, 'Create account').attributes('type')).toBe('submit');
   });
 
   it('offers the GitHub button when the published policy enables OAuth', async () => {
