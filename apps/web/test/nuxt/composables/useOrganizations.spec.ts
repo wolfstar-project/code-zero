@@ -1,5 +1,5 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
-import { useQueryClient } from '@tanstack/vue-query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { flushPromises } from '@vue/test-utils';
 import { clearNuxtState } from 'nuxt/app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -105,6 +105,33 @@ describe('useOrganizations', () => {
 
     expect(organizations.activeOrganization.value?.id).toBe(NORTHWIND.id);
     expect(queryClient.getQueryData(OVERVIEW_KEY)).toBeUndefined();
+  });
+
+  it('reads the role without waiting for the cached reads to answer again', async () => {
+    const slow = Promise.withResolvers<string>();
+    const read = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce('first')
+      .mockReturnValue(slow.promise);
+    const wrapper = await mountSuspended(
+      defineComponent({
+        setup() {
+          useQuery({ queryKey: ['slow'], queryFn: read });
+          return { organizations: useOrganizations() };
+        },
+        render: () => h('div'),
+      }),
+    );
+    await flushPromises();
+
+    const refreshing = wrapper.vm.organizations.refresh();
+    await flushPromises();
+
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(wrapper.vm.organizations.activeMember.value?.role).toBe('owner');
+    slow.resolve('second');
+    await refreshing;
+    wrapper.unmount();
   });
 
   it('reads the role of the Member in the active Organization', async () => {

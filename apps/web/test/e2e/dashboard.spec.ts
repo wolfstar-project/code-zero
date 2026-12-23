@@ -107,6 +107,6 @@ test.describe('Dashboard', () => {
 
     await chooseFromAccountMenu(page, 'Italiano');
 
-    await expect(page.getByText('Ancora nessun Task aspetta te')).toBeVisible();
+    await expect(page.getByText('Per ora nessun Task ti aspetta')).toBeVisible();
   });
 });

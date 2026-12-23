@@ -15,6 +15,7 @@
           'transition-[opacity,transform] duration-150 ease-out starting:scale-98 starting:opacity-0'
         "
         v-bind="description ? {} : { 'aria-describedby': undefined }"
+        @close-auto-focus="emit('closeAutoFocus', $event)"
       >
         <div class="flex items-start justify-between gap-4">
           <div class="flex flex-col gap-1">
@@ -75,6 +76,10 @@ defineSlots<{
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
+const emit = defineEmits<{
+  /** Reka is about to give the focus back. `preventDefault` to place it elsewhere. */
+  closeAutoFocus: [event: Event];
+}>();
 const animate = useOverlayMotion();
 
 function close(): void {

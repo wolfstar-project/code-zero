@@ -64,6 +64,8 @@ export function useOrganizations() {
 
   const organizations = useState<Organization[]>('organizations', () => []);
   const activeOrganization = useState<Organization | null>('organizations:active', () => null);
+  /** Whether the list was read, so no active Organization means the account has none. */
+  const organizationsRead = useState('organizations:read', () => false);
   const members = useState<OrganizationMember[]>('organizations:members', () => []);
   /** How the read of the Members went, so an empty list is not shown before it answered. */
   const membersRead = useState<'pending' | 'loaded' | 'failed'>(
@@ -113,7 +115,10 @@ export function useOrganizations() {
   function refresh(): Promise<void> {
     const running = refreshes.get(nuxtApp);
     if (running) return running;
-    const next = readOrganizations().finally(() => refreshes.delete(nuxtApp));
+    const next = readOrganizations().finally(() => {
+      organizationsRead.value = true;
+      refreshes.delete(nuxtApp);
+    });
     refreshes.set(nuxtApp, next);
     return next;
   }
@@ -238,10 +243,12 @@ export function useOrganizations() {
     // The settings read stays. A page starts it for the new Organization before this line runs,
     // and a reset would cancel it with nothing to ask again. Its key names the Organization and
     // no answered read is served from the cache, so it holds no previous row to drop.
-    if (switched && previous !== organizationId) {
-      await queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'settings' });
-    }
-    await Promise.all([refreshMembers(), refreshActiveMember()]);
+    const reset =
+      switched && previous !== organizationId
+        ? queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'settings' })
+        : undefined;
+    // Together: a slow or failing query must not hold back the Members and the role.
+    await Promise.all([reset, refreshMembers(), refreshActiveMember()]);
   }
 
   async function update(input: { name: string; slug: string }): Promise<OrganizationUpdate> {
@@ -340,6 +347,7 @@ export function useOrganizations() {
 
   return {
     organizations,
+    organizationsRead,
     activeOrganization,
     members,
     membersRead,

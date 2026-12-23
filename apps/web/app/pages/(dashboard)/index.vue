@@ -18,7 +18,23 @@
     class="grid gap-4 p-4 sm:gap-6 sm:p-6 xl:grid-cols-[minmax(0,1fr)_20rem]"
   >
     <div class="min-w-0 flex flex-col gap-4 sm:gap-6">
-      <InboxStrip :tasks="overview.tasks" @review="select" />
+      <!-- The checklist replaces the strip, unless a Task with no Organization waits. -->
+      <InboxStrip
+        v-if="setup._tag !== 'Shown' || needsMember"
+        :tasks="overview.tasks"
+        @review="select"
+      />
+      <InboxChecklist
+        v-if="setup._tag === 'Shown'"
+        ref="checklist"
+        :key="organizationId"
+        :state="setup.state"
+        :organization-id="organizationId ?? ''"
+        :organization-name="activeOrganization?.name ?? ''"
+        :suspended="setup.suspended"
+        :needs-member="needsMember"
+        @choose="openChooser"
+      />
       <TaskTable
         ref="taskTable"
         :tasks="recent"
@@ -42,11 +58,13 @@
   <div v-else-if="setup._tag !== 'None'" class="flex flex-col gap-4 p-4 sm:gap-6 sm:p-6">
     <template v-if="setup._tag === 'Shown'">
       <InboxChecklist
+        ref="checklist"
         :key="organizationId"
         :state="setup.state"
         :organization-id="organizationId ?? ''"
         :organization-name="activeOrganization?.name ?? ''"
         :suspended="setup.suspended"
+        :needs-member="false"
         @choose="openChooser"
       />
       <TaskTable
@@ -60,7 +78,11 @@
       v-else
       :pending="setup._tag === 'Pending'"
       :failed="setup._tag === 'Failed'"
-      :pending-label="$t('dashboard.onboarding.loading')"
+      :pending-label="
+        setup._tag === 'Pending' && setup.of === 'tasks'
+          ? $t('dashboard.tasks.loading')
+          : $t('dashboard.onboarding.loading')
+      "
       :failed-label="$t('dashboard.onboarding.loadFailed')"
       @retry="setup._tag === 'Failed' && setup.retry()"
     />
@@ -88,6 +110,7 @@
     v-model:open="chooserOpen"
     :organization-id="organizationId"
     :installation-id="chooserTarget"
+    @close-auto-focus="keepFocus"
   />
 
   <NewTaskDialog
@@ -115,8 +138,8 @@ const { $orpc } = useNuxtApp();
 const { t } = useI18n();
 // Before the other reads: the template needs the capabilities to choose what an empty Inbox shows.
 const capabilities = await useAuthCapabilities();
-const { overview, loaded, live, refresh } = useDashboardOverview();
-const { activeOrganization } = useOrganizations();
+const { overview, loaded, failed, live, refresh } = useDashboardOverview();
+const { activeOrganization, organizationsRead } = useOrganizations();
 const member = useActiveMember();
 
 /** Installations need an Organization to belong to, so both capabilities must be on. */
@@ -124,8 +147,17 @@ const serviceOn = computed(
   () => capabilities.value.installations && capabilities.value.organizations,
 );
 const organizationId = computed(() => (serviceOn.value ? activeOrganization.value?.id : undefined));
+/** The Tasks of the Organization. An app administrator also reads Tasks that have none. */
+const ownTasks = computed(() =>
+  serviceOn.value
+    ? overview.value.tasks.filter((task) => task.organizationId === organizationId.value)
+    : overview.value.tasks,
+);
+const needsMember = computed(() => inboxTasks(overview.value.tasks).length > 0);
 const setup = useInboxOnboarding({
-  tasks: () => (loaded.value ? overview.value.tasks.length : undefined),
+  tasks: () => (loaded.value ? ownTasks.value.length : undefined),
+  tasksFailed: failed,
+  organizationsRead,
   serviceOn,
   organizationId,
 });
@@ -150,6 +182,28 @@ const chooserTarget = ref<string>();
 function openChooser(): void {
   chooserTarget.value = undefined;
   chooserOpen.value = true;
+}
+
+const stepsDone = computed(() =>
+  setup.value._tag === 'Shown' && setup.value.state._tag === 'Checklist'
+    ? setup.value.state.done
+    : undefined,
+);
+let doneAtOpen: number | undefined;
+watch(chooserOpen, (open) => {
+  if (open) doneAtOpen = stepsDone.value;
+});
+
+const checklist = useTemplateRef<{ focusStep: () => void }>('checklist');
+
+/**
+ * A step that advanced took its button with it, so the dialog has nothing to give the focus back
+ * to. The current step takes it.
+ */
+function keepFocus(event: Event): void {
+  if (stepsDone.value === doneAtOpen || !checklist.value) return;
+  event.preventDefault();
+  checklist.value.focusStep();
 }
 
 watch(

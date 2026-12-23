@@ -1,11 +1,16 @@
 <template>
-  <section data-onboarding class="panel overflow-hidden" :aria-labelledby="headingId">
+  <section ref="section" data-onboarding class="panel overflow-hidden" :aria-labelledby="headingId">
     <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-line px-3 py-2.5">
+      <!-- "Nothing needs you" is not said while a Task above waits. -->
       <h2 :id="headingId" class="m-0 text-xs font-650">
-        {{ $t('dashboard.onboarding.title') }}
+        {{
+          needsMember
+            ? $t('dashboard.onboarding.intro', { organization: organizationName })
+            : $t('dashboard.onboarding.title')
+        }}
       </h2>
       <template v-if="state._tag === 'Checklist'">
-        <p class="m-0 text-xs text-muted">
+        <p v-if="!needsMember" class="m-0 text-xs text-muted">
           {{ $t('dashboard.onboarding.intro', { organization: organizationName }) }}
         </p>
         <span class="ms-auto font-mono text-3xs text-muted">
@@ -20,6 +25,7 @@
         :key="step.key"
         :data-step="step.key"
         :aria-current="step.state === 'current' ? 'step' : undefined"
+        :tabindex="step.state === 'current' ? -1 : undefined"
         class="flex gap-3 border-t border-line px-3 py-3.5 first:border-t-0"
       >
         <span
@@ -98,7 +104,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import { computed, useId, useTemplateRef } from 'vue';
 
 import type { Onboarding, StepState } from '../../../onboarding/utils/steps';
 import { useActiveMember } from '../../../organizations/composables/useActiveMember';
@@ -106,12 +112,14 @@ import { useInstallationStart } from '../../../repositories/composables/useInsta
 import { SETUP_GUIDE_URL } from '../../../repositories/utils/setup-guide';
 
 // The page keys this component by the Organization, so no state outlives a switch.
-const { state, organizationId, organizationName, suspended } = defineProps<{
+const { state, organizationId, organizationName, suspended, needsMember } = defineProps<{
   state: Exclude<Onboarding, { _tag: 'Hidden' }>;
   /** Empty on a deployment with no installation service, which has no control here. */
   organizationId: string;
   organizationName: string;
   suspended: boolean;
+  /** A Task above the checklist waits for the Member. */
+  needsMember: boolean;
 }>();
 
 defineEmits<{ choose: [] }>();
@@ -128,6 +136,14 @@ const titles = {
   choose: () => t('organizations.repositories.choose'),
   wait: () => t('dashboard.onboarding.wait.title'),
 };
+
+const section = useTemplateRef<HTMLElement>('section');
+
+defineExpose({
+  /** Moves the focus to the current step. */
+  focusStep: (): void =>
+    section.value?.querySelector<HTMLElement>('[aria-current="step"]')?.focus(),
+});
 
 const MARKER_CLASSES: Readonly<Record<StepState, string>> = {
   done: 'border-ink bg-ink text-canvas',

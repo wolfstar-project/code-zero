@@ -10,7 +10,8 @@ import { onboarding, type Onboarding } from '../utils/steps.js';
 /** What the Inbox shows in place of the strip while the Organization has no Task. */
 export type InboxOnboarding =
   | { readonly _tag: 'None' }
-  | { readonly _tag: 'Pending' }
+  /** What is still read: the Tasks, or what the steps derive from. */
+  | { readonly _tag: 'Pending'; readonly of: 'tasks' | 'setup' }
   | { readonly _tag: 'Failed'; readonly retry: () => void }
   | {
       readonly _tag: 'Shown';
@@ -20,12 +21,17 @@ export type InboxOnboarding =
     };
 
 /**
- * Read what the checklist derives from. Nothing shows until the Tasks answered, and the
- * Installations and repositories are read only for an Organization with no Task.
+ * Read what the checklist derives from. With the installation service on, the answer is `Pending`
+ * until the Organizations and the Tasks answered, so no empty state shows before the checklist.
+ * The Installations and repositories are read only for an Organization with no Task.
  */
 export function useInboxOnboarding(input: {
-  /** How many Tasks the overview holds, or `undefined` until it answered. */
+  /** How many Tasks of the Organization the overview holds, or `undefined` until it answered. */
   tasks: MaybeRefOrGetter<number | undefined>;
+  /** The Tasks did not answer. */
+  tasksFailed: MaybeRefOrGetter<boolean>;
+  /** The list of Organizations was read. */
+  organizationsRead: MaybeRefOrGetter<boolean>;
   /** The deployment has Organizations and the installation service. */
   serviceOn: MaybeRefOrGetter<boolean>;
   organizationId: MaybeRefOrGetter<string | undefined>;
@@ -42,9 +48,18 @@ export function useInboxOnboarding(input: {
 
   return computed<InboxOnboarding>(() => {
     const tasks = toValue(input.tasks);
-    if (tasks !== 0) return { _tag: 'None' };
     const serviceOn = toValue(input.serviceOn);
     const manages = member.value.manages;
+    const organizationId = toValue(input.organizationId);
+    if (tasks !== undefined && tasks > 0) return { _tag: 'None' };
+    if (serviceOn && organizationId === undefined) {
+      return toValue(input.organizationsRead) ? { _tag: 'None' } : { _tag: 'Pending', of: 'setup' };
+    }
+    if (tasks === undefined) {
+      return serviceOn && !toValue(input.tasksFailed)
+        ? { _tag: 'Pending', of: 'tasks' }
+        : { _tag: 'None' };
+    }
     if (!serviceOn) {
       const state = onboarding({
         installationService: false,
@@ -57,14 +72,12 @@ export function useInboxOnboarding(input: {
         ? { _tag: 'None' }
         : { _tag: 'Shown', state, suspended: false };
     }
-    if (toValue(input.organizationId) === undefined) return { _tag: 'None' };
-
     const all = installations.data.value;
     const repositories = chosen.data.value;
     if (all === undefined || repositories === undefined) {
       return installations.isError.value || chosen.isError.value
         ? { _tag: 'Failed', retry }
-        : { _tag: 'Pending' };
+        : { _tag: 'Pending', of: 'setup' };
     }
     // A suspended Installation runs nothing, so neither it nor its repositories count.
     const active = new Set(all.filter((item) => !item.suspended).map((item) => item.id));

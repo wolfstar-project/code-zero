@@ -46,7 +46,24 @@ test.describe('Onboarding', () => {
 
     await expect(dialog).toBeHidden();
     await expect(page.getByText('2 of 3 done')).toBeVisible();
+    await expect(page.locator('[aria-current="step"]')).toBeFocused();
     await expect(page).toHaveURL(HOME_PATH);
+  });
+
+  test('keeps a keyboard user on the checklist after the step button is gone', async ({
+    page,
+    goto,
+  }) => {
+    await seedDashboard(page, 'empty', { 'installations.list': [INSTALLED] });
+    await goto('/', { waitUntil: 'networkidle' });
+
+    await page.getByRole('button', { name: 'Choose repositories' }).press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Choose repositories' });
+    await dialog.getByRole('checkbox', { name: 'acme/api' }).press('Space');
+    await dialog.getByRole('button', { name: 'Save' }).press('Enter');
+
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('[aria-current="step"]')).toBeFocused();
   });
 
   test('fits a phone, with 44 px targets', async ({ page, goto }) => {

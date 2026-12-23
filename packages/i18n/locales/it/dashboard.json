@@ -437,7 +437,7 @@
       "year": "{n} a"
     },
     "onboarding": {
-      "title": "Ancora nessun Task aspetta te",
+      "title": "Per ora nessun Task ti aspetta",
       "intro": "Configura {organization} in 3 passaggi.",
       "done": "{done} di 3 completati",
       "stepDone": "completato",

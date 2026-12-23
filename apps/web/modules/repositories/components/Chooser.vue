@@ -6,6 +6,7 @@
     :title="$t('organizations.repositories.chooser.title')"
     :description="$t('organizations.repositories.chooser.body')"
     :close-label="$t('organizations.repositories.chooser.close')"
+    @close-auto-focus="emit('closeAutoFocus', $event)"
   >
     <template #default="{ close }">
       <div v-if="choices.length > 1 && installationId === undefined" class="flex flex-col gap-1">
@@ -104,6 +105,8 @@ const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{
   /** The repositories were saved: how many were new. */
   chosen: [count: number];
+  /** The dialog is about to give the focus back. */
+  closeAutoFocus: [event: Event];
 }>();
 
 const { t } = useI18n();

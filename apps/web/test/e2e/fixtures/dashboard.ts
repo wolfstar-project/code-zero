@@ -273,6 +273,7 @@ function buildTask(spec: TaskSpec, position: number, now: Date): DashboardTask {
   const findings = spec.verdict === undefined ? [] : [finding(id, spec)];
   const task: DashboardTask = {
     id,
+    organizationId: ORGANIZATION.id,
     repository: spec.repository,
     status: spec.status,
     createdAt: createdAt.toISOString(),

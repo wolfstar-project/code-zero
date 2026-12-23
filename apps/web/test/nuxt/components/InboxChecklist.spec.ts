@@ -30,6 +30,7 @@ const WITH_A_TASK: DashboardOverview = {
   tasks: [
     {
       id: 'task-old',
+      organizationId: 'org-acme',
       repository: 'acme/api',
       status: 'completed',
       createdAt: '2020-01-01T00:00:00.000Z',
@@ -38,6 +39,13 @@ const WITH_A_TASK: DashboardOverview = {
     },
   ],
 };
+/** A Task that belongs to no Organization, which only an app administrator reads. */
+function withoutOrganization(status: 'completed' | 'needs-human'): DashboardOverview {
+  return {
+    ...EMPTY,
+    tasks: WITH_A_TASK.tasks.map(({ organizationId: _, ...task }) => ({ ...task, status })),
+  };
+}
 const ACME: InstallationView = {
   id: '42',
   provider: 'github',
@@ -67,6 +75,7 @@ const start = vi.fn<(input: unknown) => Promise<{ url: string }>>();
 const navigate = vi.hoisted(() =>
   vi.fn<(to: unknown, options?: unknown) => Promise<void>>(() => Promise.resolve()),
 );
+const organizations = vi.fn<() => Promise<{ data: unknown[]; error: null }>>();
 const getActiveMember = vi.fn<() => Promise<{ data: { role: string } | null; error: unknown }>>();
 
 const fakes = {
@@ -93,7 +102,7 @@ mockNuxtImport('useNuxtApp', (original) => () => {
 mockNuxtImport('navigateTo', () => navigate);
 mockNuxtImport('useAuthClient', () => () => ({
   organization: {
-    list: () => Promise.resolve({ data: [ORGANIZATION], error: null }),
+    list: organizations,
     setActive: () => Promise.resolve({ data: ORGANIZATION, error: null }),
     listMembers: () => Promise.resolve({ data: { members: [] }, error: null }),
     getActiveMember,
@@ -135,10 +144,8 @@ type Wrapper = Awaited<ReturnType<typeof mountInbox>>;
 
 const checklist = (wrapper: Wrapper) => wrapper.find('[data-onboarding]');
 const step = (wrapper: Wrapper, key: string) => wrapper.get(`[data-step="${key}"]`);
-const primaries = (wrapper: Wrapper) =>
-  wrapper
-    .findAll('[data-onboarding] button, [data-onboarding] a')
-    .filter((item) => item.classes().includes('btn-primary'));
+/** Every primary action of the page, the header's included. */
+const primaries = (wrapper: Wrapper) => wrapper.findAll('.btn-primary').map((item) => item.text());
 
 describe('Inbox onboarding checklist', () => {
   beforeEach(() => {
@@ -150,6 +157,7 @@ describe('Inbox onboarding checklist', () => {
     repositories.mockReset().mockResolvedValue(GRANTED);
     start.mockReset().mockResolvedValue({ url: INSTALL_URL });
     getActiveMember.mockReset().mockResolvedValue({ data: { role: 'owner' }, error: null });
+    organizations.mockReset().mockResolvedValue({ data: [ORGANIZATION], error: null });
     navigate.mockClear();
     queryClient().clear();
   });
@@ -165,7 +173,7 @@ describe('Inbox onboarding checklist', () => {
     expect(checklist(wrapper).text()).toContain('Nothing needs you yet');
     expect(checklist(wrapper).text()).toContain('Set up Acme in 3 steps.');
     expect(checklist(wrapper).text()).toContain('0 of 3 done');
-    expect(primaries(wrapper)).toHaveLength(1);
+    expect(primaries(wrapper)).toEqual(['Install the GitHub App']);
     expect(step(wrapper, 'choose').find('button').exists()).toBe(false);
     expect(step(wrapper, 'wait').find('button').exists()).toBe(false);
 
@@ -197,7 +205,7 @@ describe('Inbox onboarding checklist', () => {
     expect(step(wrapper, 'install').find('button').exists()).toBe(false);
     expect(step(wrapper, 'install').find('[data-done]').exists()).toBe(true);
     expect(step(wrapper, 'choose').text()).toContain('Mode observe');
-    expect(primaries(wrapper)).toHaveLength(1);
+    expect(primaries(wrapper)).toEqual(['Choose repositories']);
 
     await step(wrapper, 'choose').get('button').trigger('click');
     await flushPromises();
@@ -211,6 +219,7 @@ describe('Inbox onboarding checklist', () => {
     const wrapper = await mountInbox();
 
     expect(checklist(wrapper).text()).toContain('2 of 3 done');
+    expect(primaries(wrapper)).toEqual(['New task']);
     expect(step(wrapper, 'wait').text()).toContain('Tasks start once a runner is connected.');
     expect(step(wrapper, 'wait').get('a').attributes('href')).toBe(
       'https://docs.code-zero.dev/guide/deployment',
@@ -301,6 +310,51 @@ describe('Inbox onboarding checklist', () => {
 
     expect(checklist(wrapper).exists()).toBe(false);
     expect(wrapper.text()).toContain('task-old');
+  });
+
+  it('shows no empty state while the Organizations are still read', async () => {
+    organizations.mockReturnValue(Promise.withResolvers<{ data: []; error: null }>().promise);
+    const wrapper = await mountInbox({ organization: false });
+    void useNuxtApp().vueApp.runWithContext(() => useOrganizations().refresh());
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain('No tasks recorded');
+    expect(wrapper.text()).toContain('Loading the setup steps…');
+  });
+
+  it('keeps the empty state for an account with no Organization', async () => {
+    organizations.mockResolvedValue({ data: [], error: null });
+    const wrapper = await mountInbox({ organization: false });
+    await useNuxtApp().vueApp.runWithContext(() => useOrganizations().refresh());
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('No tasks recorded');
+    expect(checklist(wrapper).exists()).toBe(false);
+  });
+
+  it('shows no empty state while the Tasks are still read', async () => {
+    overview.mockReturnValue(Promise.withResolvers<DashboardOverview>().promise);
+    const wrapper = await mountInbox();
+
+    expect(wrapper.text()).not.toContain('No tasks recorded');
+    expect(wrapper.text()).toContain('Loading Tasks…');
+  });
+
+  it('shows the checklist beside a Task that belongs to no Organization', async () => {
+    overview.mockResolvedValue(withoutOrganization('completed'));
+    const wrapper = await mountInbox();
+
+    expect(checklist(wrapper).text()).toContain('Nothing needs you yet');
+    expect(wrapper.text()).toContain('task-old');
+  });
+
+  it('does not say that nothing needs you while such a Task waits', async () => {
+    overview.mockResolvedValue(withoutOrganization('needs-human'));
+    const wrapper = await mountInbox();
+
+    expect(checklist(wrapper).text()).toContain('Set up Acme in 3 steps.');
+    expect(wrapper.text()).not.toContain('Nothing needs you yet');
+    expect(wrapper.find('[aria-label="Review task-old"]').exists()).toBe(true);
   });
 
   it('opens the chooser for the Installation the callback names, even with Tasks', async () => {
