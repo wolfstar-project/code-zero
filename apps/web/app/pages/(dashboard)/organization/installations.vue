@@ -1,6 +1,10 @@
 <template>
   <div class="max-w-4xl w-full p-4 sm:p-6">
-    <p v-if="error" class="m-0 mb-4 border border-line bg-raised p-3 text-xs text-ink" role="alert">
+    <p
+      v-if="error && organizationsRead !== 'failed'"
+      class="m-0 mb-4 border border-line bg-raised p-3 text-xs text-ink"
+      role="alert"
+    >
       {{ $t(error) }}
     </p>
 
@@ -22,14 +26,16 @@
       :organization-id="activeOrganization.id"
     />
 
-    <p v-else class="m-0 text-xs text-muted">{{ $t('organizations.noneSelected') }}</p>
+    <OrganizationsReadStatus v-else>
+      <p class="m-0 text-xs text-muted">{{ $t('organizations.noneSelected') }}</p>
+    </OrganizationsReadStatus>
   </div>
 </template>
 
 <script setup lang="ts">
 import { SETUP_GUIDE_URL } from '~~/modules/repositories/utils/setup-guide';
 
-const { activeOrganization, error, refresh } = useOrganizations();
+const { activeOrganization, error, organizationsRead, refresh } = useOrganizations();
 const capabilities = await useAuthCapabilities();
 /** Installations need an Organization to belong to, so both capabilities must be on. */
 const serviceOn = computed(

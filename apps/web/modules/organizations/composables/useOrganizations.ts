@@ -26,6 +26,9 @@ const GENERIC_ERROR = 'organizations.errors.generic';
  */
 const refreshes = new WeakMap<object, Promise<void>>();
 
+/** How the read of the Organizations and the first activation went. */
+export type OrganizationsRead = 'pending' | 'loaded' | 'failed';
+
 /**
  * Better Auth client calls resolve with `{ data, error }` rather than rejecting on an API error.
  * Throwing the resolved error routes it through `run`'s shared handling, so a failed action
@@ -64,6 +67,8 @@ export function useOrganizations() {
 
   const organizations = useState<Organization[]>('organizations', () => []);
   const activeOrganization = useState<Organization | null>('organizations:active', () => null);
+  /** `loaded` with no active Organization means the account has none. */
+  const organizationsRead = useState<OrganizationsRead>('organizations:read', () => 'pending');
   const members = useState<OrganizationMember[]>('organizations:members', () => []);
   /** How the read of the Members went, so an empty list is not shown before it answered. */
   const membersRead = useState<'pending' | 'loaded' | 'failed'>(
@@ -102,25 +107,38 @@ export function useOrganizations() {
     }
   }
 
-  async function refreshList() {
-    await run(async (authClient) => {
+  async function refreshList(): Promise<boolean> {
+    const read = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.list();
       throwOnApiError(apiError);
       organizations.value = data ?? [];
+      return true;
     });
+    return read === true;
   }
 
   function refresh(): Promise<void> {
     const running = refreshes.get(nuxtApp);
     if (running) return running;
-    const next = readOrganizations().finally(() => refreshes.delete(nuxtApp));
+    // Before hydration there is no client, so nothing is read and nothing failed.
+    if (!client) return Promise.resolve();
+    if (organizationsRead.value === 'failed') organizationsRead.value = 'pending';
+    const next = readAndRecord().finally(() => refreshes.delete(nuxtApp));
     refreshes.set(nuxtApp, next);
     return next;
   }
 
-  async function readOrganizations() {
-    await refreshList();
-    if (activeOrganization.value) return;
+  async function readAndRecord(): Promise<void> {
+    const read = await readOrganizations();
+    // A working Organization stays on screen: a failed read after it shows as `error`.
+    organizationsRead.value = read || activeOrganization.value ? 'loaded' : 'failed';
+  }
+
+  /** False when there is still no answer about which Organization is active. */
+  async function readOrganizations(): Promise<boolean> {
+    const listed = await refreshList();
+    if (activeOrganization.value) return true;
+    if (!listed) return false;
     // After a full page load the local state is empty while the session still names its active
     // Organization. Adopt that one: calling `setActive` with the first entry would overwrite it.
     const sessionId = sessionActiveOrganizationId(session.value);
@@ -128,13 +146,13 @@ export function useOrganizations() {
     if (fromSession) {
       activeOrganization.value = fromSession;
       await Promise.all([refreshMembers(), refreshActiveMember()]);
-      return;
+      return true;
     }
     // A fresh session arrives with no active organization while the switcher renders the first
     // entry, so the selection is synchronized here or members and invitations would stay
     // disabled until the user re-selects manually.
     const first = organizations.value[0];
-    if (first) await setActive(first.id);
+    return first ? setActive(first.id) : true;
   }
 
   async function refreshMembers() {
@@ -209,15 +227,17 @@ export function useOrganizations() {
     if (!read && activeOrganization.value?.id === organizationId) activeMemberFailed.value = true;
   }
 
-  async function setActive(organizationId: string) {
+  /** False when the server did not switch; the previous Organization then stays active. */
+  async function setActive(organizationId: string): Promise<boolean> {
     const previous = activeOrganization.value?.id;
-    // Only a switch away from an Organization drops state: the first activation of a session has
-    // no previous rows, and a reset would drop the overview that just loaded.
+    // Only a switch away from an Organization drops the Members and the role: the first
+    // activation of a session holds none.
     const switching = previous !== undefined && previous !== organizationId;
     const switched = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.setActive({ organizationId });
       throwOnApiError(apiError);
       activeOrganization.value = data ?? null;
+      organizationsRead.value = 'loaded';
       // In the same tick as the assignment: a watcher of the active Organization runs before this
       // function resumes, and must not read the previous Organization's role or rows.
       if (switching) {
@@ -230,16 +250,23 @@ export function useOrganizations() {
       }
       return true;
     });
+    // Nothing changed, and reading the Members again would clear the error that says so.
+    if (!switched) return false;
+    // The first activation resets too: the reads before it ran in no Organization, and the empty
+    // overview they answered is not this Organization's.
     // `resetQueries` rather than `invalidateQueries`: invalidation keeps the previous
     // Organization's rows on screen until the refetch answers, and the stream re-scopes only on
     // its next push. A reset drops them at once.
     // The settings read stays. A page starts it for the new Organization before this line runs,
     // and a reset would cancel it with nothing to ask again. Its key names the Organization and
     // no answered read is served from the cache, so it holds no previous row to drop.
-    if (switched && switching) {
-      await queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'settings' });
-    }
-    await Promise.all([refreshMembers(), refreshActiveMember()]);
+    const reset =
+      previous !== organizationId
+        ? queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'settings' })
+        : undefined;
+    // Together: a slow or failing query must not hold back the Members and the role.
+    await Promise.all([reset, refreshMembers(), refreshActiveMember()]);
+    return true;
   }
 
   async function update(input: { name: string; slug: string }): Promise<OrganizationUpdate> {
@@ -338,6 +365,7 @@ export function useOrganizations() {
 
   return {
     organizations,
+    organizationsRead,
     activeOrganization,
     members,
     membersRead,

@@ -8,6 +8,8 @@ import { computed, ref } from 'vue';
 
 import TwoFactorPage from '~/pages/(auth)/two-factor.vue';
 
+import { labelled } from '../helpers/labelled';
+
 /**
  * The challenge page drives the two-factor endpoints through `useAuthClientAction`, which
  * `/api/auth/**` would answer; the fetch stub in `test/nuxt/setup.ts` keeps that route off the
@@ -83,7 +85,7 @@ mockNuxtImport('useRoute', () => () => ({ query: state.query }));
 
 async function submitCode(code: string) {
   const wrapper = await mountSuspended(TwoFactorPage);
-  await wrapper.get('input[autocomplete="one-time-code"]').setValue(code);
+  await labelled(wrapper, 'Verification code').setValue(code);
   await wrapper.get('form').trigger('submit');
   await flushPromises();
   return wrapper;
@@ -102,8 +104,13 @@ describe('two-factor page', () => {
   it('asks for a one-time code and offers no mailed code unless the deployment delivers one', async () => {
     const wrapper = await mountSuspended(TwoFactorPage);
 
-    const input = wrapper.get('input[autocomplete="one-time-code"]');
-    expect(input.attributes('inputmode')).toBe('numeric');
+    expect(labelled(wrapper, 'Verification code').attributes()).toMatchObject({
+      type: 'text',
+      autocomplete: 'one-time-code',
+      inputmode: 'numeric',
+      maxlength: '6',
+      pattern: '[0-9]*',
+    });
     expect(wrapper.text()).not.toContain('Send a code by email');
     expect(wrapper.find('a[href="/login"]').text()).toBe('Back to sign in');
   });
@@ -155,7 +162,7 @@ describe('two-factor page', () => {
   it('keeps the method fixed while a code is being checked', async () => {
     state.holdNext = true;
     const wrapper = await mountSuspended(TwoFactorPage);
-    await wrapper.get('input[autocomplete="one-time-code"]').setValue('123456');
+    await labelled(wrapper, 'Verification code').setValue('123456');
     await wrapper.get('form').trigger('submit');
     await flushPromises();
 
@@ -176,8 +183,8 @@ describe('two-factor page', () => {
     state.accepted = true;
     const wrapper = await mountSuspended(TwoFactorPage);
 
-    await wrapper.get('input[type="checkbox"]').setValue(true);
-    await wrapper.get('input[autocomplete="one-time-code"]').setValue('123456');
+    await labelled(wrapper, "Don't ask again on this device").trigger('click');
+    await labelled(wrapper, 'Verification code').setValue('123456');
     await wrapper.get('form').trigger('submit');
     await flushPromises();
 
@@ -192,10 +199,10 @@ describe('two-factor page', () => {
       .find((button) => button.text() === 'Use a backup code instead');
     await toggle?.trigger('click');
 
-    const input = wrapper.get('input[type="text"]');
-    expect(input.attributes('autocomplete')).toBe('off');
+    const input = labelled(wrapper, 'Backup code');
+    expect(input.attributes()).toMatchObject({ autocomplete: 'off', inputmode: 'text' });
     expect(input.attributes('maxlength')).toBeUndefined();
-    expect(wrapper.text()).toContain('Backup code');
+    expect(input.attributes('pattern')).toBeUndefined();
   });
 
   it('offers a mailed code when the deployment delivers them, then verifies the one typed', async () => {
@@ -214,7 +221,7 @@ describe('two-factor page', () => {
     expect(state.verify).toHaveBeenCalledWith(undefined);
     expect(wrapper.get('[role="status"]').text()).toContain('on its way');
 
-    await wrapper.get('input[autocomplete="one-time-code"]').setValue('654321');
+    await labelled(wrapper, 'Verification code').setValue('654321');
     await wrapper.get('form').trigger('submit');
     await flushPromises();
 

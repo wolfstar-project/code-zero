@@ -26,13 +26,14 @@
       </template>
     </CzEmptyState>
 
-    <CzEmptyState
-      v-else-if="organizationId === undefined && !organizationsPending"
-      :title="$t('organizations.repositories.empty.noOrganizationTitle')"
-      :body="$t('organizations.repositories.empty.noOrganizationBody')"
-    />
+    <OrganizationsReadStatus v-else-if="organizationId === undefined">
+      <CzEmptyState
+        :title="$t('organizations.repositories.empty.noOrganizationTitle')"
+        :body="$t('organizations.repositories.empty.noOrganizationBody')"
+      />
+    </OrganizationsReadStatus>
 
-    <template v-else-if="organizationId !== undefined">
+    <template v-else>
       <!-- The reason stays on screen: the disabled controls point at it. -->
       <p v-if="!manages" :id="MANAGER_NOTE_ID" class="m-0 text-xs text-muted">
         {{ $t('organizations.repositories.managerOnly') }}
@@ -64,11 +65,22 @@
       <CzEmptyState
         v-else-if="chosen.isSuccess.value"
         :title="$t('organizations.repositories.empty.noRepositoryTitle')"
-        :body="$t('organizations.repositories.empty.noRepositoryBody')"
+        :body="emptyBody"
       >
         <template #action>
-          <CzButton class="max-md:h-11" to="/">
+          <CzButton v-if="emptyAction === 'checklist'" class="max-md:h-11" to="/">
             {{ $t('organizations.repositories.empty.checklist') }}
+          </CzButton>
+          <CzButton
+            v-else-if="emptyAction === 'choose'"
+            class="max-md:h-11"
+            data-empty-choose
+            @click="chooserOpen = true"
+          >
+            {{ $t('organizations.repositories.choose') }}
+          </CzButton>
+          <CzButton v-else class="max-md:h-11" to="/organization/installations">
+            {{ $t('organizations.repositories.empty.installations') }}
           </CzButton>
         </template>
       </CzEmptyState>
@@ -130,7 +142,7 @@ const ERROR_MESSAGE_KEYS: Readonly<Record<RepositoryErrorKey, string>> = {
 
 const { t } = useI18n();
 const capabilities = await useAuthCapabilities();
-const { activeOrganization, pending: organizationsPending } = useOrganizations();
+const { activeOrganization } = useOrganizations();
 const member = useActiveMember();
 const client = useRepositoriesClient();
 const queryClient = useQueryClient();
@@ -157,6 +169,26 @@ const rows = computed(() =>
     now: now.value,
   }),
 );
+/**
+ * Where an empty list leads. The Inbox shows the checklist only while the Organization has no
+ * Task; after that, the reader chooses here, or looks at the Installations.
+ */
+const emptyAction = computed<'checklist' | 'choose' | 'installations'>(() => {
+  if (!overview.value.tasks.some((task) => task.organizationId === organizationId.value)) {
+    return 'checklist';
+  }
+  const active = installations.data.value?.some((item) => !item.suspended);
+  return manages.value && active ? 'choose' : 'installations';
+});
+// Literal `t()` calls: `i18n:report` sees a key only there.
+const emptyBody = computed(() => {
+  if (emptyAction.value === 'checklist') {
+    return t('organizations.repositories.empty.noRepositoryBody');
+  }
+  return emptyAction.value === 'choose'
+    ? t('organizations.repositories.empty.chooseBody')
+    : t('organizations.repositories.empty.installationsBody');
+});
 const loadFailed = computed(
   () =>
     (chosen.isError.value && chosen.data.value === undefined) ||

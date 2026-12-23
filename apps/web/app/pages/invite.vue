@@ -11,9 +11,9 @@
       <p class="m-0 mt-4 text-xs text-muted">
         {{ signedIn ? $t('auth.invite.acceptedSignedIn') : $t('auth.invite.accepted') }}
       </p>
-      <NuxtLink class="btn-subtle mt-4 w-full" :to="signedIn ? '/' : '/login'">
+      <CzButton :to="signedIn ? '/' : '/login'" class="mt-4 w-full" size="md">
         {{ signedIn ? $t('auth.invite.continue') : $t('auth.invite.signIn') }}
-      </NuxtLink>
+      </CzButton>
     </template>
 
     <form
@@ -21,36 +21,41 @@
       class="mt-4 flex flex-col gap-3"
       @submit.prevent="onSubmit"
     >
-      <label v-if="needs('email')" class="flex flex-col gap-1.5">
-        <span class="label-upper">{{ $t('auth.login.email') }}</span>
-        <input v-model="email" class="input-field" autocomplete="email" required type="email" />
-      </label>
+      <CzField v-if="needs('email')" :label="$t('auth.login.email')">
+        <template #default="field">
+          <CzInput v-model="email" autocomplete="email" required type="email" v-bind="field" />
+        </template>
+      </CzField>
 
-      <label v-if="needs('name')" class="flex flex-col gap-1.5">
-        <span class="label-upper">{{ $t('auth.login.name') }}</span>
-        <input v-model="name" class="input-field" autocomplete="name" required type="text" />
-      </label>
+      <CzField v-if="needs('name')" :label="$t('auth.login.name')">
+        <template #default="field">
+          <CzInput v-model="name" autocomplete="name" required type="text" v-bind="field" />
+        </template>
+      </CzField>
 
-      <label v-if="needs('password')" class="flex flex-col gap-1.5">
-        <span class="label-upper">{{ $t('auth.login.password') }}</span>
-        <input
-          v-model="password"
-          class="input-field"
-          autocomplete="new-password"
-          required
-          type="password"
-        />
-      </label>
+      <CzField v-if="needs('password')" :label="$t('auth.login.password')">
+        <template #default="field">
+          <CzInput
+            v-model="password"
+            autocomplete="new-password"
+            required
+            type="password"
+            v-bind="field"
+          />
+        </template>
+      </CzField>
 
-      <label v-if="needs('organizationName')" class="flex flex-col gap-1.5">
-        <span class="label-upper">{{ $t('auth.invite.organizationName') }}</span>
-        <input v-model="organizationNameInput" class="input-field" required type="text" />
-      </label>
+      <CzField v-if="needs('organizationName')" :label="$t('auth.invite.organizationName')">
+        <template #default="field">
+          <CzInput v-model="organizationNameInput" required type="text" v-bind="field" />
+        </template>
+      </CzField>
 
-      <label v-if="needs('organizationSlug')" class="flex flex-col gap-1.5">
-        <span class="label-upper">{{ $t('auth.invite.organizationSlug') }}</span>
-        <input v-model="organizationSlug" class="input-field" required type="text" />
-      </label>
+      <CzField v-if="needs('organizationSlug')" :label="$t('auth.invite.organizationSlug')">
+        <template #default="field">
+          <CzInput v-model="organizationSlug" required type="text" v-bind="field" />
+        </template>
+      </CzField>
 
       <p
         v-if="errorMessage"
@@ -60,9 +65,9 @@
         {{ errorMessage }}
       </p>
 
-      <button class="btn-primary" :disabled="isPending" type="submit">
+      <CzButton :loading="isPending" size="md" type="submit" variant="primary">
         {{ isPending ? $t('auth.invite.submitPending') : $t('auth.invite.submit') }}
-      </button>
+      </CzButton>
     </form>
 
     <template v-else-if="stage === 'CONFIRM'">
@@ -76,25 +81,31 @@
         {{ errorMessage }}
       </p>
 
-      <button class="btn-primary mt-4 w-full" :disabled="isPending" type="button" @click="onSubmit">
+      <CzButton
+        :loading="isPending"
+        class="mt-4 w-full"
+        size="md"
+        variant="primary"
+        @click="onSubmit"
+      >
         {{ isPending ? $t('auth.invite.confirmPending') : $t('auth.invite.confirm') }}
-      </button>
+      </CzButton>
     </template>
 
     <template v-else-if="stage === 'SIGN_IN'">
       <p class="m-0 mt-4 text-xs text-muted">{{ $t('auth.invite.signInPrompt') }}</p>
-      <NuxtLink class="btn-subtle mt-4 w-full" :to="signInLink">
+      <CzButton :to="signInLink" class="mt-4 w-full" size="md">
         {{ $t('auth.invite.signIn') }}
-      </NuxtLink>
+      </CzButton>
     </template>
 
     <template v-else>
       <p class="m-0 mt-4 text-xs text-ink" role="alert">
         {{ stage === 'missingToken' ? $t('auth.invite.missingToken') : invalidMessage }}
       </p>
-      <NuxtLink class="btn-subtle mt-4 w-full" to="/login">
+      <CzButton class="mt-4 w-full" to="/login" size="md">
         {{ $t('auth.invite.signIn') }}
-      </NuxtLink>
+      </CzButton>
     </template>
   </section>
 </template>
@@ -116,6 +127,7 @@ import { useI18n } from 'vue-i18n';
 definePageMeta({ layout: 'auth' });
 
 const route = useRoute();
+const router = useRouter();
 const { localizeAuthError } = useAuthErrorMessage();
 const i18n = useI18n();
 
@@ -128,10 +140,13 @@ const i18n = useI18n();
  * would never reach `invite.redeem`, silently dropping the invitation.
  */
 const authRuntimeConfig = useRuntimeConfig().public.auth;
-const signInLink = computed(() => ({
-  path: '/login',
-  query: { [authRuntimeConfig?.redirectQueryKey ?? 'redirect']: route.fullPath },
-}));
+const signInLink = computed(
+  () =>
+    router.resolve({
+      path: '/login',
+      query: { [authRuntimeConfig?.redirectQueryKey ?? 'redirect']: route.fullPath },
+    }).fullPath,
+);
 
 /** What the page is currently showing. Mirrors `nextAction`, plus the states it has no value for. */
 type Stage =

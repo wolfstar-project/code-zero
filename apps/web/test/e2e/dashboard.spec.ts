@@ -27,7 +27,7 @@ test.describe('Dashboard', () => {
     expect(response).not.toBeNull();
     expect(response?.status()).toBe(200);
     await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
-    await expect(page.getByText('No tasks recorded')).toBeVisible();
+    await expect(page.getByText('Nothing needs you yet')).toBeVisible();
     expect(hydrationErrors).toHaveLength(0);
     expect(consoleErrors).toHaveLength(0);
   });
@@ -103,10 +103,10 @@ test.describe('Dashboard', () => {
   test('translates the interface when the locale changes', async ({ page, goto }) => {
     await goto('/', { waitUntil: 'networkidle' });
 
-    await expect(page.getByText('No tasks recorded')).toBeVisible();
+    await expect(page.getByText('Nothing needs you yet')).toBeVisible();
 
     await chooseFromAccountMenu(page, 'Italiano');
 
-    await expect(page.getByText('Nessun task registrato')).toBeVisible();
+    await expect(page.getByText('Per ora nessun Task ti aspetta')).toBeVisible();
   });
 });

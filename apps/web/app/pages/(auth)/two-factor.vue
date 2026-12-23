@@ -4,27 +4,29 @@
     <p class="mb-6 mt-1 text-xs text-muted">{{ subtitle }}</p>
 
     <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
-      <label class="flex flex-col gap-1.5">
-        <span class="label-upper">
-          {{ method === 'backup' ? $t('auth.twoFactor.backupCode') : $t('auth.twoFactor.code') }}
-        </span>
-        <input
-          v-model="code"
-          class="input-field"
-          :autocomplete="method === 'backup' ? 'off' : 'one-time-code'"
-          :inputmode="method === 'backup' ? 'text' : 'numeric'"
-          :maxlength="method === 'backup' ? undefined : CODE_LENGTH"
-          :pattern="method === 'backup' ? undefined : CODE_PATTERN"
-          required
-          spellcheck="false"
-          type="text"
-        />
-      </label>
+      <CzField
+        :label="method === 'backup' ? $t('auth.twoFactor.backupCode') : $t('auth.twoFactor.code')"
+      >
+        <template #default="field">
+          <CzInput
+            v-model="code"
+            :autocomplete="method === 'backup' ? 'off' : 'one-time-code'"
+            :inputmode="method === 'backup' ? 'text' : 'numeric'"
+            :maxlength="method === 'backup' ? undefined : CODE_LENGTH"
+            :pattern="method === 'backup' ? undefined : CODE_PATTERN"
+            required
+            spellcheck="false"
+            type="text"
+            v-bind="field"
+          />
+        </template>
+      </CzField>
 
-      <label class="flex items-center gap-2 text-xs text-muted">
-        <input v-model="trustDevice" type="checkbox" />
-        {{ $t('auth.twoFactor.trustDevice') }}
-      </label>
+      <CzField layout="inline" :label="$t('auth.twoFactor.trustDevice')">
+        <template #default="field">
+          <CzCheckbox v-model="trustDevice" v-bind="field" />
+        </template>
+      </CzField>
 
       <p
         v-if="errorMessage"
@@ -37,17 +39,17 @@
         {{ $t('auth.twoFactor.emailSent') }}
       </p>
 
-      <button class="btn-primary" :disabled="isPending" type="submit">
+      <CzButton :loading="isPending" size="md" type="submit" variant="primary">
         {{ isPending ? $t('auth.twoFactor.submitPending') : $t('auth.twoFactor.submit') }}
-      </button>
+      </CzButton>
     </form>
 
     <div class="mt-4 flex flex-col gap-2">
-      <button
+      <CzButton
         v-if="canUseEmailCode && method !== 'email'"
-        class="btn-subtle w-full"
         :disabled="isPending"
-        type="button"
+        class="w-full"
+        size="md"
         @click="onSendEmailCode"
       >
         {{
@@ -55,11 +57,12 @@
             ? $t('auth.twoFactor.sendEmailPending')
             : $t('auth.twoFactor.sendEmail')
         }}
-      </button>
-      <button
-        class="btn-link w-full text-center"
+      </CzButton>
+      <CzButton
         :disabled="isPending"
-        type="button"
+        class="w-full"
+        size="md"
+        variant="ghost"
         @click="toggleBackupCode"
       >
         {{
@@ -67,10 +70,13 @@
             ? $t('auth.twoFactor.useAuthenticator')
             : $t('auth.twoFactor.useBackupCode')
         }}
-      </button>
+      </CzButton>
     </div>
 
-    <NuxtLink class="btn-link mt-5 block w-full text-center" :to="signInLink">
+    <NuxtLink
+      class="mt-5 min-h-11 flex items-center justify-center text-sm text-link"
+      :to="signInLink"
+    >
       {{ $t('auth.twoFactor.toSignIn') }}
     </NuxtLink>
   </section>

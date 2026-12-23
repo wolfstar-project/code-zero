@@ -83,6 +83,13 @@
         </template>
       </CzDataTable>
     </div>
+
+    <p
+      v-if="tasks.length === 0 && emptyLabel"
+      class="m-0 border-t border-line px-3 py-4 text-xs text-muted"
+    >
+      {{ emptyLabel }}
+    </p>
   </section>
 </template>
 
@@ -95,12 +102,15 @@ const {
   tasks,
   label,
   hideFilter = false,
+  emptyLabel,
 } = defineProps<{
   tasks: readonly DashboardTask[];
   /** The table's accessible name and its heading. */
   label: string;
   /** Hides the filter field, for a page whose own filters answer for the whole history. */
   hideFilter?: boolean;
+  /** Said when the page gives no Task at all. */
+  emptyLabel?: string;
 }>();
 
 const selected = defineModel<string>('selected');

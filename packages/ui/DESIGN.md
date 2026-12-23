@@ -112,16 +112,14 @@ borders and solid ink actions.
 - A Dashboard control that needs a phone touch target adds `max-md:h-11` or `max-sm:h-11` itself.
 - A Dashboard table row is 36 px high and shows one line.
 - A 900 px high viewport shows 12 or more queue rows.
-- Exception: the task table row ships at about 62 px (`py-3` and a two-line repository cell), so
-  fewer rows fit. The Dashboard spec (spec 2) owns this change.
 - The marketing site and the docs are comfortable: 44 px controls (`h-11`).
 - Marketing and docs body text is 16 px or larger.
 - Exception: marketing card, FAQ, pricing, contact and footer copy ships at 14 px (`text-sm`). The
   marketing spec (spec 3) owns this change.
-- Each app defines its own `btn`, `btn-primary` and `btn-link` shortcuts at its density.
+- Each app defines its own `btn` and `btn-primary` shortcuts at its density.
 - An app may refine a shared shortcut for its density. It keeps the shared colours and radius.
 - Shared shortcuts: `panel`, `mono`, `btn-subtle`, `btn-icon`, `input-field`.
-- Dashboard shortcuts: `section-title`, `label-upper`, `btn`, `btn-primary`, `btn-link`.
+- Dashboard shortcuts: `section-title`, `label-upper`, `btn`, `btn-primary`.
 - Marketing shortcuts: `shell`, `section-y`, `card`, `eyebrow`, `lede`, `btn`, `btn-primary`,
   `btn-icon`, `input-field`, `btn-link`.
 - `label-upper` keeps its old name. It renders text as written, never in uppercase.

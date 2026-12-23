@@ -71,7 +71,11 @@ test.describe('Organization Members and General', () => {
         section === 'general'
           ? page.getByLabel('Name')
           : page.getByRole('heading', { name: 'Members' });
-      const tabs = await page.getByRole('tablist').boundingBox();
+      const tablist = page.getByRole('tablist');
+      // Fails with a page snapshot when the content never renders, instead of at the test timeout.
+      await expect(content).toBeVisible();
+      await expect(tablist).toBeVisible();
+      const tabs = await tablist.boundingBox();
       const box = await content.boundingBox();
       expect(box?.x).toBe(tabs?.x);
     });

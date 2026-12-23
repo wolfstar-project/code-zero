@@ -35,6 +35,8 @@ export interface DashboardOverviewState {
   overview: ComputedRef<DashboardOverview>;
   /** Whether the first answer has arrived: `overview` is empty before it, and an empty one after. */
   loaded: ComputedRef<boolean>;
+  /** The first read failed, so `loaded` is not coming by itself. */
+  failed: ComputedRef<boolean>;
   live: ComputedRef<LiveState>;
   refresh: () => Promise<void>;
 }
@@ -61,12 +63,13 @@ const emptyOverview = (): DashboardOverview => ({
  * plane: the first paint is the shell with zero counters and the data arrives after hydration.
  */
 export function useDashboardOverview(): DashboardOverviewState {
-  const { data, refetch } = useQuery(overviewQuery());
+  const { data, isError, refetch } = useQuery(overviewQuery());
   const liveState = useLiveState();
 
   return {
     overview: computed(() => data.value ?? emptyOverview()),
     loaded: computed(() => data.value !== undefined),
+    failed: computed(() => isError.value && data.value === undefined),
     live: computed(() => liveState.value),
     refresh: async () => {
       await refetch();

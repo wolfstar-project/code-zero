@@ -4,7 +4,7 @@
     <InboxHeaderFacts :overview="overview" />
     <CzButton
       class="max-sm:h-11 max-sm:w-11 max-sm:px-0"
-      variant="primary"
+      :variant="setupAction ? 'secondary' : 'primary'"
       aria-haspopup="dialog"
       @click="newTaskOpen = true"
     >
@@ -18,7 +18,26 @@
     class="grid gap-4 p-4 sm:gap-6 sm:p-6 xl:grid-cols-[minmax(0,1fr)_20rem]"
   >
     <div class="min-w-0 flex flex-col gap-4 sm:gap-6">
-      <InboxStrip :tasks="overview.tasks" @review="select" />
+      <!-- The checklist replaces the strip, unless a Task with no Organization waits. -->
+      <InboxStrip
+        v-if="setup._tag !== 'Shown' || needsMember"
+        :tasks="overview.tasks"
+        @review="select"
+      />
+      <!-- A failed read is said beside the Tasks too. A pending one is not: it would flash on
+           every load. -->
+      <AppListStatus v-if="setup._tag === 'Failed'" v-bind="setupStatus" @retry="retrySetup" />
+      <InboxChecklist
+        v-if="setup._tag === 'Shown'"
+        ref="checklist"
+        :key="organizationId"
+        :state="setup.state"
+        :organization-id="organizationId ?? ''"
+        :organization-name="activeOrganization?.name ?? ''"
+        :suspended="setup.suspended"
+        :needs-member="needsMember"
+        @choose="openChooser"
+      />
       <TaskTable
         ref="taskTable"
         :tasks="recent"
@@ -39,6 +58,28 @@
     <TaskInspector v-if="!compact" :task-id="selectedId" />
   </div>
 
+  <div v-else-if="setup._tag !== 'None'" class="flex flex-col gap-4 p-4 sm:gap-6 sm:p-6">
+    <template v-if="setup._tag === 'Shown'">
+      <InboxChecklist
+        ref="checklist"
+        :key="organizationId"
+        :state="setup.state"
+        :organization-id="organizationId ?? ''"
+        :organization-name="activeOrganization?.name ?? ''"
+        :suspended="setup.suspended"
+        :needs-member="false"
+        @choose="openChooser"
+      />
+      <TaskTable
+        ref="taskTable"
+        :tasks="recent"
+        :label="$t('dashboard.queue.title')"
+        :empty-label="$t('dashboard.queue.none')"
+      />
+    </template>
+    <AppListStatus v-else v-bind="setupStatus" @retry="retrySetup" />
+  </div>
+
   <div v-else class="p-4 sm:p-6">
     <CzEmptyState
       :title="$t('dashboard.queue.emptyTitle')"
@@ -55,6 +96,15 @@
     <TaskInspector :task-id="selectedId" in-dialog />
   </CzScreenOverlay>
 
+  <RepositoriesChooser
+    v-if="organizationId !== undefined"
+    :key="organizationId"
+    v-model:open="chooserOpen"
+    :organization-id="organizationId"
+    :installation-id="chooserTarget"
+    @close-auto-focus="keepFocus"
+  />
+
   <NewTaskDialog
     v-model:open="newTaskOpen"
     :pending="createPending"
@@ -68,6 +118,8 @@ import { useHotkeys } from '@tanstack/vue-hotkeys';
 import { useMediaQuery } from '@vueuse/core';
 import type { NewTaskRequest } from '~~/modules/dashboard/components/NewTaskForm.vue';
 import { inboxTasks, recentTasks } from '~~/modules/dashboard/utils/task-view';
+import { useInboxOnboarding } from '~~/modules/onboarding/composables/useInboxOnboarding';
+import { installedId } from '~~/modules/onboarding/utils/callback';
 
 import { endsChord, useShortcutsDialog } from '../../../modules/shared/composables/useAppShortcuts';
 
@@ -76,7 +128,106 @@ const RECENT_LIMIT = 20;
 
 const { $orpc } = useNuxtApp();
 const { t } = useI18n();
-const { overview, live, refresh } = useDashboardOverview();
+// Before the other reads: the template needs the capabilities to choose what an empty Inbox shows.
+const capabilities = await useAuthCapabilities();
+const { overview, loaded, failed, live, refresh } = useDashboardOverview();
+const { activeOrganization, organizationsRead, refresh: refreshOrganizations } = useOrganizations();
+const member = useActiveMember();
+
+/** Installations need an Organization to belong to, so both capabilities must be on. */
+const serviceOn = computed(
+  () => capabilities.value.installations && capabilities.value.organizations,
+);
+const organizationId = computed(() => (serviceOn.value ? activeOrganization.value?.id : undefined));
+/** The Tasks of the Organization. An app administrator also reads Tasks that have none. */
+const ownTasks = computed(() =>
+  serviceOn.value
+    ? overview.value.tasks.filter((task) => task.organizationId === organizationId.value)
+    : overview.value.tasks,
+);
+const needsMember = computed(() => inboxTasks(overview.value.tasks).length > 0);
+const setup = useInboxOnboarding({
+  tasks: () => (loaded.value ? ownTasks.value.length : undefined),
+  tasksFailed: failed,
+  organizationsRead,
+  retryOrganizations: () => void refreshOrganizations(),
+  serviceOn,
+  organizationId,
+});
+/** What stands for the checklist while a read is in flight, or after one failed. */
+const setupStatus = computed(() => ({
+  pending: setup.value._tag === 'Pending',
+  failed: setup.value._tag === 'Failed',
+  pendingLabel:
+    setup.value._tag === 'Pending' && setup.value.of === 'tasks'
+      ? t('dashboard.tasks.loading')
+      : t('dashboard.onboarding.loading'),
+  failedLabel:
+    setup.value._tag === 'Failed' && setup.value.of === 'organizations'
+      ? t('organizations.readStatus.failed')
+      : t('dashboard.onboarding.loadFailed'),
+}));
+function retrySetup(): void {
+  if (setup.value._tag === 'Failed') setup.value.retry();
+}
+/** The checklist holds the page's one primary action while it offers one. */
+const setupAction = computed(
+  () =>
+    setup.value._tag === 'Shown' &&
+    setup.value.state._tag === 'Checklist' &&
+    !setup.value.state.readOnly &&
+    setup.value.state.done < 2,
+);
+
+// The install callback names the new Installation in the address. The chooser opens for it once,
+// and only when it is one of this Organization's: the address bar is untrusted.
+const route = useRoute();
+const router = useRouter();
+const installed = computed(() => installedId(route.query));
+const installations = useInstallations(organizationId, () => installed.value !== undefined);
+const chooserOpen = ref(false);
+const chooserTarget = ref<string>();
+
+function openChooser(): void {
+  chooserTarget.value = undefined;
+  chooserOpen.value = true;
+}
+
+const stepsDone = computed(() =>
+  setup.value._tag === 'Shown' && setup.value.state._tag === 'Checklist'
+    ? setup.value.state.done
+    : undefined,
+);
+let doneAtOpen: number | undefined;
+watch(chooserOpen, (open) => {
+  if (open) doneAtOpen = stepsDone.value;
+});
+
+const checklist = useTemplateRef<{ focusStep: () => void }>('checklist');
+
+/**
+ * A step that advanced took its button with it, so the dialog has nothing to give the focus back
+ * to. The current step takes it.
+ */
+function keepFocus(event: Event): void {
+  if (stepsDone.value === doneAtOpen || !checklist.value) return;
+  event.preventDefault();
+  checklist.value.focusStep();
+}
+
+watch(
+  () =>
+    member.value.manages &&
+    installations.data.value?.find((item) => item.id === installed.value && !item.suspended)?.id,
+  (id) => {
+    if (typeof id !== 'string') return;
+    chooserTarget.value = id;
+    chooserOpen.value = true;
+    // A reload or a way back must not open it again.
+    void router.replace({ query: { ...route.query, installation: undefined } });
+  },
+  { immediate: true },
+);
 
 const recent = computed(() => recentTasks(overview.value.tasks, RECENT_LIMIT));
 

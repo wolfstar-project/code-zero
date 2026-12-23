@@ -384,6 +384,15 @@
                 },
                 "noOrganizationBody": {
                   "type": "string"
+                },
+                "installations": {
+                  "type": "string"
+                },
+                "chooseBody": {
+                  "type": "string"
+                },
+                "installationsBody": {
+                  "type": "string"
                 }
               },
               "additionalProperties": false
@@ -569,6 +578,18 @@
           "additionalProperties": false
         },
         "roleStatus": {
+          "type": "object",
+          "properties": {
+            "loading": {
+              "type": "string"
+            },
+            "failed": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "readStatus": {
           "type": "object",
           "properties": {
             "loading": {

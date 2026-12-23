@@ -30,7 +30,9 @@
       {{ $t('organizations.general.managerOnly') }}
     </p>
   </form>
-  <p v-else class="m-0 text-xs text-muted">{{ $t('organizations.noneSelected') }}</p>
+  <OrganizationsReadStatus v-else>
+    <p class="m-0 text-xs text-muted">{{ $t('organizations.noneSelected') }}</p>
+  </OrganizationsReadStatus>
 </template>
 
 <script setup lang="ts">

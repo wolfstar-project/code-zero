@@ -2,9 +2,26 @@
   <div class="auth-shell bg-canvas text-ink">
     <div class="auth-entry">
       <header class="auth-toolbar flex items-center justify-end gap-3 px-5 sm:px-8">
-        <LocaleSwitcher />
+        <CzSelect
+          v-model="language"
+          class="!w-auto"
+          :aria-label="$t('common.locale.label')"
+          :options="languages"
+        />
         <ClientOnly>
-          <ColorModeToggle />
+          <CzButton
+            class="w-11 !px-0"
+            size="md"
+            :aria-label="themeLabel"
+            :title="themeLabel"
+            @click="toggleColorMode"
+          >
+            <Icon
+              aria-hidden="true"
+              class="h-4 w-4"
+              :name="isDark ? 'lucide:sun' : 'lucide:moon'"
+            />
+          </CzButton>
           <template #fallback>
             <span class="h-11 w-11" aria-hidden="true" />
           </template>
@@ -31,7 +48,32 @@
 </template>
 
 <script setup lang="ts">
+import { locales } from '@code-zero/i18n';
+import type { LocaleCode } from '@code-zero/i18n';
+
 const buildInfo = useBuildInfo();
+const { t, locale, setLocale } = useI18n();
+const colorMode = useColorMode();
+
+const languages = Object.entries(locales).map(([code, definition]) => ({
+  value: code,
+  label: definition.label,
+}));
+const language = computed<string>({
+  get: () => locale.value,
+  set: (next) => {
+    if (next !== locale.value) void setLocale(next as LocaleCode);
+  },
+});
+
+const isDark = computed(() => colorMode.value === 'dark');
+const themeLabel = computed(() =>
+  isDark.value ? t('common.theme.switchToLight') : t('common.theme.switchToDark'),
+);
+
+function toggleColorMode(): void {
+  colorMode.preference = isDark.value ? 'light' : 'dark';
+}
 
 useHead({ htmlAttrs: { 'data-layout': 'auth' } });
 </script>
@@ -82,11 +124,9 @@ useHead({ htmlAttrs: { 'data-layout': 'auth' } });
   line-height: 1.25;
 }
 
-.auth-form :deep(input),
-.auth-form :deep(button),
-.auth-form :deep(.btn-subtle),
-.auth-toolbar :deep(button),
-.auth-toolbar :deep(select) {
+/* Sign-in screens use 44 px controls. 16 px text stops iOS from zooming into a field. */
+.auth-form :deep(input:not([type='checkbox'])),
+.auth-toolbar :deep(button) {
   min-height: 2.75rem;
   font-size: 1rem;
 }
@@ -95,21 +135,9 @@ useHead({ htmlAttrs: { 'data-layout': 'auth' } });
   min-width: 2.75rem;
 }
 
-.auth-form :deep(label > span) {
+.auth-form :deep(label),
+.auth-form :deep(p) {
   font-size: 0.875rem;
-  font-weight: 500;
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.auth-form :deep(p),
-.auth-form :deep(.btn-link) {
-  font-size: 0.875rem;
-}
-
-.auth-form :deep(.btn-link) {
-  min-height: 2.75rem;
-  align-content: center;
 }
 
 .auth-story {

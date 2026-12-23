@@ -126,7 +126,10 @@
         "noRepositoryBody": "Apri la checklist per installare la GitHub App e scegliere un repository.",
         "checklist": "Apri la checklist",
         "noOrganizationTitle": "Nessuna Organizzazione selezionata",
-        "noOrganizationBody": "Seleziona un'Organizzazione per vedere i suoi repository."
+        "noOrganizationBody": "Seleziona un'Organizzazione per vedere i suoi repository.",
+        "installations": "Apri Installazioni",
+        "chooseBody": "Scegli un repository da far osservare a Code Zero.",
+        "installationsBody": "Controlla la GitHub App nella pagina Installazioni."
       },
       "removeDialog": {
         "title": "Rimuovere {name}?",
@@ -191,6 +194,10 @@
     "roleStatus": {
       "loading": "Caricamento del tuo ruolo…",
       "failed": "Il tuo ruolo non è stato caricato."
+    },
+    "readStatus": {
+      "loading": "Caricamento dell'organizzazione…",
+      "failed": "Le organizzazioni non sono state caricate. Riprova."
     }
   }
 }

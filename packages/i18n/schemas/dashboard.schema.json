@@ -111,6 +111,9 @@
             },
             "allTasks": {
               "type": "string"
+            },
+            "none": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -1305,6 +1308,66 @@
             },
             "year": {
               "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "onboarding": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "intro": {
+              "type": "string"
+            },
+            "done": {
+              "type": "string"
+            },
+            "stepDone": {
+              "type": "string"
+            },
+            "loading": {
+              "type": "string"
+            },
+            "loadFailed": {
+              "type": "string"
+            },
+            "install": {
+              "type": "object",
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "suspended": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "choose": {
+              "type": "object",
+              "properties": {
+                "body": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "wait": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "guide": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false

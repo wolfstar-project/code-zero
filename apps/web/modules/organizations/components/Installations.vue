@@ -31,7 +31,7 @@
     </p>
 
     <p v-if="startError" class="m-0 mt-2 text-xs text-danger" role="alert">
-      {{ START_ERROR_MESSAGES[startError]() }}
+      {{ startError }}
     </p>
     <p v-else-if="added !== null" class="m-0 mt-2 text-xs text-muted" role="status">
       {{ $t('organizations.repositories.added', { n: added }, added) }}
@@ -133,26 +133,20 @@
 
 <script setup lang="ts">
 import type { InstallationView } from '@code-zero/api';
-import { useEventListener } from '@vueuse/core';
-import { navigateTo } from 'nuxt/app';
-import { computed, onBeforeUnmount, ref, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 
 import {
   useChosenRepositories,
   useInstallations,
-  useRepositoriesClient,
 } from '../../repositories/composables/useChosenRepositories';
-import { repositoryErrorKey } from '../../repositories/utils/errors';
+import { useInstallationStart } from '../../repositories/composables/useInstallationStart';
 import { useActiveMember } from '../composables/useActiveMember';
-import { useOrganizations } from '../composables/useOrganizations';
 
 // The page keys this component by the Organization, so no state outlives a switch.
 const { organizationId } = defineProps<{ organizationId: string }>();
 
 const { t } = useI18n();
-const client = useRepositoriesClient();
 const member = useActiveMember();
-const { activeOrganization } = useOrganizations();
 const installNoteId = useId();
 const chooseNoteId = useId();
 const suspendedNoteId = useId();
@@ -224,39 +218,5 @@ function choose(row: InstallationView): void {
   chooserOpen.value = true;
 }
 
-// Literal `t()` calls: `i18n:report` sees a key only there.
-const START_ERROR_MESSAGES = {
-  forbidden: () => t('organizations.repositories.errors.forbidden'),
-  generic: () => t('organizations.installations.errors.start'),
-};
-
-const starting = ref(false);
-const startError = ref<keyof typeof START_ERROR_MESSAGES | null>(null);
-let mounted = true;
-onBeforeUnmount(() => {
-  mounted = false;
-});
-// Back from GitHub, the browser can restore this page from its cache with the button still busy.
-useEventListener('pageshow', (event: PageTransitionEvent) => {
-  if (event.persisted) starting.value = false;
-});
-
-async function install(): Promise<void> {
-  starting.value = true;
-  startError.value = null;
-  const outcome = await client.installations.start({ organizationId }).then(
-    ({ url }) => ({ _tag: 'Started', url }) as const,
-    (error: unknown) => ({ _tag: 'Refused', error }) as const,
-  );
-  // The answer belongs to the Organization and the page that asked for it.
-  if (!mounted || activeOrganization.value?.id !== organizationId) return;
-  // Only a refusal frees the button: after an address, the browser is leaving this page, and a
-  // second click would start a second installation.
-  if (outcome._tag === 'Refused') {
-    starting.value = false;
-    startError.value = repositoryErrorKey(outcome.error) === 'forbidden' ? 'forbidden' : 'generic';
-    return;
-  }
-  await navigateTo(outcome.url, { external: true });
-}
+const { starting, startError, install } = useInstallationStart(organizationId);
 </script>

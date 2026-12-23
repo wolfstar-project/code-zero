@@ -16,7 +16,7 @@
         {{ $t('dashboard.newTask.title') }}
       </h2>
       <button
-        class="btn-icon h-8 w-8 border-transparent bg-transparent text-muted hover:text-ink"
+        class="btn-icon h-8 w-8 max-md:h-11 max-md:w-11 border-transparent bg-transparent text-muted hover:text-ink"
         type="button"
         :aria-label="$t('common.actions.close')"
         @click="open = false"

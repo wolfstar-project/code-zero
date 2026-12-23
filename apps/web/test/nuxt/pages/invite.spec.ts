@@ -6,6 +6,8 @@ import { ref } from 'vue';
 
 import InvitePage from '~/pages/invite.vue';
 
+import { labelled } from '../helpers/labelled';
+
 /**
  * The redemption page renders whatever `invite.get` says comes next, never anything decided from
  * the URL: one page has to cover private and public invitations, app and organization ones, and
@@ -65,8 +67,13 @@ describe('invite page', () => {
 
     const wrapper = await mountSuspended(InvitePage);
 
-    expect(wrapper.find('input[type="password"]').exists()).toBe(true);
+    expect(labelled(wrapper, 'Password').attributes()).toMatchObject({
+      type: 'password',
+      autocomplete: 'new-password',
+    });
+    expect(labelled(wrapper, 'Name').attributes('autocomplete')).toBe('name');
     expect(wrapper.find('input[type="email"]').exists()).toBe(false);
+    expect(wrapper.get('button[type="submit"]').text()).toBe('Create account');
   });
 
   it('collects an email when a public invitation requires one', async () => {
@@ -74,7 +81,10 @@ describe('invite page', () => {
 
     const wrapper = await mountSuspended(InvitePage);
 
-    expect(wrapper.find('input[type="email"]').exists()).toBe(true);
+    expect(labelled(wrapper, 'Email').attributes()).toMatchObject({
+      type: 'email',
+      autocomplete: 'email',
+    });
   });
 
   it('sends only the requested fields on redemption', async () => {
@@ -96,6 +106,7 @@ describe('invite page', () => {
     const wrapper = await mountSuspended(InvitePage);
 
     expect(wrapper.text()).toContain('Accept this invitation for your current account.');
+    expect(wrapper.findAll('button').map((button) => button.text())).toEqual(['Accept invitation']);
     expect(wrapper.find('form').exists()).toBe(false);
   });
 

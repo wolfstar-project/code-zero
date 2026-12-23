@@ -126,7 +126,10 @@
         "noRepositoryBody": "Open the checklist to install the GitHub App and choose a repository.",
         "checklist": "Open the checklist",
         "noOrganizationTitle": "No Organization selected",
-        "noOrganizationBody": "Select an Organization to see its repositories."
+        "noOrganizationBody": "Select an Organization to see its repositories.",
+        "installations": "Open Installations",
+        "chooseBody": "Choose a repository for Code Zero to watch.",
+        "installationsBody": "Check the GitHub App on the Installations page."
       },
       "removeDialog": {
         "title": "Remove {name}?",
@@ -191,6 +194,10 @@
     "roleStatus": {
       "loading": "Loading your role…",
       "failed": "Your role did not load."
+    },
+    "readStatus": {
+      "loading": "Loading the Organization…",
+      "failed": "The Organizations did not load. Try again."
     }
   }
 }

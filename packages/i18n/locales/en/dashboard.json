@@ -35,7 +35,8 @@
       },
       "emptyTitle": "No tasks recorded",
       "emptyBody": "Task data will appear here when a runtime source is connected.",
-      "allTasks": "All Tasks"
+      "allTasks": "All Tasks",
+      "none": "No Tasks yet."
     },
     "tasks": {
       "title": "Tasks",
@@ -434,6 +435,26 @@
       "week": "{n} w",
       "month": "{n} mo",
       "year": "{n} y"
+    },
+    "onboarding": {
+      "title": "Nothing needs you yet",
+      "intro": "Set up {organization} in 3 steps.",
+      "done": "{done} of 3 done",
+      "stepDone": "done",
+      "loading": "Loading the setup steps…",
+      "loadFailed": "The setup steps did not load. Try again.",
+      "install": {
+        "body": "On GitHub, you choose which repositories the GitHub App can read.",
+        "suspended": "The Installation is suspended. Resume it on GitHub."
+      },
+      "choose": {
+        "body": "New repositories start in Mode observe. In this Mode, Code Zero does not write to the repository."
+      },
+      "wait": {
+        "title": "Wait for the first Task",
+        "body": "Tasks start once a runner is connected.",
+        "guide": "Read the deployment guide"
+      }
     }
   }
 }
