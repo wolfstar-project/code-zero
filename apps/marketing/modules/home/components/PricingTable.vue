@@ -8,64 +8,22 @@
         <p class="m-0 mt-4 lede">{{ $t('marketing.pricing.subtitle') }}</p>
       </div>
 
-      <!-- A radiogroup rather than two buttons: the choice is exclusive, and arrow keys should
-           move between the options the way they do in any other set of radios. -->
-      <div
-        class="mt-8 inline-flex items-center rounded-md border border-line-strong bg-raised p-1"
-        role="radiogroup"
-        :aria-label="$t('marketing.pricing.intervalLabel')"
-      >
-        <button
-          v-for="option in intervals"
-          ref="optionRefs"
-          :key="option"
-          class="h-9 rounded-sm px-4 text-xs font-650 transition"
-          :class="interval === option ? 'bg-ink text-canvas' : 'text-muted hover:text-ink'"
-          type="button"
-          role="radio"
-          :aria-checked="interval === option"
-          :tabindex="interval === option ? 0 : -1"
-          @click="interval = option"
-          @keydown.left.prevent="selectRelative(-1)"
-          @keydown.up.prevent="selectRelative(-1)"
-          @keydown.right.prevent="selectRelative(1)"
-          @keydown.down.prevent="selectRelative(1)"
-        >
-          {{ $t(`marketing.pricing.${option}`) }}
-        </button>
-      </div>
-      <p v-show="interval === 'yearly'" class="m-0 mt-2.5 text-xs text-ink font-650">
-        {{ $t('marketing.pricing.yearlyHint') }}
-      </p>
-
-      <ul class="m-0 mt-10 grid list-none items-start gap-4 ps-0 lg:grid-cols-3">
-        <li
+      <div class="mt-10 grid gap-4 lg:grid-cols-2">
+        <article
           v-for="plan in pricingPlans"
           :key="plan.id"
-          class="panel flex h-full w-full flex-col p-6"
-          :class="plan.recommended ? 'border-ink' : ''"
+          class="panel flex flex-col border-ink p-6"
         >
-          <div class="flex items-center justify-between gap-3">
-            <h3 class="m-0 text-base font-700">
-              {{ $t(`marketing.pricing.plans.${plan.id}.name`) }}
-            </h3>
-            <span
-              v-if="plan.recommended"
-              class="rounded-md border border-line-strong px-2 py-0.5 text-xs text-ink font-650"
-            >
-              {{ $t('marketing.pricing.recommended') }}
-            </span>
-          </div>
+          <h3 class="m-0 text-base font-700">
+            {{ $t(`marketing.pricing.plans.${plan.id}.name`) }}
+          </h3>
 
           <p class="m-0 mt-2 min-h-10 text-sm text-muted leading-relaxed">
             {{ $t(`marketing.pricing.plans.${plan.id}.description`) }}
           </p>
 
-          <p class="m-0 mt-6 flex items-baseline gap-1.5">
-            <span class="text-3xl font-700 tracking-tight">{{ priceLabel(plan) }}</span>
-            <span v-if="plan.price" class="text-xs text-muted font-600">
-              {{ $t(`marketing.pricing.per${interval === 'monthly' ? 'Month' : 'Year'}`) }}
-            </span>
+          <p class="m-0 mt-6 text-3xl font-700 tracking-tight">
+            {{ $t(`marketing.pricing.plans.${plan.id}.price`) }}
           </p>
 
           <ul class="m-0 mt-6 flex flex-1 list-none flex-col gap-2.5 ps-0">
@@ -84,57 +42,48 @@
           </ul>
 
           <NuxtLink
-            class="mt-8 w-full"
-            :class="plan.recommended ? 'btn btn-primary' : 'btn btn-subtle'"
-            :to="ctaHref(plan)"
-            :external="isExternalCta(plan)"
-            :target="isExternalCta(plan) ? '_blank' : undefined"
-            :rel="isExternalCta(plan) ? 'noreferrer' : undefined"
+            class="btn btn-primary mt-8 w-full"
+            :to="links.installation"
+            external
+            target="_blank"
+            rel="noreferrer"
           >
             {{ $t(`marketing.pricing.plans.${plan.id}.cta`) }}
           </NuxtLink>
-        </li>
-      </ul>
+        </article>
+
+        <!-- Not a Plan: nothing to buy, so no price and no feature list. -->
+        <aside class="panel flex flex-col p-6" aria-labelledby="managed-cloud-title">
+          <div class="flex items-center justify-between gap-3">
+            <h3 id="managed-cloud-title" class="m-0 text-base font-700">
+              {{ $t('marketing.pricing.managedCloud.name') }}
+            </h3>
+            <span
+              class="rounded-md border border-line-strong px-2 py-0.5 text-xs text-ink font-650"
+            >
+              {{ $t('marketing.pricing.managedCloud.status') }}
+            </span>
+          </div>
+
+          <p class="m-0 mt-2 flex-1 text-sm text-muted leading-relaxed">
+            {{ $t('marketing.pricing.managedCloud.body') }}
+          </p>
+
+          <NuxtLink
+            class="btn btn-subtle mt-8 w-full"
+            :to="links.discussions"
+            external
+            target="_blank"
+            rel="noreferrer"
+          >
+            {{ $t('marketing.pricing.managedCloud.cta') }}
+          </NuxtLink>
+        </aside>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { pricingPlans } from '~~/config/content.js';
-import type { BillingInterval, PricingPlan } from '~~/config/content.js';
-
-const { t } = useI18n();
-const localePath = useLocalePath();
-const interval = useBillingInterval();
-const formatPrice = usePriceFormatter();
-const dashboardUrl = useRuntimeConfig().public.dashboardUrl;
-
-const intervals: readonly BillingInterval[] = ['monthly', 'yearly'];
-
-// Roving tabindex: only the checked radio is a tab stop, and Arrow keys both move focus and
-// change the selection, matching how a native radiogroup behaves.
-const optionRefs = ref<HTMLButtonElement[]>([]);
-
-function selectRelative(offset: 1 | -1): void {
-  const currentIndex = intervals.indexOf(interval.value);
-  const nextIndex = (currentIndex + offset + intervals.length) % intervals.length;
-  interval.value = intervals[nextIndex]!;
-  optionRefs.value[nextIndex]?.focus();
-}
-
-/** Tiers without a list price show "Custom" where the amount would be. */
-function priceLabel(plan: PricingPlan): string {
-  if (!plan.price) return t('marketing.pricing.custom');
-  return formatPrice.value(plan.price[interval.value]);
-}
-
-function isExternalCta(plan: PricingPlan): boolean {
-  return plan.ctaTarget !== 'contact';
-}
-
-function ctaHref(plan: PricingPlan): string {
-  if (plan.ctaTarget === 'repository') return links.repository;
-  if (plan.ctaTarget === 'dashboard') return dashboardUrl;
-  return localePath({ path: '/contact' });
-}
 </script>

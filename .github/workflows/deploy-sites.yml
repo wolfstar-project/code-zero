@@ -77,7 +77,6 @@ jobs:
           # Absolute URLs in the sitemap, canonical links and robots.txt.
           NUXT_SITE_URL: ${{ matrix.url }}
           MARKETING_SITE_URL: https://code-zero.dev
-          MARKETING_DASHBOARD_URL: https://app.code-zero.dev
           CODE_ZERO_BUILD_COMMIT: ${{ github.sha }}
           CODE_ZERO_BUILD_BRANCH: ${{ github.ref_name }}
           # The Docus prerender needs more than Node's default heap.

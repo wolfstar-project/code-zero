@@ -9,7 +9,7 @@
       "blog": "Blog",
       "docs": "Documentazione",
       "contact": "Contatti",
-      "signIn": "Accedi",
+      "github": "GitHub",
       "openMenu": "Apri il menu",
       "closeMenu": "Chiudi il menu"
     },
@@ -28,11 +28,11 @@
     },
     "features": {
       "title": "Tutto ciò che sta tra un commento di review e una correzione verificata",
-      "subtitle": "Code Zero è un runtime, non una finestra di chat. Ogni fase è una transizione di stato esplicita che puoi ispezionare, rieseguire e sottoporre ad approvazione.",
+      "subtitle": "Code Zero è un runtime, non una finestra di chat. Ogni fase è uno stato esplicito che puoi ispezionare.",
       "items": {
         "observe": {
           "title": "Osservazione come default",
-          "description": "Ogni esecuzione parte in sola lettura. Code Zero riporta ciò che ha trovato e ciò che cambierebbe; passare alla modalità correzione è un passo deliberato e tracciabile."
+          "description": "Ogni review parte in sola lettura. Code Zero riporta ciò che ha trovato, con le evidenze. Può scrivere solo se la policy del repository lo permette."
         },
         "runner": {
           "title": "Un solo confine di esecuzione",
@@ -40,15 +40,11 @@
         },
         "verify": {
           "title": "Correzioni con la prova allegata",
-          "description": "Una modifica viene proposta solo dopo che i controlli del repository sono passati su di essa. Se la verifica fallisce l'esecuzione termina, invece di aprire una pull request ottimista."
+          "description": "In modalità fix, Code Zero esegue i controlli del repository dopo ogni modifica. Se un controllo fallisce ancora, si ferma e chiede a una persona."
         },
         "models": {
           "title": "Qualsiasi provider di modelli",
           "description": "Adapter nativi per OpenAI, Anthropic e Google, AI Gateway o qualsiasi endpoint compatibile con OpenAI. Il runtime non dipende mai da un provider specifico."
-        },
-        "sandbox": {
-          "title": "Sandbox in leasing",
-          "description": "Esecuzione gestita tramite un pool di runner neutrale rispetto al provider: ogni lease ha una durata massima, le quote sono verificate prima del provisioning e le sandbox scadute vengono fermate."
         },
         "policy": {
           "title": "Policy versionate in git",
@@ -57,52 +53,27 @@
       }
     },
     "pricing": {
-      "title": "Gestiscilo tu, oppure lascialo gestire a noi",
-      "subtitle": "Il runtime è Apache-2.0 e lo resterà. I piani a pagamento coprono esecuzione gestita, conservazione dei dati e supporto.",
-      "intervalLabel": "Periodo di fatturazione",
-      "monthly": "Mensile",
-      "yearly": "Annuale",
-      "yearlyHint": "2 mesi gratis",
-      "perMonth": "/ mese",
-      "perYear": "/ anno",
-      "recommended": "Consigliato",
-      "custom": "Su misura",
+      "title": "Gratis, se lo esegui tu",
+      "subtitle": "Code Zero è Apache-2.0. Lo ospiti tu e usi il tuo provider di modelli.",
       "plans": {
         "community": {
           "name": "Community",
           "description": "Il runtime completo, self-hosted, con le tue credenziali per i modelli.",
-          "cta": "Clona il repository",
+          "price": "Gratis",
+          "cta": "Installa Code Zero",
           "features": {
-            "one": "Modalità osservazione, correzione e verifica",
+            "one": "Tutti i Mode: observe, suggest, fix, autonomous",
             "two": "Runner self-hosted",
             "three": "Provider di modelli a tua scelta",
             "four": "Supporto della community su GitHub"
           }
-        },
-        "team": {
-          "name": "Team",
-          "description": "Sandbox gestite e policy condivise per un'intera organizzazione tecnica.",
-          "cta": "Inizia la prova",
-          "features": {
-            "one": "Tutto ciò che c'è in Community",
-            "two": "Pool di sandbox gestite con lease e quote",
-            "three": "Policy e audit log a livello di organizzazione",
-            "four": "Conservazione delle esecuzioni per 90 giorni",
-            "five": "Supporto via email"
-          }
-        },
-        "enterprise": {
-          "name": "Enterprise",
-          "description": "Deployment privato, documentazione per gli acquisti e un contratto di supporto.",
-          "cta": "Parla con noi",
-          "features": {
-            "one": "Tutto ciò che c'è in Team",
-            "two": "Deployment single-tenant o on-premise",
-            "three": "SSO e provisioning SCIM",
-            "four": "Conservazione e residenza dei dati su misura",
-            "five": "Referente di supporto dedicato"
-          }
         }
+      },
+      "managedCloud": {
+        "name": "Managed cloud",
+        "status": "In arrivo",
+        "body": "Non è pronto, quindi non c'è una prova e non c'è una data. Dicci che cosa ti servirebbe.",
+        "cta": "Apri una discussione"
       }
     },
     "faq": {
@@ -111,31 +82,27 @@
       "items": {
         "write": {
           "question": "Code Zero può modificare il mio repository senza chiedere?",
-          "answer": "No. La modalità osservazione è il default e non scrive mai su un repository di destinazione. La modalità correzione va selezionata esplicitamente nella policy del repository e ogni scrittura passa comunque dal confine runner."
+          "answer": "Non in modalità observe o suggest, che non scrivono mai. Observe è il default. Gli altri Mode scrivono solo se la policy del repository lo permette, e ogni scrittura passa dal confine runner."
         },
         "models": {
           "question": "Quali provider di modelli sono supportati?",
           "answer": "OpenAI, Anthropic e Google Generative AI in modo nativo, più AI Gateway e qualsiasi endpoint compatibile con OpenAI. Il provider si sceglie nella policy del repository e la credenziale arriva dall'ambiente."
         },
         "selfhost": {
-          "question": "Sono obbligato a usare i piani gestiti?",
-          "answer": "No. Il runtime è rilasciato con licenza Apache-2.0 ed è pienamente funzionante self-hosted. I piani a pagamento esistono per i team che preferiscono non gestire in proprio il pool di sandbox."
+          "question": "Esiste una versione gestita?",
+          "answer": "Non ancora. Un managed cloud è in arrivo, senza una data. Oggi esegui Code Zero da te, con licenza Apache-2.0."
         },
         "secrets": {
           "question": "Che fine fanno il mio codice e i miei segreti?",
-          "answer": "I segreti non vengono mai scritti in log, prompt, fixture o messaggi di errore. Nelle esecuzioni self-hosted il codice non lascia la tua infrastruttura, se non per le chiamate ai modelli che configuri."
-        },
-        "cancel": {
-          "question": "Posso disdire o cambiare piano in seguito?",
-          "answer": "Sì, in qualsiasi momento e dalla tua dashboard. Il downgrade conserva tutte le esecuzioni già registrate; viene eliminato solo ciò che eccede la finestra di conservazione del nuovo piano."
+          "answer": "Code Zero invia parti del tuo repository, come la diff, al provider di modelli che configuri. Se gli permetti di aprire pull request, le sue modifiche vanno al tuo provider di controllo del codice. Oscura i segreti che conosce nei prompt e nell'output dei comandi."
         }
       }
     },
     "cta": {
-      "title": "Puntalo su una sola pull request",
-      "subtitle": "La modalità osservazione ti costa solo una chiamata al modello, e dopo una singola esecuzione saprai se merita un posto nella tua pipeline.",
-      "primary": "Inizia ora",
-      "secondary": "Parla con noi"
+      "title": "Puntalo su una sola modifica",
+      "subtitle": "La modalità observe non scrive niente nel tuo repository. Paghi al tuo provider di modelli le chiamate che fa.",
+      "primary": "Installa Code Zero",
+      "secondary": "Contatti"
     },
     "footer": {
       "aria": "Piè di pagina",
@@ -157,29 +124,19 @@
       },
       "pricing": {
         "title": "Prezzi",
-        "description": "Il runtime di Code Zero è Apache-2.0 e self-hostabile gratuitamente. Esecuzione gestita, conservazione dei dati e supporto sono disponibili nei piani Team ed Enterprise."
+        "description": "Code Zero è Apache-2.0 e gratuito in self-hosting. Un managed cloud è in arrivo."
       },
       "contact": {
         "title": "Contatti",
-        "description": "Parla con il team di Code Zero di esecuzione gestita, deployment enterprise o di una questione di sicurezza.",
-        "heading": "Raccontaci cosa stai cercando di automatizzare",
-        "body": "Scrivici qui sotto, oppure usa uno dei canali diretti più in basso — una issue su GitHub è la via più rapida per qualsiasi cosa tecnica, l'email è meglio per acquisti, revisione di sicurezza o deployment enterprise.",
-        "form": {
-          "nameLabel": "Nome",
-          "namePlaceholder": "Maria Rossi",
-          "emailLabel": "Email",
-          "emailPlaceholder": "tu{'@'}esempio.com",
-          "messageLabel": "Messaggio",
-          "messagePlaceholder": "Raccontaci cosa stai cercando di automatizzare.",
-          "submit": "Invia messaggio",
-          "hint": "Apre il tuo client email con questo testo precompilato — il sito stesso non conserva alcun dato del modulo.",
-          "requiredError": "Compila tutti i campi prima di inviare."
-        },
-        "channelsHeading": "Oppure contattaci direttamente",
+        "description": "Fai una domanda, segnala un bug o una vulnerabilità di Code Zero.",
+        "heading": "Parla con noi",
+        "body": "Le discussioni e le issue su GitHub sono pubbliche. Le email no.",
+        "discussionsTitle": "Apri una discussione",
+        "discussionsBody": "Domande, idee e ciò che ti servirebbe dal managed cloud.",
         "issuesTitle": "Apri una issue",
-        "issuesBody": "Segnalazioni di bug, richieste di funzionalità e domande sul runtime.",
-        "emailTitle": "Scrivici",
-        "emailBody": "Deployment enterprise, acquisti e contratti di supporto.",
+        "issuesBody": "Segnalazioni di bug e richieste di funzionalità.",
+        "emailTitle": "Manda una email",
+        "emailBody": "Scrivi a {email} se la tua domanda non deve essere pubblica.",
         "securityTitle": "Segnala una vulnerabilità",
         "securityBody": "Segui il processo di divulgazione coordinata invece di aprire una issue pubblica."
       },
@@ -195,9 +152,9 @@
       },
       "changelog": {
         "title": "Changelog",
-        "description": "Cosa è stato rilasciato in Code Zero, versione dopo versione.",
+        "description": "Che cosa è cambiato in Code Zero.",
         "heading": "Changelog",
-        "subtitle": "Ogni release, direttamente da GitHub",
+        "subtitle": "Che cosa è cambiato in Code Zero",
         "empty": "Ancora nessuna release."
       }
     },

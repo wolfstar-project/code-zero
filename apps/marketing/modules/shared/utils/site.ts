@@ -12,6 +12,7 @@
  */
 export const site = {
   name: 'Code Zero',
+  email: 'hello@code-zero.dev',
 } as const;
 
 /** Off-site destinations rendered in the header, footer, and calls to action. */
@@ -20,6 +21,7 @@ export const links = {
   issues: 'https://github.com/wolfstar-project/code-zero/issues',
   security: 'https://github.com/wolfstar-project/code-zero/blob/main/SECURITY.md',
   architecture: 'https://github.com/wolfstar-project/code-zero/blob/main/docs/architecture.md',
+  discussions: 'https://github.com/wolfstar-project/code-zero/discussions',
   docs: 'https://docs.code-zero.dev',
-  contactEmail: 'hello@code-zero.dev',
+  installation: 'https://docs.code-zero.dev/guide/installation',
 } as const;

@@ -79,13 +79,12 @@
     "@code-zero/marketing#build": {
       "dependsOn": ["^build"],
       // Declared because Turborepo's strict env mode would otherwise hide these from `nuxt build`,
-      // leaving @nuxtjs/seo with no site origin and the dashboard link pointing at localhost.
+      // leaving @nuxtjs/seo with no site origin.
       // NITRO_PRESET is declared so the deployment target is explicit and part of the cache key.
       // Nitro does auto-detect a host from the platform variables Turborepo passes through, but
       // those are not hashed, so a cached self-hosted build could otherwise be restored into one.
       "env": [
         "MARKETING_SITE_URL",
-        "MARKETING_DASHBOARD_URL",
         "NUXT_SITE_URL",
         "NITRO_PRESET",
         // Read by packages/build-env to resolve what the build is (version, commit, branch,
