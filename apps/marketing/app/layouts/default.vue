@@ -23,7 +23,7 @@
   border-radius: 0.375rem;
   background: var(--cz-raised);
   color: var(--cz-ink);
-  font-size: 0.8125rem;
+  font-size: 1rem;
   font-weight: 650;
   transform: translateY(-200%);
 }

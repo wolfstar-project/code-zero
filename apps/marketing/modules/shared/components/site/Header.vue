@@ -7,14 +7,14 @@
         :aria-label="site.name"
       >
         <SiteAppLogo class="h-8 w-8 shrink-0" />
-        <span class="text-sm font-700 tracking-tight">{{ site.name }}</span>
+        <span class="text-base font-700 tracking-tight max-[359px]:sr-only">{{ site.name }}</span>
       </NuxtLink>
 
       <nav :aria-label="$t('marketing.nav.aria')" class="ms-4 hidden items-center gap-1 lg:flex">
         <NuxtLink
           v-for="link in navigation"
           :key="link.id"
-          class="min-h-11 inline-flex items-center px-2.5 text-sm text-muted font-600 transition hover:text-ink"
+          class="min-h-11 inline-flex items-center px-2.5 text-base text-muted font-600 transition hover:text-ink"
           :to="link.to"
           :external="link.external"
           :target="link.external ? '_blank' : undefined"

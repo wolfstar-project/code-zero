@@ -4,9 +4,9 @@
       <div class="max-w-sm">
         <div class="flex items-center gap-2.5">
           <SiteAppLogo class="h-8 w-8 shrink-0" />
-          <span class="text-sm font-700 tracking-tight">{{ site.name }}</span>
+          <span class="text-base font-700 tracking-tight">{{ site.name }}</span>
         </div>
-        <p class="m-0 mt-4 text-sm text-muted leading-relaxed">
+        <p class="m-0 mt-4 text-base text-muted leading-relaxed">
           {{ $t('marketing.footer.tagline') }}
         </p>
       </div>
@@ -16,7 +16,7 @@
         <ul class="m-0 mt-4 list-none flex flex-col gap-2.5 ps-0">
           <li v-for="link in column.links" :key="link.id">
             <NuxtLink
-              class="text-sm text-muted transition hover:text-ink"
+              class="min-h-11 inline-flex items-center text-base text-muted transition hover:text-ink"
               :to="link.to"
               :external="link.external"
               :target="link.external ? '_blank' : undefined"
@@ -31,7 +31,9 @@
 
     <div class="border-t border-line">
       <div class="shell flex flex-wrap items-center justify-between gap-3 py-5">
-        <p class="m-0 text-xs text-muted">© {{ year }} {{ $t('marketing.footer.copyright') }}</p>
+        <p class="m-0 text-balance text-base text-muted">
+          © {{ year }} {{ $t('marketing.footer.copyright') }}
+        </p>
         <ClientOnly>
           <ColorModeToggle />
         </ClientOnly>
