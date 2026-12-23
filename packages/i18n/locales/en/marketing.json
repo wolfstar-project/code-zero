@@ -41,6 +41,51 @@
         }
       }
     },
+    "install": {
+      "title": "Run it on your own change",
+      "subtitle": "Three steps, then your first review. It reads your uncommitted work.",
+      "steps": {
+        "get": {
+          "title": "Get Code Zero",
+          "body": "Clone the repository and build the command line."
+        },
+        "key": {
+          "title": "Add your OpenAI key",
+          "body": "Open the new `.env` file and set `OPENAI_API_KEY`. Only your model provider receives the key.",
+          "other": "Use another model provider"
+        },
+        "run": {
+          "title": "Review your change",
+          "body": "Run it in any repository with uncommitted changes."
+        }
+      },
+      "copy": {
+        "box": "Commands of step {step}",
+        "idle": "Copy",
+        "done": "Copied",
+        "refused": "Select and copy",
+        "step": "the commands of step {step}"
+      },
+      "facts": {
+        "need": {
+          "term": "You need",
+          "value": "Git, mise, and an OpenAI key"
+        },
+        "read": {
+          "term": "It reads",
+          "value": "Your uncommitted changes and the list of tracked files"
+        },
+        "write": {
+          "term": "It writes",
+          "value": "Nothing"
+        },
+        "licence": {
+          "term": "Licence",
+          "value": "Apache-2.0"
+        }
+      },
+      "guide": "Read the installation guide"
+    },
     "modes": {
       "title": "You choose how far it goes",
       "subtitle": "Start with a review that cannot write. Allow more when you trust what you see.",

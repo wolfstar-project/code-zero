@@ -41,6 +41,51 @@
         }
       }
     },
+    "install": {
+      "title": "Provalo su una tua modifica",
+      "subtitle": "Tre passi, poi la tua prima revisione. Legge il lavoro che non hai ancora messo in commit.",
+      "steps": {
+        "get": {
+          "title": "Scarica Code Zero",
+          "body": "Clona il repository e compila la riga di comando."
+        },
+        "key": {
+          "title": "Aggiungi la tua chiave OpenAI",
+          "body": "Apri il nuovo file `.env` e imposta `OPENAI_API_KEY`. Solo il tuo provider di modelli riceve la chiave.",
+          "other": "Usa un altro provider di modelli"
+        },
+        "run": {
+          "title": "Rivedi la tua modifica",
+          "body": "Eseguilo in un repository con modifiche non ancora in commit."
+        }
+      },
+      "copy": {
+        "box": "Comandi del passo {step}",
+        "idle": "Copia",
+        "done": "Copiato",
+        "refused": "Seleziona e copia",
+        "step": "i comandi del passo {step}"
+      },
+      "facts": {
+        "need": {
+          "term": "Ti serve",
+          "value": "Git, mise e una chiave OpenAI"
+        },
+        "read": {
+          "term": "Legge",
+          "value": "Le modifiche non ancora in commit e l'elenco dei file tracciati"
+        },
+        "write": {
+          "term": "Scrive",
+          "value": "Niente"
+        },
+        "licence": {
+          "term": "Licenza",
+          "value": "Apache-2.0"
+        }
+      },
+      "guide": "Leggi la guida all'installazione"
+    },
     "modes": {
       "title": "Decidi tu fin dove arriva",
       "subtitle": "Inizia con una revisione che non può scrivere. Permetti di più quando ti fidi di ciò che vedi.",

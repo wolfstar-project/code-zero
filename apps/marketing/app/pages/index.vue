@@ -1,6 +1,7 @@
 <template>
   <div>
     <HomeHero />
+    <HomeInstall />
     <HomeModes />
     <HomePullRequests />
     <HomePricingTable heading-level="h2" />

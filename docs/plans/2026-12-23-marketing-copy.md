@@ -37,30 +37,31 @@ In Italian a finding is "rilievo" and evidence is "prove", as in the Dashboard.
 
 ## Install steps (`install`)
 
-| Key                   | English                                                              | Italian                                                                                    |
-| --------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `title`               | Run it on your own change                                            | Provalo su una tua modifica                                                                |
-| `subtitle`            | Three steps, then your first review. It reads your uncommitted work. | Tre passi, poi la tua prima revisione. Legge il lavoro che non hai ancora messo in commit. |
-| `steps.get.title`     | Get Code Zero                                                        | Scarica Code Zero                                                                          |
-| `steps.get.body`      | Clone the repository and build the command line.                     | Clona il repository e compila la riga di comando.                                          |
-| `steps.key.title`     | Add your OpenAI key                                                  | Aggiungi la tua chiave OpenAI                                                              |
-| `steps.key.body`      | The key stays in this file, on your machine.                         | La chiave resta in questo file, sul tuo computer.                                          |
-| `steps.key.other`     | Use another model provider                                           | Usa un altro provider di modelli                                                           |
-| `steps.run.title`     | Review your change                                                   | Rivedi la tua modifica                                                                     |
-| `steps.run.body`      | Run it in any repository with uncommitted changes.                   | Eseguilo in un repository con modifiche non ancora in commit.                              |
-| `copy.idle`           | Copy                                                                 | Copia                                                                                      |
-| `copy.done`           | Copied                                                               | Copiato                                                                                    |
-| `copy.refused`        | Select and copy                                                      | Seleziona e copia                                                                          |
-| `copy.step`           | the commands of step {step}                                          | i comandi del passo {step}                                                                 |
-| `facts.need.term`     | You need                                                             | Ti serve                                                                                   |
-| `facts.need.value`    | Node.js 24, Git, mise, and an OpenAI key                             | Node.js 24, Git, mise e una chiave OpenAI                                                  |
-| `facts.read.term`     | It reads                                                             | Legge                                                                                      |
-| `facts.read.value`    | The changes you have not committed yet                               | Le modifiche che non hai ancora messo in commit                                            |
-| `facts.write.term`    | It writes                                                            | Scrive                                                                                     |
-| `facts.write.value`   | Nothing                                                              | Niente                                                                                     |
-| `facts.licence.term`  | Licence                                                              | Licenza                                                                                    |
-| `facts.licence.value` | Apache-2.0                                                           | Apache-2.0                                                                                 |
-| `guide`               | Read the installation guide                                          | Leggi la guida all'installazione                                                           |
+| Key                   | English                                                                                       | Italian                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `title`               | Run it on your own change                                                                     | Provalo su una tua modifica                                                                             |
+| `subtitle`            | Three steps, then your first review. It reads your uncommitted work.                          | Tre passi, poi la tua prima revisione. Legge il lavoro che non hai ancora messo in commit.              |
+| `steps.get.title`     | Get Code Zero                                                                                 | Scarica Code Zero                                                                                       |
+| `steps.get.body`      | Clone the repository and build the command line.                                              | Clona il repository e compila la riga di comando.                                                       |
+| `steps.key.title`     | Add your OpenAI key                                                                           | Aggiungi la tua chiave OpenAI                                                                           |
+| `steps.key.body`      | Open the new `.env` file and set `OPENAI_API_KEY`. Only your model provider receives the key. | Apri il nuovo file `.env` e imposta `OPENAI_API_KEY`. Solo il tuo provider di modelli riceve la chiave. |
+| `steps.key.other`     | Use another model provider                                                                    | Usa un altro provider di modelli                                                                        |
+| `steps.run.title`     | Review your change                                                                            | Rivedi la tua modifica                                                                                  |
+| `steps.run.body`      | Run it in any repository with uncommitted changes.                                            | Eseguilo in un repository con modifiche non ancora in commit.                                           |
+| `copy.idle`           | Copy                                                                                          | Copia                                                                                                   |
+| `copy.done`           | Copied                                                                                        | Copiato                                                                                                 |
+| `copy.refused`        | Select and copy                                                                               | Seleziona e copia                                                                                       |
+| `copy.box`            | Commands of step {step}                                                                       | Comandi del passo {step}                                                                                |
+| `copy.step`           | the commands of step {step}                                                                   | i comandi del passo {step}                                                                              |
+| `facts.need.term`     | You need                                                                                      | Ti serve                                                                                                |
+| `facts.need.value`    | Git, mise, and an OpenAI key                                                                  | Git, mise e una chiave OpenAI                                                                           |
+| `facts.read.term`     | It reads                                                                                      | Legge                                                                                                   |
+| `facts.read.value`    | Your uncommitted changes and the list of tracked files                                        | Le modifiche non ancora in commit e l'elenco dei file tracciati                                         |
+| `facts.write.term`    | It writes                                                                                     | Scrive                                                                                                  |
+| `facts.write.value`   | Nothing                                                                                       | Niente                                                                                                  |
+| `facts.licence.term`  | Licence                                                                                       | Licenza                                                                                                 |
+| `facts.licence.value` | Apache-2.0                                                                                    | Apache-2.0                                                                                              |
+| `guide`               | Read the installation guide                                                                   | Leggi la guida all'installazione                                                                        |
 
 ## Modes (`modes`)
 

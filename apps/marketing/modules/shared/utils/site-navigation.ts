@@ -7,6 +7,14 @@ export interface NavigationLink {
   readonly external: boolean;
 }
 
+/** A section of the home page, in the language of `localePath`. */
+export function homeAnchor(localePath: (path: string) => string, fragment: string): string {
+  const home = localePath('/');
+  // `localePath('/')` is "/" for the default locale and "/it" otherwise; both need exactly one
+  // separator before the fragment.
+  return `${home === '/' ? '' : home}/#${fragment}`;
+}
+
 /**
  * Header navigation for one locale.
  *
@@ -23,13 +31,8 @@ export function siteNavigation(
   localePath: (path: string) => string,
   outbound: { readonly docs: string; readonly repository: string },
 ): readonly NavigationLink[] {
-  const home = localePath('/');
-  // `localePath('/')` is "/" for the default locale and "/it" otherwise; both need exactly one
-  // separator before the fragment.
-  const anchor = (fragment: string): string => `${home === '/' ? '' : home}/#${fragment}`;
-
   return [
-    { id: 'modes', to: anchor('modes'), external: false },
+    { id: 'modes', to: homeAnchor(localePath, 'modes'), external: false },
     { id: 'pricing', to: localePath('/pricing'), external: false },
     { id: 'blog', to: localePath('/blog'), external: false },
     { id: 'docs', to: outbound.docs, external: true },

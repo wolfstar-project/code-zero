@@ -21,6 +21,29 @@ because it exists to be crawled, prerendering every route rather than serving a 
 is a build-time content cache, not application persistence: it holds no user data and no
 credentials, and the production build is fully prerendered static HTML.
 
+## The home page
+
+`app/pages/index.vue` renders these sections, in this order. Each one is a component in
+`modules/home/components/`.
+
+| Component          | Section                                                                   |
+| ------------------ | ------------------------------------------------------------------------- |
+| `HomeHero`         | The headline and the claims about one example change                      |
+| `HomeInstall`      | `#install`: three steps with a copy button each, and what a review reads  |
+| `HomeModes`        | The Modes table                                                           |
+| `HomePullRequests` | The Dashboard, with a capture of a Task page                              |
+| `HomePricingTable` | The Community Plan and the managed cloud. `/pricing` uses it with an `h1` |
+| `HomeFaq`          | Questions before the first run                                            |
+| `HomeCallToAction` | The closing action                                                        |
+
+The commands of the install steps are data in `config/content.ts`. The root `README.md` and
+`apps/docs/content/1.guide/3.installation.md` repeat them, so change the three together, and run
+them in a clean environment first.
+
+Only a jump to a section scrolls smoothly, and only without the reduced motion setting. That rule is
+in `app/router.options.ts`. Do not set `scroll-behavior` in CSS: it also animates every new page and
+every Back.
+
 ## Layout
 
 Follows wolfstar.rocks' structure (a project this repo already ports several patterns from — see
@@ -30,11 +53,11 @@ the `// Ported from wolfstar.rocks` comments elsewhere): `modules/` is a project
 ```
 app/
   app.vue                     title template, hreflang, site-wide OG defaults
-  app.config.ts                non-secret site identity and links (useAppConfig())
   error.vue                   fatal-error shell
+  router.options.ts           when a jump to a section may move
   layouts/default.vue         skip link, header, main landmark, footer
   pages/                      /, /pricing, /contact, /blog, /blog/[slug],
-                               /legal/privacy, /legal/terms
+                               /changelog, /legal/privacy, /legal/terms
 modules/
   home/                       landing-page sections (Hero, Faq, PricingTable, ...)
     index.ts                  its own local Nuxt module, registering components/
@@ -44,20 +67,21 @@ modules/
     index.ts                  local Nuxt module, registering components/
   shared/                     header, footer, locale switcher, color-mode toggle, error page
     index.ts                  local Nuxt module, registering components/
-  changelog/, analytics/      reserved, not built yet — see each module's README.md
+  changelog/                  one entry of the changelog page
+  analytics/                  reserved, not built yet: see its README.md
 content/
   en/legal/                   Markdown legal documents, queried through the `legal` collection
   en/blog/                    Markdown blog posts, queried through the `blog` collection
 i18n/
   i18n.config.ts               vue-i18n composer options (locales themselves stay in nuxt.config.ts)
 config/
-  content.ts                   landing-page structure: cards, Plans, FAQ order
+  content.ts                   page data: claims, install steps, Modes, Plans, FAQ order
 content.config.ts              @nuxt/content collection definitions
 ```
 
 Copy for the app's _interface_ (nav labels, buttons, section headings) lives in `@code-zero/i18n`
 under `locales/<locale>/marketing.json`, so translators work from one place and Lunaria can report
-staleness. `config/content.ts` holds only what is not language — ordering and icons — and `test/unit/content.test.ts` asserts that the two agree for every shipped locale.
+staleness. `config/content.ts` holds only what is not language, such as order, code and commands, and `test/unit/content.test.ts` asserts that the two agree for every shipped locale.
 
 Copy for _long-form content_ (privacy policy, terms of service, blog posts — prose too long to live
 as a JSON string value) lives in `content/en/**` instead, with frontmatter (`title`, `description`,
@@ -66,10 +90,7 @@ and document-specific fields) declared in `content.config.ts`. It ships in Engli
 stays fully translated through `packages/i18n`. `test/unit/legal-content.test.ts` asserts the legal
 documents carry valid frontmatter.
 
-There is no `config/app.ts`: site identity (`app.config.ts`, `useAppConfig()`) and the one
-environment-derived URL (read directly in `nuxt.config.ts`) don't share
-enough to justify a wrapper module, and `apps/web` already sets the precedent of using
-`appConfig` directly rather than inventing one.
+Site identity and outbound links are constants in `modules/shared/utils/site.ts`.
 
 ## Environment
 
@@ -90,7 +111,34 @@ aube --filter @code-zero/marketing run build      # prerenders every route into 
 aube --filter @code-zero/marketing run test
 aube --filter @code-zero/marketing run typecheck
 aube --filter @code-zero/marketing run lint
+aube --filter @code-zero/marketing run test:e2e   # browser tests, on a built site
 ```
+
+The browser tests serve the last build on port 5679. Build with
+`MARKETING_SITE_URL=https://code-zero.dev` first: some tests read the public address.
+`test/e2e/pages.spec.ts` checks every page at 1440, 390 and 320 px in both schemes, and writes a
+screenshot of each one to `test-results/`. Nothing compares those images.
+
+## Output check
+
+`build` runs `scripts/check-output.ts` on the prerendered files. It fails when a page makes a claim
+the product cannot keep (a Plan, a trial or a sign-in that does not exist, an install command for a
+package that is not published), or holds a link or an anchor that leads nowhere. It reads the text
+and the attributes that a reader or a search engine gets. The rules are in
+`scripts/output-problems.ts`. The legal pages are left out of the claim check for now.
+
+After a `nuxt generate`, run it with `node scripts/check-output.ts` from this directory.
+
+## Task page capture
+
+The images in `public/images/task-page*.png` show the real Dashboard with invented data. To capture
+them again, build the Dashboard, then run from `apps/web`:
+
+```bash
+MARKETING_SHOT=1 aube exec playwright test --project=organizations test/e2e/marketing-shot.spec.ts
+```
+
+Each file must stay at 300 kB or less.
 
 ## SEO
 
@@ -112,13 +160,13 @@ Two deliberate exclusions:
   `public/og-image.png`. Run `aube --filter @code-zero/marketing run share-image` after a change to
   the headline, the accepted claim, the logo or the tokens.
 
-## Adding a landing-page section
+## Adding a home page section
 
-1. Add its id, in order, to `config/content.ts`.
+1. Add the component under `modules/home/components/` and render it from `app/pages/index.vue`.
 2. Add the strings to `locales/en/marketing.json` **and** `locales/it/marketing.json` in
    `packages/i18n`, then run `aube run i18n:schema`.
-3. Add the component under `modules/home/components/` and render it from a page.
-4. Run `aube --filter @code-zero/marketing run test`; the content contract test fails loudly if a
+3. If it has data that is not language, add it to `config/content.ts`.
+4. Run `aube --filter @code-zero/marketing run test`; the content contract test fails if a
    locale is missing a key.
 
 The icon scanner cannot find an icon reached through a `:name` binding. When such an icon comes

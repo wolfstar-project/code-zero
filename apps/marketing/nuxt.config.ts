@@ -126,12 +126,6 @@ export default defineNuxtConfig({
     },
   },
 
-  router: {
-    options: {
-      scrollBehaviorType: 'smooth',
-    },
-  },
-
   experimental: {
     entryImportMap: false,
     typescriptPlugin: true,

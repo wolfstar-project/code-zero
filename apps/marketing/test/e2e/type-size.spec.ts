@@ -1,20 +1,6 @@
-import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-const locations = async (request: APIRequestContext, path: string) => {
-  const xml = await (await request.get(path)).text();
-  return Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/gu), ([, url = '']) => new URL(url).pathname);
-};
-
-// The legal pages are `noindex`, so the sitemap leaves them out. The last two are error pages.
-const UNLISTED = ['/legal/privacy', '/legal/terms', '/it/legal/privacy', '/it/legal/terms'];
-const ERRORS = ['/no-such-page', '/it/no-such-page'];
-
-const routes = async (request: APIRequestContext) => {
-  const sitemaps = await locations(request, '/sitemap_index.xml');
-  const listed = (await Promise.all(sitemaps.map((path) => locations(request, path)))).flat();
-  expect(listed).toContain('/it/changelog');
-  return [...listed, ...UNLISTED, ...ERRORS];
-};
+import { routes } from './support';
 
 /**
  * Visible text under 16 px, or under 14 px for code (`pre`, `code`, a diff with its file name).
@@ -71,17 +57,3 @@ for (const [path, name] of [
     expect(await smallText(page)).toEqual([]);
   });
 }
-
-test('has no horizontal scroll at 320 px', async ({ page, request }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
-  const found: Record<string, number> = {};
-  for (const path of await routes(request)) {
-    await page.goto(path, { waitUntil: 'networkidle' });
-    await page.evaluate(() => document.fonts.ready);
-    const excess = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    if (excess > 0) found[path] = excess;
-  }
-  expect(found).toEqual({});
-});

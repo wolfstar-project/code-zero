@@ -103,6 +103,28 @@ aube run dev
 The root `.env` configures the CLI. Each app loads its own file: the dashboard uses
 `apps/web/.env`, while the docs app optionally uses `apps/docs/.env` for `NUXT_APP_BASE_URL`.
 
+### Review another repository
+
+`aube run zero` reviews the Code Zero clone itself. To review another repository, build the command line and call its file from that repository. You need Git, mise, and an OpenAI key. mise installs the right Node.js and aube.
+
+```bash
+git clone https://github.com/wolfstar-project/code-zero.git ~/code-zero
+cd ~/code-zero && mise install
+mise exec -- aube ci
+mise exec -- aube run build --filter=@code-zero/cli...
+
+cp -n ~/code-zero/.env.example ~/code-zero/.env
+cz="$HOME/code-zero"
+alias zero="$(mise -C "$cz" which node) --env-file=$cz/.env $cz/packages/cli/dist/index.js"
+
+cd ~/your-repository
+zero review --proactive
+```
+
+Set `OPENAI_API_KEY` in `~/code-zero/.env` before the first review. The alias lives in the current shell. To keep it, add the `cz` and `alias` lines to your shell profile.
+
+`zero review --proactive` reads the changes you have not committed yet. It writes nothing. The model provider receives the diff and the list of tracked files. To use another model provider, set `model.provider` and `model.name` in that repository's `.code-zero.yml`. If that provider needs a key, put it in `~/code-zero/.env`.
+
 The dashboard needs Postgres. It stores accounts, sessions, and the repositories a task may
 target, so point `DATABASE_URL` in `apps/web/.env` at a database and apply the schema before
 the first start — there is no in-memory mode to fall back on:
@@ -121,8 +143,8 @@ uses — so promote that first account once, directly in the database:
 UPDATE "user" SET role = 'admin' WHERE email = 'you@example.com';
 ```
 
-From there, add a repository from the dashboard to give tasks a checkout to target; `observe`
-runs no model, so a task can be created and inspected without a provider credential.
+From there, add a repository from the dashboard to give tasks a checkout to target. A Task can be
+created without a model provider credential, but its review finds nothing useful.
 
 `dev:docs` and `dev:marketing` start those two apps on their own the same way `mail:preview`
 already does for `apps/mail-preview` — a plain `turbo run dev` filtered to one app, with no
