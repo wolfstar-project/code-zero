@@ -5,7 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { locales } from '@code-zero/i18n';
 import { describe, expect, it } from 'vitest';
 
-import { claims, exampleChange, faqEntries, modeRows, pricingPlans } from '../../config/content.js';
+import {
+  claims,
+  exampleChange,
+  faqEntries,
+  installSteps,
+  modeRows,
+  pricingPlans,
+} from '../../config/content.js';
 
 /**
  * The landing page's structure lives in `config/content.ts` while its words live in
@@ -56,6 +63,11 @@ describe.each(localeCodes)('%s dictionary', (locale) => {
     expect(messageAt(messages, `modes.rows.${id}.does`)).toBeDefined();
   });
 
+  it.each(installSteps.map((step) => step.id))('translates the %s install step', (id) => {
+    expect(messageAt(messages, `install.steps.${id}.title`)).toBeDefined();
+    expect(messageAt(messages, `install.steps.${id}.body`)).toBeDefined();
+  });
+
   it.each(claims.map((claim) => claim.id))('translates the %s claim', (id) => {
     expect(messageAt(messages, `hero.claims.items.${id}.claim`)).toBeDefined();
     expect(messageAt(messages, `hero.claims.items.${id}.reason`)).toBeDefined();
@@ -84,7 +96,7 @@ describe('content structure', () => {
   );
 
   it('keeps every id unique within its section', () => {
-    for (const section of [claims, modeRows, faqEntries, pricingPlans]) {
+    for (const section of [claims, installSteps, modeRows, faqEntries, pricingPlans]) {
       const ids = section.map((entry) => entry.id);
       expect(new Set(ids).size).toBe(ids.length);
     }

@@ -1,8 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import Hero from '~~/modules/home/components/Hero.vue';
-import StartLink from '~~/modules/home/components/StartLink.vue';
-import { links } from '~~/modules/shared/utils/site';
 
 const START = 'Run your first review';
 
@@ -18,7 +16,7 @@ describe('MarketingHero', () => {
 
     expect(hero.findAll('.btn-primary').map((button) => button.text())).toEqual([START]);
     const start = hero.findAll('a').filter((link) => link.text() === START);
-    expect(start.map((link) => link.attributes('href'))).toEqual([links.installation]);
+    expect(start.map((link) => link.attributes('href'))).toEqual(['/#install']);
     expect(hero.get('a[href="https://docs.code-zero.dev"]').text()).toBe('Read the docs');
   });
 
@@ -33,15 +31,5 @@ describe('MarketingHero', () => {
     const hero = await mountSuspended(Hero);
 
     expect(hero.findAll('[role="tab"]')).toHaveLength(3);
-  });
-});
-
-describe('MarketingStartLink', () => {
-  it('is not solid as a secondary action', async () => {
-    const link = await mountSuspended(StartLink, { props: { variant: 'secondary' } });
-
-    expect(link.findAll('a').map((anchor) => anchor.text())).toEqual([START]);
-    expect(link.get('a').attributes('href')).toBe(links.installation);
-    expect(link.find('.btn-primary').exists()).toBe(false);
   });
 });

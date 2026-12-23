@@ -42,12 +42,48 @@
       }
     },
     "install": {
+      "title": "Run it on your own change",
+      "subtitle": "Three steps, then your first review. It reads your uncommitted work.",
+      "steps": {
+        "get": {
+          "title": "Get Code Zero",
+          "body": "Clone the repository and build the command line."
+        },
+        "key": {
+          "title": "Add your OpenAI key",
+          "body": "The key stays in this file, on your machine.",
+          "other": "Use another model provider"
+        },
+        "run": {
+          "title": "Review your change",
+          "body": "Run it in any repository with uncommitted changes."
+        }
+      },
       "copy": {
         "idle": "Copy",
         "done": "Copied",
         "refused": "Select and copy",
         "step": "the commands of step {step}"
-      }
+      },
+      "facts": {
+        "need": {
+          "term": "You need",
+          "value": "Node.js 24, Git, mise, and an OpenAI key"
+        },
+        "read": {
+          "term": "It reads",
+          "value": "The changes you have not committed yet"
+        },
+        "write": {
+          "term": "It writes",
+          "value": "Nothing"
+        },
+        "licence": {
+          "term": "Licence",
+          "value": "Apache-2.0"
+        }
+      },
+      "guide": "Read the installation guide"
     },
     "modes": {
       "title": "You choose how far it goes",

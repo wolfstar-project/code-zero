@@ -11,12 +11,13 @@
         <span class="sr-only">{{ ' ' }}{{ stepName }}</span>
       </button>
     </div>
-    <!-- A named box in the tab order scrolls with the keyboard. -->
+    <!-- A named box in the tab order scrolls with the keyboard. No ligatures: they draw `--` as one
+         long dash, and a reader may type what they see. -->
     <pre
       role="group"
       tabindex="0"
       :aria-label="stepName"
-      class="m-0 overflow-x-auto rounded-b-md p-4 font-mono text-sm leading-[1.75]"
+      class="m-0 overflow-x-auto rounded-b-md p-4 font-mono text-sm leading-[1.75] [font-variant-ligatures:none]"
     ><code ref="code">{{ command }}</code></pre>
     <!-- In the page before it speaks, or a screen reader misses the first message. -->
     <span role="status" class="sr-only">{{ state === 'idle' ? '' : word }}</span>

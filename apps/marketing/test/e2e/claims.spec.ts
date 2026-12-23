@@ -125,7 +125,10 @@ test('shows no text of the panel under 14 px, and body text at 16 px', async ({ 
  * outside the element, so a strip from 1 px to 5 px out from the middle of a side must show `ink`.
  */
 async function outlineSides(page: Page, target: Locator) {
-  await target.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  // The page scrolls smoothly, and the box is measured right after.
+  await target.evaluate((element) =>
+    element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+  );
   const box = await target.boundingBox();
   if (!box) throw new Error('The focused element has no box.');
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };

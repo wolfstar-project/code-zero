@@ -42,12 +42,48 @@
       }
     },
     "install": {
+      "title": "Provalo su una tua modifica",
+      "subtitle": "Tre passi, poi la tua prima revisione. Legge il lavoro che non hai ancora messo in commit.",
+      "steps": {
+        "get": {
+          "title": "Scarica Code Zero",
+          "body": "Clona il repository e compila la riga di comando."
+        },
+        "key": {
+          "title": "Aggiungi la tua chiave OpenAI",
+          "body": "La chiave resta in questo file, sul tuo computer.",
+          "other": "Usa un altro provider di modelli"
+        },
+        "run": {
+          "title": "Rivedi la tua modifica",
+          "body": "Eseguilo in un repository con modifiche non ancora in commit."
+        }
+      },
       "copy": {
         "idle": "Copia",
         "done": "Copiato",
         "refused": "Seleziona e copia",
         "step": "i comandi del passo {step}"
-      }
+      },
+      "facts": {
+        "need": {
+          "term": "Ti serve",
+          "value": "Node.js 24, Git, mise e una chiave OpenAI"
+        },
+        "read": {
+          "term": "Legge",
+          "value": "Le modifiche che non hai ancora messo in commit"
+        },
+        "write": {
+          "term": "Scrive",
+          "value": "Niente"
+        },
+        "licence": {
+          "term": "Licenza",
+          "value": "Apache-2.0"
+        }
+      },
+      "guide": "Leggi la guida all'installazione"
     },
     "modes": {
       "title": "Decidi tu fin dove arriva",

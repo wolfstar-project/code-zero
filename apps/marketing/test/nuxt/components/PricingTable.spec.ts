@@ -24,7 +24,7 @@ describe('MarketingPricingTable', () => {
 
     expect(actions).toHaveLength(1);
     expect(actions[0]?.text()).toBe('Run your first review');
-    expect(actions[0]?.attributes('href')).toBe('https://docs.code-zero.dev/guide/installation');
+    expect(actions[0]?.attributes('href')).toBe('/#install');
   });
 
   it('offers Community free of charge, and no other Plan', async () => {

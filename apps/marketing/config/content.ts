@@ -46,6 +46,34 @@ export const modeRows: readonly ModeRow[] = [
   { id: 'autonomous', modes: ['autonomous'] },
 ];
 
+export interface InstallStep {
+  /** Key under `marketing.install.steps`. */
+  readonly id: 'get' | 'key' | 'run';
+  /** Shell commands. Code, so never translated. README and the installation guide repeat them. */
+  readonly command: string;
+}
+
+export const installSteps: readonly InstallStep[] = [
+  {
+    id: 'get',
+    command: [
+      'git clone https://github.com/wolfstar-project/code-zero.git ~/code-zero',
+      'cd ~/code-zero && mise install && aube ci',
+      'aube run build --filter=@code-zero/cli',
+    ].join('\n'),
+  },
+  {
+    id: 'key',
+    command: [
+      'cp .env.example .env',
+      '# then set OPENAI_API_KEY in .env',
+      'cz="$HOME/code-zero"',
+      'alias zero="node --env-file=$cz/.env $cz/packages/cli/dist/index.js"',
+    ].join('\n'),
+  },
+  { id: 'run', command: ['cd ~/your-repository', 'zero review --proactive'].join('\n') },
+];
+
 export interface Claim {
   /** Key under `marketing.hero.claims.items`. */
   readonly id: 'order' | 'await' | 'retry';

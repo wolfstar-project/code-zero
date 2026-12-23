@@ -10,6 +10,6 @@ describe('MarketingCallToAction', () => {
     expect(wrapper.get('h2').text()).toBe('Try it on the change you have open');
     expect(links).toHaveLength(1);
     expect(links[0]?.text()).toBe('Run your first review');
-    expect(links[0]?.attributes('href')).toBe('https://docs.code-zero.dev/guide/installation');
+    expect(links[0]?.attributes('href')).toBe('/#install');
   });
 });
