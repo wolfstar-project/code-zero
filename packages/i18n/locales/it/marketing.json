@@ -72,7 +72,7 @@
       "deploy": "Leggi la guida al deployment"
     },
     "pricing": {
-      "title": "Gratis, se lo esegui tu",
+      "title": "Gratis se lo esegui tu",
       "subtitle": "Oggi c'è un solo Plan. Pubblicheremo un prezzo per il managed cloud quando potrà eseguire i tuoi Task.",
       "plans": {
         "community": {
@@ -108,11 +108,11 @@
         },
         "code": {
           "question": "Dove va il mio codice?",
-          "answer": "Al provider di modelli che configuri. Riceve la tua modifica e l'elenco dei file tracciati. Se una correzione non supera i tuoi controlli, riceve anche il loro output. La riga di comando non li invia altrove."
+          "answer": "Al provider di modelli che configuri. Riceve la tua modifica e l'elenco dei file tracciati. Se una correzione non supera i tuoi controlli, riceve anche il loro output. La riga di comando non invia il tuo codice altrove."
         },
         "pullRequests": {
           "question": "Può esaminare le pull request?",
-          "answer": "Sì, con la Dashboard che ospiti tu. I comandi in questa pagina leggono le modifiche non ancora in commit in una cartella locale."
+          "answer": "Sì, con la Dashboard che ospiti tu. La riga di comando legge le modifiche non ancora in commit in una cartella locale."
         },
         "npm": {
           "question": "Esiste un pacchetto npm?",

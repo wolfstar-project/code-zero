@@ -108,11 +108,11 @@
         },
         "code": {
           "question": "Where does my code go?",
-          "answer": "To the model provider you configure. It receives your change and the list of tracked files. If a fix fails your checks, it also receives their output. The command line sends them nowhere else."
+          "answer": "To the model provider you configure. It receives your change and the list of tracked files. If a fix fails your checks, it also receives their output. The command line sends your code nowhere else."
         },
         "pullRequests": {
           "question": "Can it review pull requests?",
-          "answer": "Yes, with the Dashboard that you host. The commands on this page read uncommitted changes in a local folder."
+          "answer": "Yes, with the Dashboard that you host. The command line reads uncommitted changes in a local folder."
         },
         "npm": {
           "question": "Is there an npm package?",
