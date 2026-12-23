@@ -16,7 +16,7 @@
     <pre
       role="group"
       tabindex="0"
-      :aria-label="stepName"
+      :aria-label="t('marketing.install.copy.box', { step })"
       class="m-0 overflow-x-auto rounded-b-md p-4 font-mono text-sm leading-[1.75] [font-variant-ligatures:none]"
     ><code ref="code">{{ command }}</code></pre>
     <!-- In the page before it speaks, or a screen reader misses the first message. -->

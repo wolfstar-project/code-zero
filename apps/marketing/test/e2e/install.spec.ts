@@ -1,34 +1,45 @@
 import { expect, type Page, test } from '@playwright/test';
 
 const STEPS_URL = /\/it\/?#install$/u;
+const PRICING_URL = /\/pricing\/?$/u;
 
 declare global {
   interface Window {
-    /** The `behavior` of every scroll that a script asked for. */
-    scrolls?: (ScrollBehavior | undefined)[];
+    /** Each scroll that a script asked for, and whether the page was there at once. */
+    scrolls?: { behavior?: ScrollBehavior; top?: number; atOnce: boolean }[];
   }
 }
 
 const recordScrolls = (page: Page) =>
   page.addInitScript(() => {
-    const scrolls: (ScrollBehavior | undefined)[] = [];
+    const scrolls: NonNullable<Window['scrolls']> = [];
     const scrollTo = window.scrollTo.bind(window);
     window.scrolls = scrolls;
     Object.assign(window, {
       scrollTo: (options: ScrollToOptions) => {
-        scrolls.push(options.behavior);
         scrollTo(options);
+        const { behavior, top } = options;
+        scrolls.push({ behavior, top, atOnce: Math.abs(window.scrollY - (top ?? 0)) < 2 });
       },
     });
   });
 
+const scrolls = (page: Page) => page.evaluate(() => window.scrolls ?? []);
+const behaviors = async (page: Page) => (await scrolls(page)).map(({ behavior }) => behavior);
+
+// The header is sticky, so the section must stop under it, not only its heading.
 const expectStepsBelowHeader = async (page: Page) => {
-  const heading = page.locator('#install h2');
-  await expect(heading).toBeInViewport();
+  await expect(page.locator('#install h2')).toBeInViewport();
+  const section = page.locator('#install');
   const header = await page.locator('header').boundingBox();
+  const margin = await section.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).scrollMarginTop),
+  );
+  expect(margin).toBeGreaterThanOrEqual(header?.height ?? Number.POSITIVE_INFINITY);
+  // Where the scroll ends, to a pixel or two. A position on the way there does not count.
   await expect
-    .poll(async () => (await heading.boundingBox())?.y)
-    .toBeGreaterThan(header?.height ?? 0);
+    .poll(async () => Math.abs(((await section.boundingBox())?.y ?? 0) - margin))
+    .toBeLessThan(2);
 };
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
@@ -40,13 +51,29 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(page).toHaveURL(STEPS_URL);
     await expectStepsBelowHeader(page);
 
-    // A `smooth` asked for by a script wins over the stylesheet that stops the motion.
-    expect(await page.evaluate(() => window.scrolls)).not.toContain('smooth');
-    expect(
-      await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
-    ).toBe(reducedMotion === 'reduce' ? 'auto' : 'smooth');
+    if (reducedMotion === 'reduce') expect(await behaviors(page)).not.toContain('smooth');
+    else expect(await behaviors(page)).toContain('smooth');
   });
 }
+
+test('starts a new page at the top, and Back returns, without motion', async ({ page }) => {
+  await recordScrolls(page);
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const link = page.locator('footer').getByRole('link', { name: 'Pricing' });
+  await link.scrollIntoViewIfNeeded();
+  const from = await page.evaluate(() => window.scrollY);
+  expect(from).toBeGreaterThan(500);
+
+  await link.click();
+  await expect(page).toHaveURL(PRICING_URL);
+  await expect.poll(async () => (await scrolls(page)).at(-1)).toMatchObject({ top: 0 });
+  expect((await scrolls(page)).at(-1)?.atOnce).toBe(true);
+
+  await page.goBack();
+  await expect.poll(async () => (await scrolls(page)).at(-1)).toMatchObject({ top: from });
+  expect((await scrolls(page)).at(-1)?.atOnce).toBe(true);
+  expect(await behaviors(page)).not.toContain('smooth');
+});
 
 // The address already ends in `#install` at the second use. The page must still move.
 test('leads back to the steps from the closing action', async ({ page }) => {

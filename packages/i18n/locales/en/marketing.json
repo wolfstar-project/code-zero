@@ -60,6 +60,7 @@
         }
       },
       "copy": {
+        "box": "Commands of step {step}",
         "idle": "Copy",
         "done": "Copied",
         "refused": "Select and copy",

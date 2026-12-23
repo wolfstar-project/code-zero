@@ -2,7 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CopyCommand from '~~/modules/home/components/CopyCommand.vue';
 
-const COMMAND = 'cp .env.example .env\n# then set the key in .env';
+const COMMAND = 'cp -n .env.example .env\n# then set the key in .env';
 
 const stubClipboard = (clipboard: { writeText: (text: string) => Promise<void> } | undefined) =>
   vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(clipboard as Clipboard);
@@ -37,7 +37,7 @@ describe('MarketingCopyCommand', () => {
 
     expect(wrapper.get('button').text().replace(/\s+/gu, ' ')).toBe('Copy the commands of step 1');
     expect(wrapper.get('pre').attributes('tabindex')).toBe('0');
-    expect(wrapper.get('pre').attributes('aria-label')).toBe('the commands of step 1');
+    expect(wrapper.get('pre').attributes('aria-label')).toBe('Commands of step 1');
     expect(wrapper.get('pre code').element.textContent).toBe(COMMAND);
   });
 
@@ -84,6 +84,25 @@ describe('MarketingCopyCommand', () => {
     expect(word(wrapper)).toBe('Select and copy');
     expect(wrapper.get('[role="status"]').text()).toBe('Select and copy');
     expect(window.getSelection()?.toString()).toBe(COMMAND);
+  });
+
+  it('starts nothing when the clipboard answers after it is gone', async () => {
+    let answer = () => {};
+    stubClipboard({
+      writeText: () =>
+        new Promise<void>((done) => {
+          answer = done;
+        }),
+    });
+    const wrapper = await mount();
+    const before = vi.getTimerCount();
+
+    await click(wrapper);
+    wrapper.unmount();
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(vi.getTimerCount()).toBe(before);
   });
 
   it('leaves no timer when it goes away', async () => {

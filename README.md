@@ -113,7 +113,7 @@ cd ~/code-zero && mise install
 mise exec -- aube ci
 mise exec -- aube run build --filter=@code-zero/cli...
 
-cp .env.example .env
+cp -n ~/code-zero/.env.example ~/code-zero/.env
 cz="$HOME/code-zero"
 alias zero="$(mise -C "$cz" which node) --env-file=$cz/.env $cz/packages/cli/dist/index.js"
 
@@ -123,7 +123,7 @@ zero review --proactive
 
 Set `OPENAI_API_KEY` in `~/code-zero/.env` before the first review. The alias lives in the current shell. To keep it, add the `cz` and `alias` lines to your shell profile.
 
-`zero review --proactive` reads the changes you have not committed yet. It writes nothing. The model provider receives the diff and the list of tracked files. To use another model provider, set `model.provider` in that repository's `.code-zero.yml`.
+`zero review --proactive` reads the changes you have not committed yet. It writes nothing. The model provider receives the diff and the list of tracked files. To use another model provider, set `model.provider` and `model.name` in that repository's `.code-zero.yml`, and put the key of that provider in `~/code-zero/.env`.
 
 The dashboard needs Postgres. It stores accounts, sessions, and the repositories a task may
 target, so point `DATABASE_URL` in `apps/web/.env` at a database and apply the schema before

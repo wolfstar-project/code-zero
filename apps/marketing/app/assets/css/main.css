@@ -8,13 +8,6 @@ body {
   line-height: 1.5;
 }
 
-/* Here and not in the router: a `smooth` that a script asks for ignores reduced motion. */
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
 h1,
 h2,
 h3 {

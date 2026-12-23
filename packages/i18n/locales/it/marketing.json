@@ -60,6 +60,7 @@
         }
       },
       "copy": {
+        "box": "Comandi del passo {step}",
         "idle": "Copia",
         "done": "Copiato",
         "refused": "Seleziona e copia",

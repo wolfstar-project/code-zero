@@ -184,6 +184,9 @@
             "copy": {
               "type": "object",
               "properties": {
+                "box": {
+                  "type": "string"
+                },
                 "idle": {
                   "type": "string"
                 },

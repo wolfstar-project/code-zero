@@ -66,7 +66,7 @@ export const installSteps: readonly InstallStep[] = [
   {
     id: 'key',
     command: [
-      'cp .env.example .env',
+      'cp -n ~/code-zero/.env.example ~/code-zero/.env',
       'cz="$HOME/code-zero"',
       'alias zero="$(mise -C "$cz" which node) --env-file=$cz/.env $cz/packages/cli/dist/index.js"',
     ].join('\n'),

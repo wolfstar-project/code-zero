@@ -115,7 +115,7 @@ Anchor `#install`. Three numbered steps, each with one command block and a copy 
    `zero review --proactive`.
 
 Beside the steps: what you need (Git, mise, an OpenAI key), what it reads (your
-uncommitted changes), what it writes (nothing), the licence, and a link to the installation guide.
+uncommitted changes and the list of tracked files), what it writes (nothing), the licence, and a link to the installation guide.
 
 - The steps are data in `config/content.ts`, so they can shrink to one command later.
 - The commands on the page are the exact commands that worked in a clean environment. The builder
