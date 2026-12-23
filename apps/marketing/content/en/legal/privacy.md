@@ -21,5 +21,6 @@ data-handling terms.
 
 ## Data you provide directly
 
-This site has no contact form. The [Contact](/contact) page links to GitHub, where what you write is
+This site has no contact form. If you write to the email address on the [Contact](/contact) page,
+your message is used only to respond to you. The page also links to GitHub, where what you write is
 public and falls under GitHub's own privacy statement.
