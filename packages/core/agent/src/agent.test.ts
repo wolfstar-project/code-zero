@@ -484,6 +484,26 @@ describe('runtime change-risk classification', () => {
 });
 
 describe('narrow scope', () => {
+  it('refuses to write the placeholder that hid a value from the model', async () => {
+    const { agent, writes } = harness({
+      decisions: [
+        decision({
+          changes: [
+            {
+              path: 'src/user.ts',
+              content: "const password = '[redacted]';\n",
+              reason: 'guard',
+            },
+          ],
+        }),
+      ],
+    });
+    const result = await run(agent, 'fix');
+    expect(result.state).toBe('needs-human');
+    expect(result.summary).toContain('[redacted]');
+    expect(writes).toEqual([]);
+  });
+
   it('refuses a change outside the validated scope', async () => {
     const { agent, writes } = harness({
       decisions: [

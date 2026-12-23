@@ -26,9 +26,45 @@ const CREDENTIAL_PATTERNS: readonly RegExp[] = [
  * `monkey: banana` or `tokenizer: broken` survives into evidence unchanged.
  */
 const ASSIGNMENT_PATTERNS: readonly RegExp[] = [
-  /\b(authorization\s*[:=]\s*)(?:bearer\s+|token\s+)?\S+/gi,
-  /\b((?:[A-Za-z0-9]+[_.-])?(?:api[_.-]?key|token|secret|password|passwd|credentials?)\s*[:=]\s*)(?!\s)(?:"[^"]*"|'[^']*'|\S+)/gi,
+  /\b(authorization\s*[:=]\s*)((?:bearer\s+|token\s+)?\S+)/gi,
+  /\b((?:[A-Za-z0-9]+[_.-])?(?:api[_.-]?key|token|secret|password|passwd|credentials?)\s*[:=]\s*)(?!\s)("[^"]*"|'[^']*'|\S+)/gi,
 ];
+
+/** The end of a label that only source code can hold: `const token = `, `this.token = `. */
+const CODE_LABEL = /\b(?:(?:const|let|var)\s+|(?:this|self)\.)[\w$.-]+\s+=\s+$/;
+
+/** Longest text before a label that {@link CODE_LABEL} has to see, for example `const `. */
+const CODE_CONTEXT = 16;
+
+/** An expression that names a value and holds none: no quote, no nested assignment. */
+const EXPRESSION = /^(?:[A-Za-z_$!(][^"'`=:]*`?|[{[(])$/;
+
+/** A type or an empty value after `token: `, up to the punctuation of the code around it. */
+const TYPE =
+  /^(?:string|number|boolean|unknown|any|never|null|undefined|true|false)(?:\[\])*[;,)\]}>:]*`?$/;
+
+/** What the label takes for a value in `token === x` and `token => x`. */
+const OPERATOR = /^(?:==?|>)$/;
+
+const LEADING_WORD = /^\w+/;
+
+/** The text before a label. A word that the cut splits is dropped: `outlet` is not `let`. */
+function textBefore(whole: string, offset: number): string {
+  const start = offset - CODE_CONTEXT;
+  return start > 0 ? whole.slice(start, offset).replace(LEADING_WORD, '') : whole.slice(0, offset);
+}
+
+/**
+ * Whether the text after a credential label is source code and not a credential.
+ *
+ * A reviewer reads redacted text, and a placeholder in place of code looks like a defect. This is
+ * an exception for text that cannot be anything else. When in doubt, the value is redacted.
+ */
+function isCode(before: string, label: string, value: string): boolean {
+  if (OPERATOR.test(value)) return true;
+  if (label.trimEnd().endsWith(':') && TYPE.test(value)) return true;
+  return CODE_LABEL.test(before + label) && EXPRESSION.test(value);
+}
 
 /**
  * Collect values of environment variables whose names suggest they hold a credential.
@@ -61,7 +97,11 @@ export function redactSecrets(text: string, secrets: readonly string[] = []): st
   for (const secret of unique) output = output.split(secret).join(REDACTED);
   for (const pattern of CREDENTIAL_PATTERNS) output = output.replace(pattern, REDACTED);
   for (const pattern of ASSIGNMENT_PATTERNS)
-    output = output.replace(pattern, (_match, label: string) => `${label}${REDACTED}`);
+    output = output.replace(
+      pattern,
+      (match: string, label: string, value: string, offset: number, whole: string) =>
+        isCode(textBefore(whole, offset), label, value) ? match : `${label}${REDACTED}`,
+    );
   return output;
 }
 

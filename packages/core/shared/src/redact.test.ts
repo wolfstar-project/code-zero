@@ -44,6 +44,63 @@ describe('redactSecrets', () => {
     );
   });
 
+  // A reviewer reads this text. A placeholder in place of code reads as a defect.
+  it.each([
+    'const token = session.refreshToken;',
+    '+  const token = session.refreshToken;',
+    'let secret: string | undefined = options.secret;',
+    'const credentials = await loadCredentials(environment);',
+    'const token = ready ? next.token : undefined;',
+    'const authorization = request.headers.authorization;',
+    'this.token = token;',
+    'self.password = password',
+    'The line `const token = session.refreshToken;` runs first.',
+    'function resume(token: string, secret?: string): void {',
+    'readonly token: string | null;',
+    'if (token === null) return;',
+    'if (password == undefined) return;',
+    'if (token !== expected) return;',
+    'tokens.map((token) => token.id)',
+    'items.filter(token => token.active)',
+  ])('keeps code that holds no literal value: %s', (code) => {
+    expect(redactSecrets(code)).toBe(code);
+  });
+
+  // Text that only resembles code, or code that can hold the secret itself.
+  it.each([
+    "const token = 'hunter2';",
+    'const password = "correct hunter2";',
+    "const secret = decode('hunter2');",
+    'const secret = `hunter2`;',
+    'const token = login(password=hunter2)',
+    "const token = a;password='hunter2'",
+    "const token = t; // don't log password = 'hunter2'",
+    'let password=hunter2',
+    'var password: hunter2 mode=fast',
+    'outlet abcdefghijk.db_token = hunter2',
+    'this.password: hunter2 status=ok',
+    'self.password=hunter2, other=1',
+    'self.password = "ab\nhunter2"',
+    'const credentials = {key:hunter2}',
+    'password: hunter2.two',
+    'password = hunter2.two',
+    'export SECRET=hunter2.two',
+    'PASSWORD: true!hunter2',
+    'password: null$hunter2',
+    'secret: string(hunter2',
+    'token=stringhunter2',
+    'password==hunter2',
+    'authorization: Bearer hunter2',
+    'authorization="$PREFIX"hunter2',
+  ])('removes a value that can be a secret: %s', (text) => {
+    expect(redactSecrets(text)).not.toContain('hunter2');
+  });
+
+  it('removes a known value from code that it keeps', () => {
+    const output = redactSecrets('const token = read(abcdefgh);', ['abcdefgh']);
+    expect(output).not.toContain('abcdefgh');
+  });
+
   it('is idempotent so repeated reporting cannot leak on a second pass', () => {
     const once = redactSecrets('OPENAI_API_KEY=abcdefghijkl');
     expect(redactSecrets(once)).toBe(once);
