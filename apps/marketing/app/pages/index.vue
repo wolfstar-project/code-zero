@@ -14,7 +14,7 @@ import monoLatin from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-
 
 const { t } = useI18n();
 
-// The hero task log sets mono above the fold on this page only, so only this page preloads it.
+// The hero diff sets mono above the fold on this page only, so only this page preloads it.
 // `app.vue` preloads the sans for every page.
 useHead({
   link: [{ rel: 'preload', as: 'font', type: 'font/woff2', href: monoLatin, crossorigin: '' }],

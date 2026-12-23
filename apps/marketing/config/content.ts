@@ -8,6 +8,8 @@
  * dictionaries.
  */
 
+import type { DiffLine } from '@code-zero/ui/layer/types';
+
 export interface FeatureCard {
   /** Key under `marketing.features.items`; also the Vue list key. */
   readonly id: string;
@@ -44,6 +46,35 @@ export const faqEntries = [
 export const pricingPlans = [
   { id: 'community', features: ['one', 'two', 'three', 'four'] },
 ] as const satisfies readonly PricingPlan[];
+
+export interface Claim {
+  /** Key under `marketing.hero.claims.items`. */
+  readonly id: 'order' | 'await' | 'retry';
+  readonly verdict: 'accepted' | 'rejected' | 'inconclusive';
+  /** New line numbers in `exampleChange`. */
+  readonly citedLines: readonly number[];
+}
+
+export const claims: readonly Claim[] = [
+  { id: 'order', verdict: 'accepted', citedLines: [115, 116] },
+  { id: 'await', verdict: 'rejected', citedLines: [117] },
+  { id: 'retry', verdict: 'inconclusive', citedLines: [] },
+];
+
+/** The illustrative change that the claims are about. Code is never translated. */
+export const exampleChange: { readonly file: string; readonly lines: readonly DiffLine[] } = {
+  file: 'src/auth/session.ts',
+  lines: [
+    { _tag: 'context', newLine: 113, text: 'export async function resumeSession(id: string) {' },
+    { _tag: 'context', newLine: 114, text: '  const session = await store.get(id);' },
+    { _tag: 'added', newLine: 115, text: '  const token = session.refreshToken;' },
+    { _tag: 'context', newLine: 116, text: '  if (!session) return unauthorized();' },
+    { _tag: 'removed', text: '  const next = await refresh(session.refreshToken);' },
+    { _tag: 'added', newLine: 117, text: '  const next = await refresh(token);' },
+    { _tag: 'context', newLine: 118, text: '  return store.put(id, { ...session, ...next });' },
+    { _tag: 'context', newLine: 119, text: '}' },
+  ],
+};
 
 /**
  * Tools the pipeline already speaks, rendered as a wordmark row instead of customer logos: the

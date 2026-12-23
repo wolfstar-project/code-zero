@@ -5,7 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { locales } from '@code-zero/i18n';
 import { describe, expect, it } from 'vitest';
 
-import { faqEntries, featureCards, logoCloud, pricingPlans } from '../../config/content.js';
+import {
+  claims,
+  exampleChange,
+  faqEntries,
+  featureCards,
+  logoCloud,
+  pricingPlans,
+} from '../../config/content.js';
 
 /**
  * The landing page's structure lives in `config/content.ts` while its words live in
@@ -56,6 +63,15 @@ describe.each(localeCodes)('%s dictionary', (locale) => {
     expect(messageAt(messages, `faq.items.${id}.answer`)).toBeDefined();
   });
 
+  it.each(claims.map((claim) => claim.id))('translates the %s claim', (id) => {
+    expect(messageAt(messages, `hero.claims.items.${id}.claim`)).toBeDefined();
+    expect(messageAt(messages, `hero.claims.items.${id}.reason`)).toBeDefined();
+  });
+
+  it.each(['label', 'hint', 'cited', 'caption'])('translates the claims panel %s', (key) => {
+    expect(messageAt(messages, `hero.claims.${key}`)).toBeDefined();
+  });
+
   it.each(pricingPlans.map((plan) => plan.id))('translates the %s plan', (id) => {
     const plan = pricingPlans.find((candidate) => candidate.id === id);
 
@@ -70,8 +86,13 @@ describe.each(localeCodes)('%s dictionary', (locale) => {
 });
 
 describe('content structure', () => {
+  it.each(claims.flatMap((claim) => claim.citedLines.map((line) => [claim.id, line] as const)))(
+    'claim %s cites line %i of the example',
+    (_id, line) => expect(exampleChange.lines.some((entry) => entry.newLine === line)).toBe(true),
+  );
+
   it('keeps every id unique within its section', () => {
-    for (const section of [featureCards, faqEntries, pricingPlans, logoCloud]) {
+    for (const section of [claims, featureCards, faqEntries, pricingPlans, logoCloud]) {
       const ids = section.map((entry) => entry.id);
       expect(new Set(ids).size).toBe(ids.length);
     }

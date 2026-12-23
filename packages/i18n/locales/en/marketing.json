@@ -13,15 +13,34 @@
       "openMenu": "Open menu",
       "closeMenu": "Close menu"
     },
+    "start": {
+      "action": "Run your first review"
+    },
     "hero": {
-      "eyebrow": "Open source · Apache-2.0",
-      "title": "Find the problem. Prove the fix.",
-      "subtitle": "Code Zero reviews pull requests, validates findings, and verifies fixes with your repository’s own checks. Start in observe mode: inspect the evidence before allowing changes.",
-      "primaryCta": "Start with observe mode",
-      "secondaryCta": "Read the docs",
-      "note": "Read-only by default. Self-hosted with your model provider.",
-      "terminalTitle": "Illustrative evidence · observe mode",
-      "terminalCaption": "Representative excerpt, not a recorded run. Observe mode reports findings without changing repository files."
+      "titleFirst": "Find the problem.",
+      "titleSecond": "Prove the fix.",
+      "subtitle": "Code Zero reads your change, tests each finding against your repository, and shows the evidence. It starts in `observe`, which never writes to your files.",
+      "docs": "Read the docs",
+      "claims": {
+        "label": "Claims about one change",
+        "hint": "Three claims about one change. Pick one.",
+        "cited": "cited line",
+        "caption": "Illustrative example, not a real Task.",
+        "items": {
+          "order": {
+            "claim": "The refresh token is read before the null check.",
+            "reason": "`store.get` returns nothing for an unknown id. Line 115 reads `refreshToken` before line 116 checks `session`."
+          },
+          "await": {
+            "claim": "`refresh` is called without `await`.",
+            "reason": "Line 117 awaits `refresh`. The claim does not match the code."
+          },
+          "retry": {
+            "claim": "`refresh` retries forever when the server answers 503.",
+            "reason": "`refresh` comes from a package outside this checkout. The repository holds no evidence. A person has to look."
+          }
+        }
+      }
     },
     "logos": {
       "title": "Built on the tooling your pipeline already speaks"
@@ -119,8 +138,8 @@
     },
     "pages": {
       "home": {
-        "title": "Ship fixes, not guesses",
-        "description": "Code Zero is the open-source autonomous engineer that finds, fixes, and verifies problems in pull requests. Observe mode is the default, so nothing changes until you allow it."
+        "title": "Find the problem. Prove the fix.",
+        "description": "Code Zero is the open-source autonomous engineer you run yourself. It tests each finding against your repository, and it starts in observe, which never writes to your files."
       },
       "pricing": {
         "title": "Pricing",

@@ -198,6 +198,14 @@
             <CzDiff file="packages/core/runner/src/paths.ts" :lines="DIFF" />
             <CzDiff :lines="DIFF.slice(0, 3)" />
             <CzDiff file="packages/core/runner/src/paths.ts" :lines="DIFF_NUMBERED" />
+            <CzDiff
+              file="packages/core/runner/src/paths.ts"
+              :lines="DIFF_NUMBERED"
+              :cited="{ lines: [43, 44], label: 'cited line' }"
+              numbers="new"
+              size="md"
+              scroll-label="packages/core/runner/src/paths.ts"
+            />
           </section>
 
           <section id="identity" class="scroll-mt-20 flex flex-col gap-3">

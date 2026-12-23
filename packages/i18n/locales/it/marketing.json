@@ -13,15 +13,34 @@
       "openMenu": "Apri il menu",
       "closeMenu": "Chiudi il menu"
     },
+    "start": {
+      "action": "Fai la tua prima revisione"
+    },
     "hero": {
-      "eyebrow": "Open source · Apache-2.0",
-      "title": "Trova il problema. Verifica la correzione.",
-      "subtitle": "Code Zero esamina le pull request, valida i risultati e verifica le correzioni con i controlli del tuo repository. Inizia in modalità osservazione: esamina le prove prima di autorizzare le modifiche.",
-      "primaryCta": "Inizia in modalità osservazione",
-      "secondaryCta": "Leggi la documentazione",
-      "note": "Sola lettura come default. Self-hosted con il tuo provider di modelli.",
-      "terminalTitle": "Esempio illustrativo · modalità osservazione",
-      "terminalCaption": "Estratto rappresentativo, non un’esecuzione registrata. La modalità osservazione riporta i risultati senza modificare i file del repository."
+      "titleFirst": "Trova il problema.",
+      "titleSecond": "Dimostra la correzione.",
+      "subtitle": "Code Zero legge la tua modifica, confronta ogni rilievo con il tuo repository e mostra le prove. Parte in `observe`, che non scrive mai nei tuoi file.",
+      "docs": "Leggi la documentazione",
+      "claims": {
+        "label": "Affermazioni su una modifica",
+        "hint": "Tre affermazioni su una modifica. Scegline una.",
+        "cited": "riga citata",
+        "caption": "Esempio illustrativo, non un Task reale.",
+        "items": {
+          "order": {
+            "claim": "Il refresh token è letto prima del controllo su null.",
+            "reason": "`store.get` non restituisce niente per un id sconosciuto. La riga 115 legge `refreshToken` prima che la riga 116 controlli `session`."
+          },
+          "await": {
+            "claim": "`refresh` è chiamata senza `await`.",
+            "reason": "La riga 117 usa `await` su `refresh`. L'affermazione non corrisponde al codice."
+          },
+          "retry": {
+            "claim": "`refresh` riprova all'infinito quando il server risponde 503.",
+            "reason": "`refresh` viene da un pacchetto fuori da questo checkout. Il repository non contiene prove. Deve guardare una persona."
+          }
+        }
+      }
     },
     "logos": {
       "title": "Costruito sugli strumenti che la tua pipeline già usa"
@@ -119,8 +138,8 @@
     },
     "pages": {
       "home": {
-        "title": "Correzioni verificate, non ipotesi",
-        "description": "Code Zero è l'ingegnere autonomo open source che trova, corregge e verifica i problemi nelle pull request. La modalità osservazione è il default: nulla cambia finché non lo permetti."
+        "title": "Trova il problema. Dimostra la correzione.",
+        "description": "Code Zero è l'ingegnere autonomo open source che esegui tu. Confronta ogni rilievo con il tuo repository e parte in observe, che non scrive mai nei tuoi file."
       },
       "pricing": {
         "title": "Prezzi",

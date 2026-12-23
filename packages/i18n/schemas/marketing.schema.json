@@ -43,32 +43,89 @@
           },
           "additionalProperties": false
         },
+        "start": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "hero": {
           "type": "object",
           "properties": {
-            "eyebrow": {
+            "titleFirst": {
               "type": "string"
             },
-            "title": {
+            "titleSecond": {
               "type": "string"
             },
             "subtitle": {
               "type": "string"
             },
-            "primaryCta": {
+            "docs": {
               "type": "string"
             },
-            "secondaryCta": {
-              "type": "string"
-            },
-            "note": {
-              "type": "string"
-            },
-            "terminalTitle": {
-              "type": "string"
-            },
-            "terminalCaption": {
-              "type": "string"
+            "claims": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                },
+                "cited": {
+                  "type": "string"
+                },
+                "caption": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "order": {
+                      "type": "object",
+                      "properties": {
+                        "claim": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "await": {
+                      "type": "object",
+                      "properties": {
+                        "claim": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "retry": {
+                      "type": "object",
+                      "properties": {
+                        "claim": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false

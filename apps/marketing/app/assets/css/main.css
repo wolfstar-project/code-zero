@@ -29,7 +29,7 @@ a {
    have to be duplicated in every page that renders a <ContentRenderer>. */
 .prose h2 {
   margin-block: 1.5em 0.5em;
-  font-size: 1rem;
+  font-size: 1.25rem;
   font-weight: 700;
   color: var(--cz-ink);
 }

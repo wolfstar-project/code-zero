@@ -83,11 +83,13 @@ borders and solid ink actions.
 - Fonts are self-hosted from the `@fontsource-variable` npm packages, imported by `tokens.css`.
 - No build step and no page fetches a font from a third-party host.
 - Fonts use `font-display: swap`.
-- The `Schibsted Grotesk Fallback` face is metric-matched to Arial, so the swap does not shift layout.
-- If you change the sans font, compute new fallback metrics and update that face.
+- The `Schibsted Grotesk Fallback` face is metric-matched to Arial, Liberation Sans and Arimo.
+- The `Schibsted Grotesk Fallback Roboto` face is metric-matched to Roboto, for Android.
+- The two faces keep the font swap from shifting layout.
+- If you change the sans font, compute new fallback metrics and update both faces.
 - Two font families ship. Preload at most four font files.
 - The Dashboard and the marketing site preload the latin sans file in `app.vue`.
-- The marketing home page also preloads the latin mono file, for the hero task log.
+- The marketing home page also preloads the latin mono file, for the hero diff.
 - A page preloads only the fonts it shows above the fold.
 - The docs do not preload fonts.
 
@@ -99,7 +101,7 @@ borders and solid ink actions.
 - The Dashboard has no shadows. Depth comes from `canvas`, `panel`, `raised` and `line`.
 - The only allowed shadow is on a framed product image on the marketing site.
 - No decorative gradients and no background textures.
-- Motion is functional only: a state change, a menu, the task log.
+- Motion is functional only: a state change or a menu.
 - A transition lasts 120 to 200 ms and does not bounce.
 - Animate only `transform` and `opacity`.
 

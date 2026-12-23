@@ -9,6 +9,12 @@ import { CzAvatar, CzCountBadge, CzDataTable, CzDiff, CzSkeleton, CzStateLabel }
 
 import unoConfig from '../../../uno.config';
 
+const CITABLE = [
+  { _tag: 'context', text: 'a', oldLine: 1, newLine: 1 },
+  { _tag: 'removed', text: 'b', oldLine: 2 },
+  { _tag: 'added', text: 'c', newLine: 2 },
+] as const;
+
 interface TaskRow {
   id: string;
   repository: string;
@@ -209,6 +215,73 @@ describe('Cz data components', () => {
 
     expect(diff.find('[data-gutter-old]').exists()).toBe(false);
     expect(diff.find('[data-line]').attributes('data-old-line')).toBeUndefined();
+  });
+
+  it('marks only the cited new lines and names the mark', async () => {
+    const diff = await mountSuspended(CzDiff, {
+      props: { lines: CITABLE, cited: { lines: [2], label: 'cited line' } },
+    });
+
+    const cited = diff.findAll('[data-cited]');
+    expect(cited).toHaveLength(1);
+    expect(cited[0]?.text()).toContain('cited line');
+    // The code cell: the label "cited line" also has a "c" in it.
+    expect(cited[0]?.find('span:last-child').text()).toBe('c');
+  });
+
+  it('marks nothing for a cited line the diff does not contain', async () => {
+    const diff = await mountSuspended(CzDiff, {
+      props: { lines: CITABLE, cited: { lines: [99], label: 'cited line' } },
+    });
+
+    expect(diff.find('[data-cited]').exists()).toBe(false);
+    expect(diff.text()).not.toContain('cited line');
+  });
+
+  it('sets the code and its caption at 14 px for md, with a comfortable line', async () => {
+    const uno = await createGenerator(unoConfig);
+    const diff = await mountSuspended(CzDiff, {
+      props: { file: 'src/a.ts', lines: CITABLE, size: 'md' },
+    });
+    // happy-dom lays nothing out, so the test reads the stylesheet that the classes produce. The
+    // preflight holds the values of the theme variables that the utilities name.
+    const declared = async (selector: string, property: string) => {
+      const classes = diff.get(selector).classes().join(' ');
+      const { css } = await uno.generate(classes, { preflights: false });
+      const declarations = [...css.matchAll(new RegExp(`[{;\\s]${property}:\\s*([^;}]+)`, 'g'))];
+      const value = declarations.at(-1)?.[1] ?? '';
+      const variable = /var\((--text-[\w-]+)\)/.exec(value)?.[1];
+      if (!variable) return value;
+      const theme = (await uno.generate(classes)).css;
+      return new RegExp(`${variable}:\\s*([^;}]+)`).exec(theme)?.[1];
+    };
+
+    expect(await declared('figcaption', 'font-size')).toBe('0.875rem');
+    expect(await declared('figcaption + div', 'font-size')).toBe('0.875rem');
+    expect(await declared('figcaption + div', 'line-height')).toContain('1.75');
+  });
+
+  it('shows one number column when asked', async () => {
+    const diff = await mountSuspended(CzDiff, { props: { lines: CITABLE, numbers: 'new' } });
+
+    expect(diff.findAll('[data-gutter-old]')).toHaveLength(0);
+    expect(diff.findAll('[data-gutter-new]').map((cell) => cell.text())).toEqual(['1', '', '2']);
+  });
+
+  it('puts the scrolling code in the tab order under its name', async () => {
+    const diff = await mountSuspended(CzDiff, {
+      props: { lines: CITABLE, scrollLabel: 'src/a.ts' },
+    });
+
+    const box = diff.get('[role="region"]');
+    expect(box.attributes('aria-label')).toBe('src/a.ts');
+    expect(box.attributes('tabindex')).toBe('0');
+  });
+
+  it('adds no tab stop without a name for the code', async () => {
+    const diff = await mountSuspended(CzDiff, { props: { lines: CITABLE } });
+
+    expect(diff.find('[tabindex]').exists()).toBe(false);
   });
 
   it('shows the initials of a name without an image', async () => {
