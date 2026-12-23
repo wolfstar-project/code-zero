@@ -242,7 +242,7 @@ export default defineNuxtConfig({
         allowImportingTsExtensions: true,
       },
       // Root config, unit, and Playwright files run in Node rather than the app's Vue context.
-      include: ['../*.ts', '../test/unit/**/*.ts', '../test/e2e/**/*.ts'],
+      include: ['../*.ts', '../scripts/**/*.ts', '../test/unit/**/*.ts', '../test/e2e/**/*.ts'],
     },
   },
 
