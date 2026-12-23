@@ -15,11 +15,8 @@
 
     <div class="mt-3 flex flex-wrap items-center justify-between gap-x-4">
       <span>{{ post.author }}</span>
-      <NuxtLink
-        class="min-h-11 inline-flex items-center gap-1 text-link font-650 underline underline-offset-2"
-        :to="postPath"
-      >
-        {{ $t('marketing.pages.blog.readMore') }}
+      <NuxtLink class="min-h-11 inline-flex items-center gap-1 text-link font-650" :to="postPath">
+        <span class="underline underline-offset-2">{{ $t('marketing.pages.blog.readMore') }}</span>
         <span aria-hidden="true">→</span>
       </NuxtLink>
     </div>

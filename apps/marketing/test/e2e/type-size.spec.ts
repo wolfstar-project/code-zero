@@ -52,11 +52,25 @@ test('shows no text under 16 px, and no code under 14 px', async ({ page, reques
   const found: Record<string, string[]> = {};
   for (const path of await routes(request)) {
     await page.goto(path, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { level: 1 }), path).toBeVisible();
     const small = await smallText(page);
     if (small.length > 0) found[path] = small;
   }
   expect(found).toEqual({});
 });
+
+for (const [path, name] of [
+  ['/', 'Open menu'],
+  ['/it', 'Apri il menu'],
+] as const) {
+  test(`shows no small text in the open mobile menu on ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(page.locator('#site-mobile-menu')).toBeVisible();
+    expect(await smallText(page)).toEqual([]);
+  });
+}
 
 test('has no horizontal scroll at 320 px', async ({ page, request }) => {
   await page.setViewportSize({ width: 320, height: 800 });

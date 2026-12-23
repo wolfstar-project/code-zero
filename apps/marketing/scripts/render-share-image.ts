@@ -1,7 +1,7 @@
 /**
  * Writes `public/og-image.png`, the image that social sites show for every page. The file is
  * committed, so run this again only when the headline, the claim, the logo or the tokens change.
- * The page loads nothing from the network and reads no clock: the same inputs give the same file.
+ * The page loads nothing from the network and reads no clock: the same inputs and the same Chromium give the same file.
  */
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';

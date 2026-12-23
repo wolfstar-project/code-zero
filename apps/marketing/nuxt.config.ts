@@ -3,6 +3,8 @@ import process from 'node:process';
 import { defaultLocale, i18nLocalesFor, localeCookieName } from '@code-zero/i18n';
 import { defineNuxtConfig } from 'nuxt/config';
 
+import englishMessages from './i18n/locales/en/marketing.json' with { type: 'json' };
+
 // Only the scopes this app renders: every listed file is deep-merged into the bundle whether or
 // not a key from it is read, so the dashboard's auth/organizations copy has no business being
 // here — the reverse of the reason `apps/web/nuxt.config.ts` doesn't load `marketing.json`.
@@ -111,8 +113,7 @@ export default defineNuxtConfig({
     // `@nuxtjs/seo` needs a literal value here at build time, so the two cannot share one source.
     name: 'Code Zero',
     // A fallback: each locale sets `nuxtSiteConfig.description` in `marketing.json`.
-    description:
-      'Code Zero is the open-source autonomous engineer you run yourself. It tests each finding against your repository, and it starts in observe, which never writes to your files.',
+    description: englishMessages.marketing.pages.home.description,
     // This is a prerendered site with no incoming request to auto-detect an origin from, so
     // unlike the dashboard's NUXT_PUBLIC_SITE_URL (optional there), this has to be set for a
     // production build — see .env.example.
@@ -170,8 +171,7 @@ export default defineNuxtConfig({
     manifest: {
       name: 'Code Zero',
       short_name: 'Code Zero',
-      description:
-        'Code Zero is the open-source autonomous engineer you run yourself. It tests each finding against your repository, and it starts in observe, which never writes to your files.',
+      description: englishMessages.marketing.pages.home.description,
       // Light `ink` and light `canvas` from packages/ui/tokens.css, as hex: a manifest takes one
       // value per field, and the icons are an ink tile.
       theme_color: '#16171a',
