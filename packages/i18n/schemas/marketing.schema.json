@@ -13,13 +13,10 @@
             "aria": {
               "type": "string"
             },
-            "features": {
+            "modes": {
               "type": "string"
             },
             "pricing": {
-              "type": "string"
-            },
-            "faq": {
               "type": "string"
             },
             "blog": {
@@ -130,16 +127,7 @@
           },
           "additionalProperties": false
         },
-        "logos": {
-          "type": "object",
-          "properties": {
-            "title": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "features": {
+        "modes": {
           "type": "object",
           "properties": {
             "title": {
@@ -148,64 +136,55 @@
             "subtitle": {
               "type": "string"
             },
-            "items": {
+            "columns": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string"
+                },
+                "writes": {
+                  "type": "string"
+                },
+                "does": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "rows": {
               "type": "object",
               "properties": {
                 "observe": {
                   "type": "object",
                   "properties": {
-                    "title": {
+                    "writes": {
                       "type": "string"
                     },
-                    "description": {
+                    "does": {
                       "type": "string"
                     }
                   },
                   "additionalProperties": false
                 },
-                "runner": {
+                "fix": {
                   "type": "object",
                   "properties": {
-                    "title": {
+                    "writes": {
                       "type": "string"
                     },
-                    "description": {
+                    "does": {
                       "type": "string"
                     }
                   },
                   "additionalProperties": false
                 },
-                "verify": {
+                "autonomous": {
                   "type": "object",
                   "properties": {
-                    "title": {
+                    "writes": {
                       "type": "string"
                     },
-                    "description": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "models": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "policy": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
+                    "does": {
                       "type": "string"
                     }
                   },
@@ -213,6 +192,27 @@
                 }
               },
               "additionalProperties": false
+            },
+            "safety": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "pullRequests": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "alt": {
+              "type": "string"
+            },
+            "deploy": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -239,9 +239,6 @@
                       "type": "string"
                     },
                     "price": {
-                      "type": "string"
-                    },
-                    "cta": {
                       "type": "string"
                     },
                     "features": {
@@ -277,6 +274,9 @@
                 "status": {
                   "type": "string"
                 },
+                "description": {
+                  "type": "string"
+                },
                 "body": {
                   "type": "string"
                 },
@@ -295,9 +295,6 @@
             "title": {
               "type": "string"
             },
-            "subtitle": {
-              "type": "string"
-            },
             "items": {
               "type": "object",
               "properties": {
@@ -313,7 +310,7 @@
                   },
                   "additionalProperties": false
                 },
-                "models": {
+                "key": {
                   "type": "object",
                   "properties": {
                     "question": {
@@ -325,7 +322,7 @@
                   },
                   "additionalProperties": false
                 },
-                "selfhost": {
+                "code": {
                   "type": "object",
                   "properties": {
                     "question": {
@@ -337,7 +334,19 @@
                   },
                   "additionalProperties": false
                 },
-                "secrets": {
+                "pullRequests": {
+                  "type": "object",
+                  "properties": {
+                    "question": {
+                      "type": "string"
+                    },
+                    "answer": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "npm": {
                   "type": "object",
                   "properties": {
                     "question": {
@@ -362,12 +371,6 @@
               "type": "string"
             },
             "subtitle": {
-              "type": "string"
-            },
-            "primary": {
-              "type": "string"
-            },
-            "secondary": {
               "type": "string"
             }
           },

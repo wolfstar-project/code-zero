@@ -30,9 +30,7 @@
       class="h-16 flex shrink-0 items-center gap-3 border-b border-line"
       :class="compact ? 'justify-center' : 'px-4'"
     >
-      <div class="h-8 w-8 shrink-0 grid place-items-center rounded-md bg-ink">
-        <span class="font-mono text-xs text-canvas font-500">AZ</span>
-      </div>
+      <span class="brand-mark h-8 w-8 shrink-0 bg-ink" aria-hidden="true" />
       <div v-if="!compact" class="min-w-0 flex-1">
         <p class="m-0 truncate text-sm font-700 tracking-tight">Code Zero</p>
         <p class="m-0 text-3xs text-muted font-650">
@@ -260,3 +258,17 @@ onBeforeUnmount(() => {
   desktop?.removeEventListener('change', closeOnDesktop);
 });
 </script>
+
+<style scoped>
+/* A mask, so the mark takes `ink` and follows the Dashboard's scheme rather than the device's. */
+.brand-mark {
+  mask: url('/logo-mark.svg') center / contain no-repeat;
+}
+
+/* Forced colours repaint a background as the canvas, which hides a masked mark. */
+@media (forced-colors: active) {
+  .brand-mark {
+    background-color: CanvasText;
+  }
+}
+</style>

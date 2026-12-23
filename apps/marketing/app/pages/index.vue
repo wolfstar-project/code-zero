@@ -1,9 +1,9 @@
 <template>
   <div>
     <HomeHero />
-    <HomeLogoCloud />
-    <HomeFeatureGrid />
-    <HomePricingTable />
+    <HomeModes />
+    <HomePullRequests />
+    <HomePricingTable heading-level="h2" />
     <HomeFaq />
     <HomeCallToAction />
   </div>

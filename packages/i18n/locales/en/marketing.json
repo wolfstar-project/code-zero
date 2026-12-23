@@ -3,9 +3,8 @@
   "marketing": {
     "nav": {
       "aria": "Main navigation",
-      "features": "Features",
+      "modes": "Modes",
       "pricing": "Pricing",
-      "faq": "FAQ",
       "blog": "Blog",
       "docs": "Docs",
       "contact": "Contact",
@@ -42,86 +41,88 @@
         }
       }
     },
-    "logos": {
-      "title": "Built on the tooling your pipeline already speaks"
-    },
-    "features": {
-      "title": "Everything between a review comment and a verified fix",
-      "subtitle": "Code Zero is a runtime, not a chat window. Each stage is an explicit state that you can inspect.",
-      "items": {
+    "modes": {
+      "title": "You choose how far it goes",
+      "subtitle": "Start with a review that cannot write. Allow more when you trust what you see.",
+      "columns": {
+        "mode": "Mode",
+        "writes": "Writes files",
+        "does": "What it does"
+      },
+      "rows": {
         "observe": {
-          "title": "Observe by default",
-          "description": "Every review starts read-only. Code Zero reports what it found, with the evidence. It can write only if your repository policy allows it."
+          "writes": "Never",
+          "does": "Reads the change and reports. `observe` is the default."
         },
-        "runner": {
-          "title": "One execution boundary",
-          "description": "Commands and file writes go through a single runner boundary with path validation and escape rejection, so there is exactly one place to audit."
+        "fix": {
+          "writes": "Only if your policy allows it",
+          "does": "Edits, then runs your own checks. If one still fails, a person decides."
         },
-        "verify": {
-          "title": "Fixes that come with proof",
-          "description": "In fix mode, Code Zero runs the repository's own checks after a change. If a check still fails, it stops and asks a person."
-        },
-        "models": {
-          "title": "Any model provider",
-          "description": "Native OpenAI, Anthropic, and Google adapters, AI Gateway, or any OpenAI-compatible endpoint. The runtime never depends on a specific provider."
-        },
-        "policy": {
-          "title": "Policy you keep in git",
-          "description": "Modes, model selection, and permitted commands live in repository configuration, reviewed like any other change to your codebase."
+        "autonomous": {
+          "writes": "Only if your policy allows it",
+          "does": "The same limits as `fix`, and it can also start by itself."
         }
-      }
+      },
+      "safety": "Read every condition in the safety guide"
+    },
+    "pullRequests": {
+      "title": "For pull requests, run the Dashboard",
+      "body": "Host it yourself with Postgres and connect a repository. Each Task shows its findings, the diff, the log and your checks on one page. When it needs you, approve or reject it there.",
+      "alt": "A Task page in the Dashboard with a finding, its verdict and the diff",
+      "deploy": "Read the deployment guide"
     },
     "pricing": {
       "title": "Free to run yourself",
-      "subtitle": "Code Zero is Apache-2.0. You host it and use your own model provider.",
+      "subtitle": "One Plan today. We will publish a price for the managed cloud when it can run your Tasks.",
       "plans": {
         "community": {
           "name": "Community",
-          "description": "The full runtime, self-hosted, with your own model credentials.",
+          "description": "Apache-2.0, self-hosted",
           "price": "Free",
-          "cta": "Install Code Zero",
           "features": {
-            "one": "All Modes: observe, suggest, fix, autonomous",
-            "two": "Self-hosted runners",
-            "three": "Bring your own model provider",
-            "four": "Community support on GitHub"
+            "one": "All four Modes",
+            "two": "The command line and the Dashboard",
+            "three": "Your own model provider and key",
+            "four": "Help from the community on GitHub"
           }
         }
       },
       "managedCloud": {
         "name": "Managed cloud",
         "status": "Coming",
+        "description": "We host the Dashboard and the runners.",
         "body": "It is not ready, so there is no trial and no date. Tell us what you would need from it.",
         "cta": "Start a discussion"
       }
     },
     "faq": {
-      "title": "Questions people ask before the first run",
-      "subtitle": "Anything else, and the answer is usually in the docs.",
+      "title": "Before the first run",
       "items": {
         "write": {
-          "question": "Can Code Zero change my repository without asking?",
-          "answer": "Not in observe or suggest mode, which never write. Observe is the default. The other Modes write only if your repository policy allows it, and every write goes through the runner boundary."
+          "question": "Can it change my repository?",
+          "answer": "Not in `observe` or `suggest`. The other Modes write only if your policy allows it, and every write goes through one runner."
         },
-        "models": {
-          "question": "Which model providers are supported?",
-          "answer": "OpenAI, Anthropic, and Google Generative AI natively, plus AI Gateway and any OpenAI-compatible endpoint. The provider is selected in repository policy and its credential comes from the environment."
+        "key": {
+          "question": "Do I need a model key?",
+          "answer": "You need a model provider. Use a key for OpenAI, Anthropic, Google or any OpenAI-compatible endpoint. Without a provider, a review ends with no useful finding."
         },
-        "selfhost": {
-          "question": "Is there a hosted version?",
-          "answer": "Not yet. A managed cloud is coming, with no date. Today you run Code Zero yourself, under Apache-2.0."
+        "code": {
+          "question": "Where does my code go?",
+          "answer": "To the model provider you configure. It receives your change and the list of tracked files. If a fix fails your checks, it also receives their output. The command line sends your code nowhere else."
         },
-        "secrets": {
-          "question": "What happens to my source code and secrets?",
-          "answer": "Code Zero sends parts of your repository, such as the diff, to the model provider you configure. If you let it open pull requests, its changes go to your source-control provider. It redacts the secrets it knows from prompts and command output."
+        "pullRequests": {
+          "question": "Can it review pull requests?",
+          "answer": "Yes, with the Dashboard that you host. The command line reads uncommitted changes in a local folder."
+        },
+        "npm": {
+          "question": "Is there an npm package?",
+          "answer": "Not yet. The npm package named `code-zero` is not ours. Install from the GitHub repository."
         }
       }
     },
     "cta": {
-      "title": "Point it at one change",
-      "subtitle": "Observe mode writes nothing to your repository. You pay your model provider for the calls it makes.",
-      "primary": "Install Code Zero",
-      "secondary": "Contact"
+      "title": "Try it on the change you have open",
+      "subtitle": "It reads your uncommitted work and writes nothing."
     },
     "footer": {
       "aria": "Footer",

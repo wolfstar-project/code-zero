@@ -5,14 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { locales } from '@code-zero/i18n';
 import { describe, expect, it } from 'vitest';
 
-import {
-  claims,
-  exampleChange,
-  faqEntries,
-  featureCards,
-  logoCloud,
-  pricingPlans,
-} from '../../config/content.js';
+import { claims, exampleChange, faqEntries, modeRows, pricingPlans } from '../../config/content.js';
 
 /**
  * The landing page's structure lives in `config/content.ts` while its words live in
@@ -53,14 +46,14 @@ function messageAt(messages: Record<string, unknown>, path: string): string | un
 describe.each(localeCodes)('%s dictionary', (locale) => {
   const messages = readMarketingMessages(locale);
 
-  it.each(featureCards.map((feature) => feature.id))('translates the %s feature card', (id) => {
-    expect(messageAt(messages, `features.items.${id}.title`)).toBeDefined();
-    expect(messageAt(messages, `features.items.${id}.description`)).toBeDefined();
-  });
-
   it.each(faqEntries.map((entry) => entry.id))('translates the %s FAQ entry', (id) => {
     expect(messageAt(messages, `faq.items.${id}.question`)).toBeDefined();
     expect(messageAt(messages, `faq.items.${id}.answer`)).toBeDefined();
+  });
+
+  it.each(modeRows.map((row) => row.id))('translates the %s Mode row', (id) => {
+    expect(messageAt(messages, `modes.rows.${id}.writes`)).toBeDefined();
+    expect(messageAt(messages, `modes.rows.${id}.does`)).toBeDefined();
   });
 
   it.each(claims.map((claim) => claim.id))('translates the %s claim', (id) => {
@@ -78,7 +71,6 @@ describe.each(localeCodes)('%s dictionary', (locale) => {
     expect(messageAt(messages, `pricing.plans.${id}.name`)).toBeDefined();
     expect(messageAt(messages, `pricing.plans.${id}.description`)).toBeDefined();
     expect(messageAt(messages, `pricing.plans.${id}.price`)).toBeDefined();
-    expect(messageAt(messages, `pricing.plans.${id}.cta`)).toBeDefined();
     for (const feature of plan?.features ?? []) {
       expect(messageAt(messages, `pricing.plans.${id}.features.${feature}`)).toBeDefined();
     }
@@ -92,7 +84,7 @@ describe('content structure', () => {
   );
 
   it('keeps every id unique within its section', () => {
-    for (const section of [claims, featureCards, faqEntries, pricingPlans, logoCloud]) {
+    for (const section of [claims, modeRows, faqEntries, pricingPlans]) {
       const ids = section.map((entry) => entry.id);
       expect(new Set(ids).size).toBe(ids.length);
     }

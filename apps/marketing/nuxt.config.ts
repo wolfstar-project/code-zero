@@ -3,8 +3,6 @@ import process from 'node:process';
 import { defaultLocale, i18nLocalesFor, localeCookieName } from '@code-zero/i18n';
 import { defineNuxtConfig } from 'nuxt/config';
 
-import { logoCloud } from './config/content.js';
-
 // Only the scopes this app renders: every listed file is deep-merged into the bundle whether or
 // not a key from it is read, so the dashboard's auth/organizations copy has no business being
 // here — the reverse of the reason `apps/web/nuxt.config.ts` doesn't load `marketing.json`.
@@ -73,10 +71,6 @@ export default defineNuxtConfig({
     clientBundle: {
       // Catches every icon named as a literal in a template or SFC script block.
       scan: true,
-      // The scanner cannot see icons that reach `<Icon>` through a `:name` binding, so the ones
-      // that live in `config/content.ts` are listed from that same source. Deriving the list
-      // instead of retyping it means adding a card cannot silently ship a missing icon.
-      icons: logoCloud.map((entry) => entry.icon),
     },
   },
 

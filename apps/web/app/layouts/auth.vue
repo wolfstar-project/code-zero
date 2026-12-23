@@ -119,6 +119,13 @@ useHead({ htmlAttrs: { 'data-layout': 'auth' } });
   mask: url('/logo-mark.svg') center / contain no-repeat;
 }
 
+/* Forced colours repaint a background as the canvas, which hides a masked mark. */
+@media (forced-colors: active) {
+  .auth-mark {
+    background-color: CanvasText;
+  }
+}
+
 .auth-form :deep(h1) {
   font-size: clamp(1.5rem, 2vw, 1.875rem);
   line-height: 1.25;

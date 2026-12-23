@@ -19,6 +19,7 @@
           :external="link.external"
           :target="link.external ? '_blank' : undefined"
           :rel="link.external ? 'noreferrer' : undefined"
+          :aria-current-value="ariaCurrentValue(link)"
         >
           {{ $t(`marketing.nav.${link.id}`) }}
         </NuxtLink>
@@ -32,14 +33,6 @@
           </template>
         </ClientOnly>
         <LocaleSwitcher class="hidden sm:block" />
-        <a
-          class="btn btn-primary px-3 sm:px-5"
-          :href="links.repository"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {{ $t('marketing.nav.github') }}
-        </a>
         <button
           class="btn-icon lg:hidden"
           type="button"
@@ -67,6 +60,7 @@
             :external="link.external"
             :target="link.external ? '_blank' : undefined"
             :rel="link.external ? 'noreferrer' : undefined"
+            :aria-current-value="ariaCurrentValue(link)"
             @click="menuOpen = false"
           >
             {{ $t(`marketing.nav.${link.id}`) }}
@@ -81,11 +75,16 @@
 </template>
 
 <script setup lang="ts">
+import type { NavigationLink } from '~~/modules/shared/utils/site-navigation';
+
 const localePath = useLocalePath();
 // `siteNavigation` keeps a plain `(path: string) => string` signature so it stays checkable by the
 // package's plain `tsc` pass and testable outside Nuxt; this adapts the real `localePath` (which
 // vue-router 5's typed routes now require as `{ path }`, not a bare string) to that shape.
-const navigation = computed(() => siteNavigation((path) => localePath({ path }), links.docs));
+const navigation = computed(() => siteNavigation((path) => localePath({ path }), links));
+
+// The router ignores the hash, so a link to a section would claim to be the current page.
+const ariaCurrentValue = (link: NavigationLink) => (link.to.includes('#') ? 'false' : 'page');
 
 const menuOpen = ref(false);
 
