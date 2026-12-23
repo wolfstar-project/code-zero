@@ -19,22 +19,19 @@
         </div>
       </div>
 
-      <!-- A browser fetches a lazy image a few screens ahead, so until the frame is near, a blank
-           source stands in for the file. Without scripts the source does not apply. Of the two
-           schemes, the one that is not displayed makes no request. -->
-      <div ref="frame" class="mt-10 overflow-hidden border border-line rounded-[10px] shadow-xl">
-        <picture v-for="scheme in schemes" :key="scheme">
-          <source v-if="!near" media="(scripting: enabled)" :srcset="blank" />
-          <img
-            :class="`shot shot-${scheme}`"
-            :src="`/images/task-page-${scheme}.png`"
-            :alt="$t('marketing.pullRequests.alt')"
-            width="1200"
-            height="750"
-            loading="lazy"
-            decoding="async"
-          />
-        </picture>
+      <!-- Of the two schemes, the lazy image that is not displayed makes no request. -->
+      <div class="mt-10 overflow-hidden border border-line rounded-[10px] shadow-xl">
+        <img
+          v-for="scheme in schemes"
+          :key="scheme"
+          :class="`shot shot-${scheme}`"
+          :src="`/images/task-page-${scheme}.png`"
+          :alt="$t('marketing.pullRequests.alt')"
+          width="1200"
+          height="750"
+          loading="lazy"
+          decoding="async"
+        />
       </div>
     </div>
   </section>
@@ -42,28 +39,6 @@
 
 <script setup lang="ts">
 const schemes = ['light', 'dark'] as const;
-/** A transparent image of one pixel. */
-const blank = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-
-const frame = useTemplateRef<HTMLElement>('frame');
-const near = ref(false);
-
-let observer: IntersectionObserver | undefined;
-
-onMounted(() => {
-  if (frame.value === null) return;
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      near.value = true;
-      observer?.disconnect();
-    },
-    { rootMargin: '200px' },
-  );
-  observer.observe(frame.value);
-});
-
-onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <style scoped>
@@ -71,8 +46,6 @@ onBeforeUnmount(() => observer?.disconnect());
   display: block;
   inline-size: 100%;
   block-size: auto;
-  /* The stand-in is square, so the ratio cannot come from the image. */
-  aspect-ratio: 16 / 10;
 }
 
 /* The page's own scheme, which the colour button sets. It can differ from the device's. */

@@ -12,15 +12,6 @@ const recordShotRequests = (page: Page): string[] => {
   return files;
 };
 
-test('asks for no screenshot before a scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const files = recordShotRequests(page);
-
-  await page.goto('/', { waitUntil: 'networkidle' });
-
-  expect(files).toEqual([]);
-});
-
 for (const scheme of ['light', 'dark'] as const) {
   test(`asks only for the ${scheme} screenshot after the scroll`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -29,7 +20,6 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await page.locator('#pull-requests img:visible').scrollIntoViewIfNeeded();
 
-    // The stand-in loads too, so wait for the width of the real file.
     await expect
       .poll(() =>
         page
