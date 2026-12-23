@@ -13,13 +13,10 @@
             "aria": {
               "type": "string"
             },
-            "features": {
+            "modes": {
               "type": "string"
             },
             "pricing": {
-              "type": "string"
-            },
-            "faq": {
               "type": "string"
             },
             "blog": {
@@ -126,6 +123,78 @@
                 }
               },
               "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "modes": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "subtitle": {
+              "type": "string"
+            },
+            "columns": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string"
+                },
+                "writes": {
+                  "type": "string"
+                },
+                "does": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "rows": {
+              "type": "object",
+              "properties": {
+                "observe": {
+                  "type": "object",
+                  "properties": {
+                    "writes": {
+                      "type": "string"
+                    },
+                    "does": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "fix": {
+                  "type": "object",
+                  "properties": {
+                    "writes": {
+                      "type": "string"
+                    },
+                    "does": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "autonomous": {
+                  "type": "object",
+                  "properties": {
+                    "writes": {
+                      "type": "string"
+                    },
+                    "does": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "safety": {
+              "type": "string"
             }
           },
           "additionalProperties": false

@@ -21,12 +21,22 @@ describe('SiteHeader', () => {
     }
   });
 
-  it('links to the repository instead of a sign-in page', async () => {
+  it('has no solid action, because the primary action belongs to the page', async () => {
     const wrapper = await mountSuspended(Header);
-    const button = wrapper.get('a.btn');
 
-    expect(button.text()).toBe('GitHub');
-    expect(button.attributes('href')).toBe('https://github.com/wolfstar-project/code-zero');
+    expect(wrapper.find('.btn-primary').exists()).toBe(false);
+  });
+
+  it('offers the same entries in the desktop navigation and in the mobile menu', async () => {
+    const wrapper = await mountSuspended(Header);
+    const entries = wrapper
+      .findAll('nav')
+      .map((nav) => nav.findAll('a').map((link) => link.text()));
+
+    // The mobile menu also holds the locale switcher, after the navigation.
+    for (const names of entries) {
+      expect(names.slice(0, 5)).toEqual(['Modes', 'Pricing', 'Blog', 'Docs', 'GitHub']);
+    }
   });
 
   it('keeps the mobile menu collapsed until it is asked for', async () => {

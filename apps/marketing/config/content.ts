@@ -47,6 +47,19 @@ export const pricingPlans = [
   { id: 'community', features: ['one', 'two', 'three', 'four'] },
 ] as const satisfies readonly PricingPlan[];
 
+export interface ModeRow {
+  /** Key under `marketing.modes.rows`. */
+  readonly id: 'observe' | 'fix' | 'autonomous';
+  /** Mode values. Code, so never translated. `suggest` writes nothing, so it shares a row. */
+  readonly modes: readonly string[];
+}
+
+export const modeRows: readonly ModeRow[] = [
+  { id: 'observe', modes: ['observe', 'suggest'] },
+  { id: 'fix', modes: ['fix'] },
+  { id: 'autonomous', modes: ['autonomous'] },
+];
+
 export interface Claim {
   /** Key under `marketing.hero.claims.items`. */
   readonly id: 'order' | 'await' | 'retry';

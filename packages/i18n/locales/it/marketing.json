@@ -3,9 +3,8 @@
   "marketing": {
     "nav": {
       "aria": "Navigazione principale",
-      "features": "Funzionalità",
+      "modes": "Modalità",
       "pricing": "Prezzi",
-      "faq": "FAQ",
       "blog": "Blog",
       "docs": "Documentazione",
       "contact": "Contatti",
@@ -41,6 +40,30 @@
           }
         }
       }
+    },
+    "modes": {
+      "title": "Decidi tu fin dove arriva",
+      "subtitle": "Inizia con una revisione che non può scrivere. Permetti di più quando ti fidi di ciò che vedi.",
+      "columns": {
+        "mode": "Modalità",
+        "writes": "Scrive file",
+        "does": "Che cosa fa"
+      },
+      "rows": {
+        "observe": {
+          "writes": "Mai",
+          "does": "Legge la modifica e riferisce. `observe` è il default."
+        },
+        "fix": {
+          "writes": "Solo se la tua policy lo permette",
+          "does": "Modifica, poi esegue i tuoi controlli. Se uno fallisce ancora, decide una persona."
+        },
+        "autonomous": {
+          "writes": "Solo se la tua policy lo permette",
+          "does": "Gli stessi limiti di `fix`, e può anche partire da sola."
+        }
+      },
+      "safety": "Leggi tutte le condizioni nella guida alla sicurezza"
     },
     "logos": {
       "title": "Costruito sugli strumenti che la tua pipeline già usa"

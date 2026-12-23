@@ -24,4 +24,5 @@ export const links = {
   discussions: 'https://github.com/wolfstar-project/code-zero/discussions',
   docs: 'https://docs.code-zero.dev',
   installation: 'https://docs.code-zero.dev/guide/installation',
+  safety: 'https://docs.code-zero.dev/guide/safety',
 } as const;

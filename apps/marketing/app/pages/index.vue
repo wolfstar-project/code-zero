@@ -1,6 +1,7 @@
 <template>
   <div>
     <HomeHero />
+    <HomeModes />
     <HomeLogoCloud />
     <HomeFeatureGrid />
     <HomePricingTable />

@@ -11,6 +11,7 @@ import {
   faqEntries,
   featureCards,
   logoCloud,
+  modeRows,
   pricingPlans,
 } from '../../config/content.js';
 
@@ -63,6 +64,11 @@ describe.each(localeCodes)('%s dictionary', (locale) => {
     expect(messageAt(messages, `faq.items.${id}.answer`)).toBeDefined();
   });
 
+  it.each(modeRows.map((row) => row.id))('translates the %s Mode row', (id) => {
+    expect(messageAt(messages, `modes.rows.${id}.writes`)).toBeDefined();
+    expect(messageAt(messages, `modes.rows.${id}.does`)).toBeDefined();
+  });
+
   it.each(claims.map((claim) => claim.id))('translates the %s claim', (id) => {
     expect(messageAt(messages, `hero.claims.items.${id}.claim`)).toBeDefined();
     expect(messageAt(messages, `hero.claims.items.${id}.reason`)).toBeDefined();
@@ -92,7 +98,7 @@ describe('content structure', () => {
   );
 
   it('keeps every id unique within its section', () => {
-    for (const section of [claims, featureCards, faqEntries, pricingPlans, logoCloud]) {
+    for (const section of [claims, modeRows, featureCards, faqEntries, pricingPlans, logoCloud]) {
       const ids = section.map((entry) => entry.id);
       expect(new Set(ids).size).toBe(ids.length);
     }

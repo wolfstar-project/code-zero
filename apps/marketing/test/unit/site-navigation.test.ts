@@ -8,48 +8,42 @@ function localePathFor(prefix: string): (path: string) => string {
   return (path) => (path === '/' ? prefix || '/' : `${prefix}${path}`);
 }
 
+const navigationFor = (prefix: string) =>
+  siteNavigation(localePathFor(prefix), { docs: links.docs, repository: links.repository });
+
+const target = (prefix: string, id: string) =>
+  navigationFor(prefix).find((link) => link.id === id)?.to;
+
 describe('siteNavigation', () => {
-  it('keeps every entry unique and labelled', () => {
-    const ids = siteNavigation(localePathFor(''), links.docs).map((link) => link.id);
-
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toContain('pricing');
-    expect(ids).toContain('blog');
+  it('lists the header entries in order', () => {
+    expect(navigationFor('').map((link) => link.id)).toEqual([
+      'modes',
+      'pricing',
+      'blog',
+      'docs',
+      'github',
+    ]);
   });
 
-  it('builds home anchors without a doubled separator on the default locale', () => {
-    const navigation = siteNavigation(localePathFor(''), links.docs);
-
-    expect(navigation.find((link) => link.id === 'features')?.to).toBe('/#features');
-    expect(navigation.find((link) => link.id === 'faq')?.to).toBe('/#faq');
-  });
-
-  it('prefixes home anchors with the active locale', () => {
-    const navigation = siteNavigation(localePathFor('/it'), links.docs);
-
-    expect(navigation.find((link) => link.id === 'features')?.to).toBe('/it/#features');
+  it('builds the home anchor without a doubled separator, in the active locale', () => {
+    expect(target('', 'modes')).toBe('/#modes');
+    expect(target('/it', 'modes')).toBe('/it/#modes');
   });
 
   it('routes internal pages through localePath', () => {
-    const navigation = siteNavigation(localePathFor('/it'), links.docs);
-
-    expect(navigation.find((link) => link.id === 'pricing')?.to).toBe('/it/pricing');
-    expect(navigation.find((link) => link.id === 'contact')?.to).toBe('/it/contact');
-    expect(navigation.find((link) => link.id === 'blog')?.to).toBe('/it/blog');
+    expect(target('/it', 'pricing')).toBe('/it/pricing');
+    expect(target('/it', 'blog')).toBe('/it/blog');
   });
 
   it('leaves external destinations untouched by the locale', () => {
-    const english = siteNavigation(localePathFor(''), links.docs);
-    const italian = siteNavigation(localePathFor('/it'), links.docs);
-    const docs = english.find((link) => link.id === 'docs');
-
-    expect(docs?.external).toBe(true);
-    expect(docs?.to).toBe(italian.find((link) => link.id === 'docs')?.to);
-    expect(docs?.to).toBe(links.docs);
+    for (const prefix of ['', '/it']) {
+      expect(target(prefix, 'docs')).toBe(links.docs);
+      expect(target(prefix, 'github')).toBe(links.repository);
+    }
   });
 
   it('marks only off-site destinations as external', () => {
-    for (const link of siteNavigation(localePathFor(''), links.docs)) {
+    for (const link of navigationFor('')) {
       expect(link.external).toBe(link.to.startsWith('http'));
     }
   });

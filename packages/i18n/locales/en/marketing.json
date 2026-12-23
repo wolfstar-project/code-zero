@@ -3,9 +3,8 @@
   "marketing": {
     "nav": {
       "aria": "Main navigation",
-      "features": "Features",
+      "modes": "Modes",
       "pricing": "Pricing",
-      "faq": "FAQ",
       "blog": "Blog",
       "docs": "Docs",
       "contact": "Contact",
@@ -41,6 +40,30 @@
           }
         }
       }
+    },
+    "modes": {
+      "title": "You choose how far it goes",
+      "subtitle": "Start with a review that cannot write. Allow more when you trust what you see.",
+      "columns": {
+        "mode": "Mode",
+        "writes": "Writes files",
+        "does": "What it does"
+      },
+      "rows": {
+        "observe": {
+          "writes": "Never",
+          "does": "Reads the change and reports. `observe` is the default."
+        },
+        "fix": {
+          "writes": "Only if your policy allows it",
+          "does": "Edits, then runs your own checks. If one still fails, a person decides."
+        },
+        "autonomous": {
+          "writes": "Only if your policy allows it",
+          "does": "The same limits as `fix`, and it can also start by itself."
+        }
+      },
+      "safety": "Read every condition in the safety guide"
     },
     "logos": {
       "title": "Built on the tooling your pipeline already speaks"
