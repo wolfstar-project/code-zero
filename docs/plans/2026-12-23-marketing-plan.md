@@ -341,9 +341,18 @@ line numbers:
 119   }
 ```
 
-- [ ] **Step 1: Write the failing unit tests.** `inlineParts('run `a` now')` gives text, code, text;
-      `inlineParts('a ` b')`gives one text part;`inlineParts('')`gives`[]`. In `content.test.ts`:
-each claim has `claim`and`reason` in every locale, and
+- [ ] **Step 1: Write the failing unit tests.** In `content.test.ts`, each claim also has `claim` and
+      `reason` in every locale.
+
+```ts
+expect(inlineParts('run `a` now')).toEqual([
+  { _tag: 'text', value: 'run ' },
+  { _tag: 'code', value: 'a' },
+  { _tag: 'text', value: ' now' },
+]);
+expect(inlineParts('a ` b')).toEqual([{ _tag: 'text', value: 'a ` b' }]);
+expect(inlineParts('')).toEqual([]);
+```
 
 ```ts
 it.each(claims.flatMap((claim) => claim.citedLines.map((line) => [claim.id, line] as const)))(
@@ -488,7 +497,9 @@ Title: `feat: rebuild the marketing home sections`.
 - [ ] **Step 2: Look at both images.** They show findings with verdicts, the diff, the log and the
       decision. They show no error, no loading state and no real person or repository. Each file is
       300 kB or less; reduce the palette if it is larger.
-- [ ] **Step 3: Write the failing browser tests.**
+- [ ] **Step 3: Write the failing browser tests.** Before any scroll at 1440 by 900 px, no request for
+      `task-page-` is made. Both images have `width="1200"`, `height="750"`, `loading="lazy"` and the
+      same `alt`. The third test:
 
 ```ts
 for (const [device, chosen] of [
@@ -505,9 +516,6 @@ for (const [device, chosen] of [
   });
 }
 ```
-
-      Also: before any scroll, no request for `task-page-` is made at 1440 by 900 px. Both images have
-      `width="1200"`, `height="750"`, `loading="lazy"` and the same `alt`.
 
 - [ ] **Step 4: Implement.** Two images, shown by `data-theme`, never by `prefers-color-scheme`. The
       frame has a 10 px radius, a hairline and the registered shadow. Below 640 px, crop to 4:3 from
