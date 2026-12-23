@@ -1,5 +1,10 @@
 <template>
-  <figure class="m-0 overflow-hidden rounded-md border border-line bg-panel">
+  <!-- A code box in the tab order draws its focus outline outside itself, so then the figure does
+       not clip. -->
+  <figure
+    class="m-0 min-w-0 rounded-md border border-line"
+    :class="[SURFACES[size], !scrollLabel && 'overflow-hidden']"
+  >
     <figcaption
       v-if="file"
       class="border-b border-line px-3 py-1.5 font-mono text-muted font-500"
@@ -7,11 +12,10 @@
     >
       {{ file }}
     </figcaption>
-    <!-- A named box scrolls with the keyboard. The margin keeps its focus outline inside the
-         figure, which clips. -->
+    <!-- A named box scrolls with the keyboard. -->
     <div
-      class="overflow-x-auto py-1 font-mono"
-      :class="[SIZES[size], 'text-ink', scrollLabel && 'm-1']"
+      class="overflow-x-auto py-1 font-mono text-ink"
+      :class="SIZES[size]"
       :role="scrollLabel ? 'region' : undefined"
       :aria-label="scrollLabel"
       :tabindex="scrollLabel ? 0 : undefined"
@@ -74,7 +78,7 @@ const {
   cited?: { readonly lines: readonly number[]; readonly label: string };
   /** `new` shows one number column, for a text that says "line 115". Default `both`. */
   numbers?: 'both' | 'new';
-  /** `md` is 14 px, for marketing. Default `sm`. */
+  /** `md` is 14 px with taller lines on `canvas`, for marketing. Default `sm`. */
   size?: 'sm' | 'md';
   /** Names the code box and puts it in the tab order, so the keyboard can scroll it. */
   scrollLabel?: string;
@@ -94,13 +98,16 @@ function isCited(line: DiffLine): boolean {
 }
 
 // The mark is a border, because forced colours drop a shadow. They also paint a transparent border,
-// so the other rows of a citing diff take the same width as padding and no text moves.
+// so the other rows of a citing diff take the same width as padding and no text moves. A cited
+// row is `relative`, so its screen reader label stays inside the scrolling box.
 function insetClass(line: DiffLine): string {
   if (!cited) return 'px-3';
-  return isCited(line) ? 'px-3 border-s-3 border-ink' : 'pe-3 ps-[calc(0.75rem+3px)]';
+  if (isCited(line)) return 'relative px-3 border-s-3 border-ink';
+  return 'pe-3 ps-[calc(var(--spacing)*3+3px)]';
 }
 
-const SIZES = { sm: 'text-xs', md: 'text-sm' };
+const SIZES = { sm: 'text-xs', md: 'text-sm leading-[1.75]' };
+const SURFACES = { sm: 'bg-panel', md: 'bg-canvas' };
 const CAPTIONS = { sm: 'text-3xs', md: 'text-sm' };
 
 // The marker is text, so the meaning does not depend on colour. Each marker ends with a space that

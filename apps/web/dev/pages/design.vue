@@ -204,6 +204,7 @@
               :cited="{ lines: [43, 44], label: 'cited line' }"
               numbers="new"
               size="md"
+              scroll-label="packages/core/runner/src/paths.ts"
             />
           </section>
 

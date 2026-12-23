@@ -225,7 +225,8 @@ describe('Cz data components', () => {
     const cited = diff.findAll('[data-cited]');
     expect(cited).toHaveLength(1);
     expect(cited[0]?.text()).toContain('cited line');
-    expect(cited[0]?.text()).toContain('c');
+    // The code cell: the label "cited line" also has a "c" in it.
+    expect(cited[0]?.find('span:last-child').text()).toBe('c');
   });
 
   it('marks nothing for a cited line the diff does not contain', async () => {
@@ -235,6 +236,29 @@ describe('Cz data components', () => {
 
     expect(diff.find('[data-cited]').exists()).toBe(false);
     expect(diff.text()).not.toContain('cited line');
+  });
+
+  it('sets the code and its caption at 14 px for md, with a comfortable line', async () => {
+    const uno = await createGenerator(unoConfig);
+    const diff = await mountSuspended(CzDiff, {
+      props: { file: 'src/a.ts', lines: CITABLE, size: 'md' },
+    });
+    // happy-dom lays nothing out, so the test reads the stylesheet that the classes produce. The
+    // preflight holds the values of the theme variables that the utilities name.
+    const declared = async (selector: string, property: string) => {
+      const classes = diff.get(selector).classes().join(' ');
+      const { css } = await uno.generate(classes, { preflights: false });
+      const declarations = [...css.matchAll(new RegExp(`[{;\\s]${property}:\\s*([^;}]+)`, 'g'))];
+      const value = declarations.at(-1)?.[1] ?? '';
+      const variable = /var\((--text-[\w-]+)\)/.exec(value)?.[1];
+      if (!variable) return value;
+      const theme = (await uno.generate(classes)).css;
+      return new RegExp(`${variable}:\\s*([^;}]+)`).exec(theme)?.[1];
+    };
+
+    expect(await declared('figcaption', 'font-size')).toBe('0.875rem');
+    expect(await declared('figcaption + div', 'font-size')).toBe('0.875rem');
+    expect(await declared('figcaption + div', 'line-height')).toContain('1.75');
   });
 
   it('shows one number column when asked', async () => {
