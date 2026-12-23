@@ -16,9 +16,7 @@
           :class="
             feature.layout === 'lead'
               ? 'col-span-full grid gap-4 bg-panel px-6 sm:grid-cols-2 sm:gap-10 sm:px-8'
-              : feature.layout === 'wide'
-                ? 'sm:col-span-full'
-                : undefined
+              : undefined
           "
         >
           <h3

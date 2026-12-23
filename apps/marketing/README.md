@@ -4,18 +4,18 @@ The public marketing site: the landing page, pricing, contact routes, and the le
 
 Frontend only. It owns no persistence, holds no credentials, and imports no runtime package.
 Unlike `apps/web` — the single deployable app that also serves the API and authentication —
-this site has nothing behind it: it links to the dashboard by origin and renders on the server only
+this site has nothing behind it: it renders on the server only
 because it exists to be crawled, prerendering every route rather than serving a live request.
 
 ## Boundaries
 
-| Rule                             | Why                                                                                                 |
-| -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| No runtime-package imports       | Nothing here may reach `packages/core/agent`, `packages/core/runner`, or any other runtime package. |
-| No persistence, no auth handlers | Sign-in links out to the dashboard origin; this app never sees a session.                           |
-| No secrets                       | Everything in `config/` is public by construction and ships in the client bundle.                   |
-| Nitro is for rendering only      | The only server routes are the ones `@nuxtjs/seo` generates (`/robots.txt`, sitemaps).              |
-| Contact form has no backend      | `ContactForm` builds a `mailto:` link client-side; nothing is submitted to or stored by this app.   |
+| Rule                        | Why                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------- |
+| No runtime-package imports  | Nothing here may reach `packages/core/agent`, `packages/core/runner`, or any other runtime package. |
+| No persistence, no auth     | No sign-in and no session.                                                                          |
+| No secrets                  | Everything in `config/` is public by construction and ships in the client bundle.                   |
+| Nitro is for rendering only | The only server routes are the ones `@nuxtjs/seo` generates (`/robots.txt`, sitemaps).              |
+| No contact form             | Contact goes through GitHub Discussions, Issues, and the security policy.                           |
 
 `@nuxt/content` keeps a local SQLite index of `content/` at build/dev time to serve queries — that
 is a build-time content cache, not application persistence: it holds no user data and no
@@ -36,9 +36,9 @@ app/
   pages/                      /, /pricing, /contact, /blog, /blog/[slug],
                                /legal/privacy, /legal/terms
 modules/
-  home/                       landing-page sections (Hero, Faq, PricingTable, ...) and composables
-    index.ts                  its own local Nuxt module, registering components/ and composables/
-  contact/                    the contact form (mailto-based — see Boundaries) and channel list
+  home/                       landing-page sections (Hero, Faq, PricingTable, ...)
+    index.ts                  its own local Nuxt module, registering components/
+  contact/                    the contact channel list
     index.ts                  local Nuxt module, registering components/
   blog/                       the post card rendered by the listing page
     index.ts                  local Nuxt module, registering components/
@@ -51,14 +51,13 @@ content/
 i18n/
   i18n.config.ts               vue-i18n composer options (locales themselves stay in nuxt.config.ts)
 config/
-  content.ts                   landing-page structure: cards, plans, prices, FAQ order
+  content.ts                   landing-page structure: cards, Plans, FAQ order
 content.config.ts              @nuxt/content collection definitions
 ```
 
 Copy for the app's _interface_ (nav labels, buttons, section headings) lives in `@code-zero/i18n`
 under `locales/<locale>/marketing.json`, so translators work from one place and Lunaria can report
-staleness. `config/content.ts` holds only what is not language — ordering, icons, prices, and link
-targets — and `test/unit/content.test.ts` asserts that the two agree for every shipped locale.
+staleness. `config/content.ts` holds only what is not language — ordering and icons — and `test/unit/content.test.ts` asserts that the two agree for every shipped locale.
 
 Copy for _long-form content_ (privacy policy, terms of service, blog posts — prose too long to live
 as a JSON string value) lives in `content/en/**` instead, with frontmatter (`title`, `description`,
@@ -67,22 +66,21 @@ and document-specific fields) declared in `content.config.ts`. It ships in Engli
 stays fully translated through `packages/i18n`. `test/unit/legal-content.test.ts` asserts the legal
 documents carry valid frontmatter.
 
-There is no `config/app.ts`: site identity (`app.config.ts`, `useAppConfig()`) and the two
-environment-derived URLs (read directly in `nuxt.config.ts`, each used exactly once) don't share
+There is no `config/app.ts`: site identity (`app.config.ts`, `useAppConfig()`) and the one
+environment-derived URL (read directly in `nuxt.config.ts`) don't share
 enough to justify a wrapper module, and `apps/web` already sets the precedent of using
 `appConfig` directly rather than inventing one.
 
 ## Environment
 
-| Variable                  | Default                 | Purpose                                                      |
-| ------------------------- | ----------------------- | ------------------------------------------------------------ |
-| `MARKETING_SITE_URL`      | `http://localhost:3001` | Public origin for canonical URLs, hreflang, and the sitemap. |
-| `MARKETING_DASHBOARD_URL` | `http://localhost:3000` | Where "Sign in" and the primary CTAs point.                  |
+| Variable             | Default                 | Purpose                                                      |
+| -------------------- | ----------------------- | ------------------------------------------------------------ |
+| `MARKETING_SITE_URL` | `http://localhost:3001` | Public origin for canonical URLs, hreflang, and the sitemap. |
 
 `MARKETING_SITE_URL` deliberately does **not** reuse `NUXT_PUBLIC_SITE_URL`: the dashboard already
 claims that name for its own custom-domain override, and a shared `.env` would otherwise point this
-site's canonical URLs at the dashboard's origin. Both are read at build time, so rebuild after
-changing them.
+site's canonical URLs at the dashboard's origin. It is read at build time, so rebuild after
+changing it.
 
 ## Commands
 
@@ -117,7 +115,7 @@ Two deliberate exclusions:
 
 ## Adding a landing-page section
 
-1. Add its id (and icon, price, or order) to `config/content.ts`.
+1. Add its id (and icon or order) to `config/content.ts`.
 2. Add the strings to `locales/en/marketing.json` **and** `locales/it/marketing.json` in
    `packages/i18n`, then run `aube run i18n:schema`.
 3. Add the component under `modules/home/components/` and render it from a page.
