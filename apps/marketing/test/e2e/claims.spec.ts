@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const VIEWPORTS = [
   { width: 1440, height: 900 },
@@ -118,4 +118,97 @@ test('shows no text of the panel under 14 px, and body text at 16 px', async ({ 
   );
 
   expect(small).toEqual([]);
+});
+
+/**
+ * Whether the focus outline is on top at each side of a tab or box. The outline spans 2 px to 4 px
+ * outside the element, so a strip from 1 px to 5 px out from the middle of a side must show `ink`.
+ */
+async function outlineSides(page: Page, target: Locator) {
+  await target.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const box = await target.boundingBox();
+  if (!box) throw new Error('The focused element has no box.');
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const strips = {
+    top: { x: middle.x, y: box.y - 5, width: 1, height: 4 },
+    bottom: { x: middle.x, y: box.y + box.height + 1, width: 1, height: 4 },
+    start: { x: box.x - 5, y: middle.y, width: 4, height: 1 },
+    // Near the top: beside the middle of the first tab the diff has a cited mark, also in `ink`.
+    end: { x: box.x + box.width + 1, y: box.y + 4, width: 4, height: 1 },
+  };
+  const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+  const sides: Record<string, boolean> = {};
+  for (const [side, clip] of Object.entries(strips)) {
+    const png = await page.screenshot({ clip, scale: 'css' });
+    sides[side] = await page.evaluate(
+      async ({ data, color }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('No 2d context.');
+        context.drawImage(image, 0, 0);
+        const seen = context.getImageData(0, 0, image.width, image.height).data;
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        const wanted = context.getImageData(0, 0, 1, 1).data;
+        for (let pixel = 0; pixel < seen.length; pixel += 4) {
+          const close = [0, 1, 2].every(
+            (channel) => Math.abs((seen[pixel + channel] ?? 0) - (wanted[channel] ?? 0)) < 40,
+          );
+          if (close) return true;
+        }
+        return false;
+      },
+      { data: png.toString('base64'), color: ink },
+    );
+  }
+  return sides;
+}
+
+const WHOLE = { top: true, bottom: true, start: true, end: true };
+
+test('shows the whole focus outline of each tab and of the code box', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await page.getByRole('tab').first().focus();
+  for (const index of [0, 1, 2]) {
+    const tab = page.getByRole('tab').nth(index);
+    if (index > 0) await page.keyboard.press('ArrowDown');
+    await expect(tab).toBeFocused();
+    expect(await outlineSides(page, tab), `tab ${index}`).toEqual(WHOLE);
+  }
+
+  await page.keyboard.press('Tab');
+  const code = panel(page).getByRole('region', { name: 'src/auth/session.ts' });
+  await expect(code).toBeFocused();
+  expect(await outlineSides(page, code), 'code box').toEqual(WHOLE);
+});
+
+test('runs the rows of the diff to both edges, on the light surface', async ({ page }) => {
+  await open(page);
+
+  const diff = await panel(page)
+    .locator('figure')
+    .evaluate((figure) => {
+      const outer = figure.getBoundingClientRect();
+      const region = figure.querySelector('[role="region"]');
+      if (!region) throw new Error('The diff has no code box.');
+      const row = figure.querySelector('[data-line]')?.getBoundingClientRect();
+      const code = getComputedStyle(region);
+      return {
+        gaps: [(row?.left ?? 0) - outer.left, outer.right - (row?.right ?? 0)],
+        surface: getComputedStyle(figure).backgroundColor,
+        selected: getComputedStyle(
+          document.querySelector('[role="tab"][aria-selected="true"]') ?? figure,
+        ).backgroundColor,
+        line: Number.parseFloat(code.lineHeight) / Number.parseFloat(code.fontSize),
+      };
+    });
+
+  // The figure's own start border is off in this panel, so only its end border may remain.
+  expect(Math.max(...diff.gaps)).toBeLessThanOrEqual(1);
+  expect(diff.surface).toBe(diff.selected);
+  expect(diff.line).toBeCloseTo(1.75, 2);
 });

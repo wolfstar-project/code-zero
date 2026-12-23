@@ -1,5 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
 import Claims from '~~/modules/home/components/Claims.vue';
 
 describe('MarketingClaims', () => {
@@ -42,4 +43,22 @@ describe('MarketingClaims', () => {
     expect(document.activeElement).toBe(tabs[to]?.element);
     wrapper.unmount();
   });
+
+  it.each(['altKey', 'ctrlKey', 'metaKey'])(
+    'leaves a key with %s to the browser',
+    async (modifier) => {
+      const wrapper = await mountSuspended(Claims);
+      const [first] = wrapper.findAll('[role="tab"]');
+      const event = new KeyboardEvent('keydown', {
+        key: 'End',
+        [modifier]: true,
+        cancelable: true,
+      });
+      first?.element.dispatchEvent(event);
+      await nextTick();
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(first?.attributes('aria-selected')).toBe('true');
+    },
+  );
 });

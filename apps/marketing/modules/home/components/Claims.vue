@@ -21,7 +21,7 @@
             :aria-selected="index === selected"
             :aria-controls="panelId(claim)"
             :tabindex="index === selected ? 0 : -1"
-            class="min-h-11 flex flex-1 cursor-pointer items-center border-0 border-t border-line border-solid py-3 pe-4 text-start text-base text-ink"
+            class="min-h-11 flex flex-1 cursor-pointer focus-visible:relative focus-visible:z-1 items-center border-0 border-t border-line border-solid py-3 pe-4 text-start text-base text-ink"
             :class="
               index === selected
                 ? 'border-s-3 border-s-ink bg-canvas ps-4 font-600'
@@ -106,6 +106,9 @@ const panelId = (claim: Claim) => `${id}-panel-${claim.id}`;
 
 // The WAI-ARIA tabs pattern with automatic activation: the arrow that moves focus also selects.
 function onKeydown(event: KeyboardEvent, from: number): void {
+  // Alt+Home or Control+End belongs to the browser.
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+
   const last = claims.length - 1;
   const moves: Record<string, number> = {
     ArrowDown: from === last ? 0 : from + 1,
