@@ -129,12 +129,14 @@
       "contact": {
         "title": "Contatti",
         "description": "Fai una domanda, segnala un bug o una vulnerabilità di Code Zero.",
-        "heading": "Parla con noi su GitHub",
-        "body": "Domande e bug sono pubblici. Le vulnerabilità no.",
+        "heading": "Parla con noi",
+        "body": "Le discussioni e le issue su GitHub sono pubbliche. Le email no.",
         "discussionsTitle": "Apri una discussione",
         "discussionsBody": "Domande, idee e ciò che ti servirebbe dal managed cloud.",
         "issuesTitle": "Apri una issue",
         "issuesBody": "Segnalazioni di bug e richieste di funzionalità.",
+        "emailTitle": "Manda una email",
+        "emailBody": "Scrivi a {email} se la tua domanda non deve essere pubblica.",
         "securityTitle": "Segnala una vulnerabilità",
         "securityBody": "Segui il processo di divulgazione coordinata invece di aprire una issue pubblica."
       },

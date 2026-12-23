@@ -409,6 +409,12 @@
                 "issuesBody": {
                   "type": "string"
                 },
+                "emailTitle": {
+                  "type": "string"
+                },
+                "emailBody": {
+                  "type": "string"
+                },
                 "securityTitle": {
                   "type": "string"
                 },

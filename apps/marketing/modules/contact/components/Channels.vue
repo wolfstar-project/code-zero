@@ -1,6 +1,7 @@
 <template>
-  <!-- Three routes out, no form and no address: this app owns no persistence and no mail
-       transport, so either one could only pretend to deliver something. -->
+  <!-- Four routes out, no form: this app owns no persistence and no mail transport, so a form
+       could only pretend to deliver something. The address is in the text for visitors without
+       a mail client. -->
   <ul class="m-0 mt-10 grid list-none gap-4 ps-0 sm:grid-cols-2">
     <li v-for="channel in channels" :key="channel.id" class="card">
       <span
@@ -14,13 +15,15 @@
           class="focus-ring transition hover:text-accent"
           :to="channel.href"
           external
-          target="_blank"
+          :target="channel.href.startsWith('mailto:') ? undefined : '_blank'"
           rel="noreferrer"
         >
           {{ $t(channel.titleKey) }}
         </NuxtLink>
       </h2>
-      <p class="m-0 mt-2 text-sm text-muted leading-relaxed">{{ $t(channel.bodyKey) }}</p>
+      <p class="m-0 mt-2 text-sm text-muted leading-relaxed">
+        {{ $t(channel.bodyKey, { email: site.email }) }}
+      </p>
     </li>
   </ul>
 </template>
@@ -40,6 +43,13 @@ const channels = [
     href: links.issues,
     titleKey: 'marketing.pages.contact.issuesTitle',
     bodyKey: 'marketing.pages.contact.issuesBody',
+  },
+  {
+    id: 'email',
+    icon: 'lucide:mail',
+    href: `mailto:${site.email}`,
+    titleKey: 'marketing.pages.contact.emailTitle',
+    bodyKey: 'marketing.pages.contact.emailBody',
   },
   {
     id: 'security',

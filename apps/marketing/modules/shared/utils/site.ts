@@ -12,6 +12,7 @@
  */
 export const site = {
   name: 'Code Zero',
+  email: 'hello@code-zero.dev',
 } as const;
 
 /** Off-site destinations rendered in the header, footer, and calls to action. */

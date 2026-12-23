@@ -129,12 +129,14 @@
       "contact": {
         "title": "Contact",
         "description": "Ask a question, report a bug or report a vulnerability in Code Zero.",
-        "heading": "Talk to us on GitHub",
-        "body": "Questions and bugs are public. Vulnerabilities are not.",
+        "heading": "Talk to us",
+        "body": "GitHub discussions and issues are public. Email is not.",
         "discussionsTitle": "Start a discussion",
         "discussionsBody": "Questions, ideas, and what you would need from the managed cloud.",
         "issuesTitle": "Open an issue",
         "issuesBody": "Bug reports and feature requests.",
+        "emailTitle": "Send an email",
+        "emailBody": "Write to {email} if your question should not be public.",
         "securityTitle": "Report a vulnerability",
         "securityBody": "Please follow the coordinated disclosure process instead of opening a public issue."
       },
