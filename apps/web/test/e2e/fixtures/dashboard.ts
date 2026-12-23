@@ -14,7 +14,8 @@ import type { Page, Route } from '@playwright/test';
 
 import type { DashboardCapabilities } from '../../../shared/types/capabilities.js';
 
-export type DashboardScenario = 'busy' | 'empty' | 'member';
+/** `new` is an Organization with no Task, seen by a `member`. */
+export type DashboardScenario = 'busy' | 'empty' | 'member' | 'new';
 
 /** The Task the Dashboard lists first in the `busy` and `member` scenarios. */
 export const BUSY_FIRST_ID = 'task-0001';
@@ -394,9 +395,14 @@ function finding(id: string, spec: TaskSpec): Finding {
   };
 }
 
+/** Whether a scenario is an Organization with no data yet. */
+function isEmpty(scenario: DashboardScenario): boolean {
+  return scenario === 'empty' || scenario === 'new';
+}
+
 /** The Dashboard overview of a scenario, with its counters as the API derives them. */
 function scenarioOverview(scenario: DashboardScenario, now: Date): DashboardOverview {
-  if (scenario === 'empty')
+  if (isEmpty(scenario))
     return { tasks: [], active: 0, queued: 0, awaitingApproval: 0, totalTokens: 0, costUsd: 0 };
   const tasks = buildTasks(now);
   const count = (status: DashboardTask['status']): number =>
@@ -567,10 +573,26 @@ function seededVisibleRepositories(): VisibleRepository[] {
   ];
 }
 
+/** What `organizationRepositories.select` stores: each ticked repository the Installation sees. */
+function selected(input: unknown): SelectedRepositoryView[] {
+  if (!isRecord(input) || typeof input.installationId !== 'string') return [];
+  const { installationId, repositories } = input;
+  if (!Array.isArray(repositories)) return [];
+  return seededVisibleRepositories()
+    .filter((repository) =>
+      repositories.some(
+        (ticked) => isRecord(ticked) && ticked.externalId === repository.externalId,
+      ),
+    )
+    .map(({ externalId, owner, name }) =>
+      chosen(`repo-${externalId}`, installationId, owner, name, 'observe'),
+    );
+}
+
 /** `audit.list` as the server answers it: the filters are exact, and one page holds every record. */
 function auditPage(scenario: DashboardScenario, input: unknown, now: Date): AuditLogPage {
   const { actor, action } = isRecord(input) ? input : {};
-  const events = (scenario === 'empty' ? [] : seededAuditEvents(now)).filter(
+  const events = (isEmpty(scenario) ? [] : seededAuditEvents(now)).filter(
     (event) =>
       (typeof actor !== 'string' || event.actor.id === actor) &&
       (typeof action !== 'string' || event.action === action),
@@ -591,7 +613,7 @@ function scenarioDetail(
   now: Date,
 ): TaskDetail | undefined {
   const task = buildTasks(now).find((candidate) => candidate.id === id);
-  if (scenario === 'empty' || task === undefined) return undefined;
+  if (isEmpty(scenario) || task === undefined) return undefined;
   const { result, ...summary } = task;
   const fileChanges = TASK_SPECS.at(Number(id.slice(-4)) - 1)?.changes ?? [];
   return {
@@ -734,7 +756,7 @@ export async function seedDashboard(
   others: readonly { id: string; role: string; name: string; email: string }[] = [],
 ): Promise<void> {
   const now = new Date();
-  const role = scenario === 'member' ? 'member' : 'owner';
+  const role = scenario === 'member' || scenario === 'new' ? 'member' : 'owner';
   const member = {
     id: MEMBER_ID,
     organizationId: ORGANIZATION.id,
@@ -756,8 +778,8 @@ export async function seedDashboard(
   ];
 
   // The Organization's chosen repositories, which `setMode` and `remove` change like the server.
-  let repositories = scenario === 'empty' ? [] : seededRepositories();
-  const manager = scenario !== 'member';
+  let repositories = isEmpty(scenario) ? [] : seededRepositories();
+  const manager = role !== 'member';
 
   await page.route('**/rpc/**', async (route) => {
     const procedure = new URL(route.request().url()).pathname
@@ -781,7 +803,7 @@ export async function seedDashboard(
       return rpc(route, id === undefined ? undefined : scenarioDetail(scenario, id, now));
     }
     if (procedure === 'installations.list')
-      return rpc(route, scenario === 'empty' ? [] : seededInstallations());
+      return rpc(route, isEmpty(scenario) ? [] : seededInstallations());
     if (procedure === 'organizationRepositories.list') return rpc(route, repositories);
     if (
       procedure.startsWith('installations.') ||
@@ -793,7 +815,11 @@ export async function seedDashboard(
       const id = isRecord(input) && typeof input.id === 'string' ? input.id : undefined;
       if (procedure === 'installations.repositories')
         return rpc(route, seededVisibleRepositories());
-      if (procedure === 'organizationRepositories.select') return rpc(route, []);
+      if (procedure === 'organizationRepositories.select') {
+        const added = selected(input);
+        repositories = [...repositories, ...added];
+        return rpc(route, added);
+      }
       if (procedure === 'organizationRepositories.remove') {
         repositories = repositories.filter((repository) => repository.id !== id);
         return rpc(route, { removed: true });

@@ -10,9 +10,12 @@ import { mockAuthSession, test } from './test-utils.js';
  * Screenshots for pull request evidence, written to `EVIDENCE_DIR` as `<route>-<width>.png`.
  *
  * Runs only when `EVIDENCE_DIR` is set. `EVIDENCE_ROUTES` is a comma list (default `/`) and
- * `EVIDENCE_SCENARIO` is `busy`, `empty` or `member` (default `busy`). `EVIDENCE_SCHEME=dark`
+ * `EVIDENCE_SCENARIO` is `busy`, `empty`, `member` or `new` (default `busy`). `EVIDENCE_SCHEME=dark`
  * captures the dark scheme and adds a `-dark` suffix to the file names. The files never belong in
  * the repository: point `EVIDENCE_DIR` at the session scratchpad.
+ *
+ * `EVIDENCE_ONBOARDING=1` captures `/` with the `organizations` project, for the checklist of a
+ * new Organization. `chosen` also answers one Installation and one chosen repository.
  *
  * `EVIDENCE_SETTINGS` picks the deployment settings view, `cloud` (default) or `self-hosted`.
  *
@@ -34,6 +37,30 @@ const ORGANIZATION_ROUTES: ReadonlySet<string> = new Set([
   '/organization/members',
   '/organization/installations',
 ]);
+const onboarding = process.env.EVIDENCE_ONBOARDING;
+/** An Organization that installed the GitHub App and chose one repository. */
+const CHOSEN_ANSWERS = {
+  'installations.list': [
+    {
+      id: 'inst-acme',
+      provider: 'github',
+      externalId: '100',
+      accountLogin: 'acme',
+      accountType: 'Organization',
+      suspended: false,
+    },
+  ],
+  'organizationRepositories.list': [
+    {
+      id: 'repo-api',
+      installationId: 'inst-acme',
+      provider: 'github',
+      owner: 'acme',
+      name: 'api',
+      mode: 'observe',
+    },
+  ],
+};
 const ORGANIZATIONS_PROJECT = 'organizations';
 /** Members beside the signed-in one, so the Members page shows each role. */
 const OTHER_MEMBERS = [
@@ -46,7 +73,7 @@ const routes = (process.env.EVIDENCE_ROUTES ?? '/')
   .split(',')
   .map((route) => route.trim())
   .filter((route) => route.length > 0);
-const scenarios: readonly DashboardScenario[] = ['busy', 'empty', 'member'];
+const scenarios: readonly DashboardScenario[] = ['busy', 'empty', 'member', 'new'];
 const requestedScenario = process.env.EVIDENCE_SCENARIO ?? 'busy';
 const scenario = scenarios.find((candidate) => candidate === requestedScenario);
 
@@ -74,7 +101,8 @@ test.describe('Evidence', () => {
   for (const route of routes) {
     for (const { width, height } of viewports) {
       test(`captures ${route} at ${width} x ${height}`, async ({ page, goto }, testInfo) => {
-        const needsOrganizations = ORGANIZATION_ROUTES.has(route);
+        const needsOrganizations =
+          ORGANIZATION_ROUTES.has(route) || (onboarding !== undefined && route === '/');
         test.skip(
           needsOrganizations !== (testInfo.project.name === ORGANIZATIONS_PROJECT),
           'Another project captures this route',
@@ -89,7 +117,12 @@ test.describe('Evidence', () => {
             `EVIDENCE_SETTINGS must be one of ${settingsScenarios.join(', ')}; got "${requestedSettings}"`,
           );
         await mockAuthSession(page, true);
-        await seedDashboard(page, scenario, {}, OTHER_MEMBERS);
+        await seedDashboard(
+          page,
+          scenario,
+          onboarding === 'chosen' ? CHOSEN_ANSWERS : {},
+          OTHER_MEMBERS,
+        );
         await seedSettings(page, settings);
         await page.setViewportSize({ width, height });
         // Reduced motion, so a screenshot never catches a menu or a drawer mid fade.

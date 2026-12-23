@@ -211,8 +211,8 @@ export function useOrganizations() {
 
   async function setActive(organizationId: string) {
     const previous = activeOrganization.value?.id;
-    // Only a switch away from an Organization drops state: the first activation of a session has
-    // no previous rows, and a reset would drop the overview that just loaded.
+    // Only a switch away from an Organization drops the Members and the role: the first
+    // activation of a session holds none.
     const switching = previous !== undefined && previous !== organizationId;
     const switched = await run(async (authClient) => {
       const { data, error: apiError } = await authClient.organization.setActive({ organizationId });
@@ -230,13 +230,15 @@ export function useOrganizations() {
       }
       return true;
     });
+    // The first activation resets too: the reads before it ran in no Organization, and the empty
+    // overview they answered is not this Organization's.
     // `resetQueries` rather than `invalidateQueries`: invalidation keeps the previous
     // Organization's rows on screen until the refetch answers, and the stream re-scopes only on
     // its next push. A reset drops them at once.
     // The settings read stays. A page starts it for the new Organization before this line runs,
     // and a reset would cancel it with nothing to ask again. Its key names the Organization and
     // no answered read is served from the cache, so it holds no previous row to drop.
-    if (switched && switching) {
+    if (switched && previous !== organizationId) {
       await queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'settings' });
     }
     await Promise.all([refreshMembers(), refreshActiveMember()]);

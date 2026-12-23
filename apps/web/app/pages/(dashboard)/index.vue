@@ -4,7 +4,7 @@
     <InboxHeaderFacts :overview="overview" />
     <CzButton
       class="max-sm:h-11 max-sm:w-11 max-sm:px-0"
-      variant="primary"
+      :variant="setupAction ? 'secondary' : 'primary'"
       aria-haspopup="dialog"
       @click="newTaskOpen = true"
     >
@@ -39,6 +39,33 @@
     <TaskInspector v-if="!compact" :task-id="selectedId" />
   </div>
 
+  <div v-else-if="setup._tag !== 'None'" class="flex flex-col gap-4 p-4 sm:gap-6 sm:p-6">
+    <template v-if="setup._tag === 'Shown'">
+      <InboxChecklist
+        :key="organizationId"
+        :state="setup.state"
+        :organization-id="organizationId ?? ''"
+        :organization-name="activeOrganization?.name ?? ''"
+        :suspended="setup.suspended"
+        @choose="openChooser"
+      />
+      <TaskTable
+        ref="taskTable"
+        :tasks="recent"
+        :label="$t('dashboard.queue.title')"
+        :empty-label="$t('dashboard.queue.none')"
+      />
+    </template>
+    <AppListStatus
+      v-else
+      :pending="setup._tag === 'Pending'"
+      :failed="setup._tag === 'Failed'"
+      :pending-label="$t('dashboard.onboarding.loading')"
+      :failed-label="$t('dashboard.onboarding.loadFailed')"
+      @retry="setup._tag === 'Failed' && setup.retry()"
+    />
+  </div>
+
   <div v-else class="p-4 sm:p-6">
     <CzEmptyState
       :title="$t('dashboard.queue.emptyTitle')"
@@ -55,6 +82,14 @@
     <TaskInspector :task-id="selectedId" in-dialog />
   </CzScreenOverlay>
 
+  <RepositoriesChooser
+    v-if="organizationId !== undefined"
+    :key="organizationId"
+    v-model:open="chooserOpen"
+    :organization-id="organizationId"
+    :installation-id="chooserTarget"
+  />
+
   <NewTaskDialog
     v-model:open="newTaskOpen"
     :pending="createPending"
@@ -68,6 +103,8 @@ import { useHotkeys } from '@tanstack/vue-hotkeys';
 import { useMediaQuery } from '@vueuse/core';
 import type { NewTaskRequest } from '~~/modules/dashboard/components/NewTaskForm.vue';
 import { inboxTasks, recentTasks } from '~~/modules/dashboard/utils/task-view';
+import { useInboxOnboarding } from '~~/modules/onboarding/composables/useInboxOnboarding';
+import { installedId } from '~~/modules/onboarding/utils/callback';
 
 import { endsChord, useShortcutsDialog } from '../../../modules/shared/composables/useAppShortcuts';
 
@@ -76,7 +113,58 @@ const RECENT_LIMIT = 20;
 
 const { $orpc } = useNuxtApp();
 const { t } = useI18n();
-const { overview, live, refresh } = useDashboardOverview();
+// Before the other reads: the template needs the capabilities to choose what an empty Inbox shows.
+const capabilities = await useAuthCapabilities();
+const { overview, loaded, live, refresh } = useDashboardOverview();
+const { activeOrganization } = useOrganizations();
+const member = useActiveMember();
+
+/** Installations need an Organization to belong to, so both capabilities must be on. */
+const serviceOn = computed(
+  () => capabilities.value.installations && capabilities.value.organizations,
+);
+const organizationId = computed(() => (serviceOn.value ? activeOrganization.value?.id : undefined));
+const setup = useInboxOnboarding({
+  tasks: () => (loaded.value ? overview.value.tasks.length : undefined),
+  serviceOn,
+  organizationId,
+});
+/** The checklist holds the page's one primary action while it offers one. */
+const setupAction = computed(
+  () =>
+    setup.value._tag === 'Shown' &&
+    setup.value.state._tag === 'Checklist' &&
+    !setup.value.state.readOnly &&
+    setup.value.state.done < 2,
+);
+
+// The install callback names the new Installation in the address. The chooser opens for it once,
+// and only when it is one of this Organization's: the address bar is untrusted.
+const route = useRoute();
+const router = useRouter();
+const installed = computed(() => installedId(route.query));
+const installations = useInstallations(organizationId, () => installed.value !== undefined);
+const chooserOpen = ref(false);
+const chooserTarget = ref<string>();
+
+function openChooser(): void {
+  chooserTarget.value = undefined;
+  chooserOpen.value = true;
+}
+
+watch(
+  () =>
+    member.value.manages &&
+    installations.data.value?.find((item) => item.id === installed.value && !item.suspended)?.id,
+  (id) => {
+    if (typeof id !== 'string') return;
+    chooserTarget.value = id;
+    chooserOpen.value = true;
+    // A reload or a way back must not open it again.
+    void router.replace({ query: { ...route.query, installation: undefined } });
+  },
+  { immediate: true },
+);
 
 const recent = computed(() => recentTasks(overview.value.tasks, RECENT_LIMIT));
 

@@ -36,6 +36,11 @@ export function afterInstallPath(installation: { id: string }): string {
   return `/?installation=${encodeURIComponent(installation.id)}`;
 }
 
+/** The Installation the address names after an install, to match against the Organization's. */
+export function installedId(query: Readonly<Record<string, unknown>>): string | undefined {
+  return single(query.installation);
+}
+
 /** The copy key for a failed `installations.complete`. Only the code decides; the message never shows. */
 export type CallbackErrorKey = 'forbidden' | 'conflict' | 'unreachable' | 'unavailable' | 'generic';
 

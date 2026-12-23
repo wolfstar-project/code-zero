@@ -66,14 +66,14 @@ describe('useOrganizations', () => {
     getActiveMember.mockReset().mockResolvedValue({ data: { role: 'owner' } });
   });
 
-  it('keeps the overview it already loaded when the first Organization becomes active', async () => {
+  it('drops the overview read in no Organization when the first one becomes active', async () => {
     const { organizations, queryClient } = await mountHost();
 
     await organizations.refresh();
 
     expect(setActive).toHaveBeenCalledWith({ organizationId: ACME.id });
     expect(organizations.activeOrganization.value?.id).toBe(ACME.id);
-    expect(queryClient.getQueryData(OVERVIEW_KEY)).toEqual(OVERVIEW);
+    expect(queryClient.getQueryData(OVERVIEW_KEY)).toBeUndefined();
   });
 
   it("keeps the session's active Organization after a reload instead of picking the first", async () => {
