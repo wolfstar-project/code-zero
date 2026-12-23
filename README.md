@@ -123,7 +123,7 @@ zero review --proactive
 
 Set `OPENAI_API_KEY` in `~/code-zero/.env` before the first review. The alias lives in the current shell. To keep it, add the `cz` and `alias` lines to your shell profile.
 
-`zero review --proactive` reads the changes you have not committed yet. It writes nothing. The model provider receives the diff and the list of tracked files. To use another model provider, set `model.provider` and `model.name` in that repository's `.code-zero.yml`, and put the key of that provider in `~/code-zero/.env`.
+`zero review --proactive` reads the changes you have not committed yet. It writes nothing. The model provider receives the diff and the list of tracked files. To use another model provider, set `model.provider` and `model.name` in that repository's `.code-zero.yml`. If that provider needs a key, put it in `~/code-zero/.env`.
 
 The dashboard needs Postgres. It stores accounts, sessions, and the repositories a task may
 target, so point `DATABASE_URL` in `apps/web/.env` at a database and apply the schema before
