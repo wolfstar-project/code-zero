@@ -15,6 +15,7 @@ Recovered on 2026-12-01 from the locale files, the oRPC router, the CLI, the dat
 | needs you      | Label of the stored state `needs-human`          | `i18n`               | One value of the Task status        | "needs you"    |
 | Approval       | `approvals.decide`, `ApprovalDecision`           | `api`                | Task 1:1 Approval                   | "decision"     |
 | Finding        | `Finding`, `ModelFinding`                        | `core/shared`        | Task 1:N Finding                    | "finding"      |
+| Verdict        | `Verdict`                                        | `core/shared`        | Finding 1:1 Verdict                 | "verdict"      |
 | Check          | `CheckResult`, `CheckKind`                       | `core/shared`        | Task 1:N Check                      | "check"        |
 | Evidence       | `EvidenceBundle`                                 | `core/shared`        | Task 1:1 Evidence, holds the Checks | "evidence"     |
 | Mode           | `RunMode`, `repository.mode`                     | `core/shared`        | One per Repository and per Task     | "mode"         |
@@ -32,7 +33,7 @@ Recovered on 2026-12-01 from the locale files, the oRPC router, the CLI, the dat
 | Model provider | `ModelProvider`, `ModelProviderKind`             | `core/models`        | Task N:1 Model provider             | "provider"     |
 | Dashboard      | `apps/web`                                       | `apps/web`           | Hosts the API of the control plane  | "dashboard"    |
 | Audit log      | `audit` router, `/audit-logs`                    | `api`                | Organization 1:N entry              | "audit log"    |
-| Plan           | Community, Team, Enterprise                      | `apps/marketing`     | Organization N:1 Plan               | "plan"         |
+| Plan           | Community                                        | `apps/marketing`     | Organization N:1 Plan               | "plan"         |
 | Edition        | `Edition`: `self-hosted`, `cloud`                | `core/config`        | One per deployment                  | "edition"      |
 
 Collisions
@@ -41,7 +42,6 @@ Collisions
   write the qualifier.
 - "task" and "run": one concept under two words on the same screens. Resolved below: Task.
 - "plan": the commercial Plan and the agent's plan for a Task (`TaskResult.plan`).
-- "team": the Team Plan and the Better Auth team (`team_id`).
 - "issue": a GitHub issue that triggers a Task, and a settings validation error.
 
 ## Terms
@@ -85,6 +85,15 @@ Collisions
 **Never:** issue, problem (as the name of the concept), defect, bug, alert.
 **Casing:** `Finding` in headings, `finding` elsewhere.
 **Note:** "problem" stays as an everyday word in the tagline.
+
+### Verdict
+
+**Is:** the judgement of the agent on one finding: `accepted`, `rejected` or `inconclusive`.
+**Use for:** the `Verdict` type, the `verdict` field, the Task page and the marketing example.
+**Never:** score, result, approval.
+**Casing:** `Verdict` for the type, `verdict` in prose. Values are lowercase and never translated.
+**Note:** the agent gives it. A Member who clicks `Approve` or `Reject` records an Approval, which
+is a decision on a Task and not a Verdict.
 
 ### Check
 
@@ -211,7 +220,7 @@ and `trigger` (`ReviewTrigger`) says what started the Task, not what it works on
 
 ### Plan
 
-**Is:** the commercial offer an Organization is on: Community, Team or Enterprise.
+**Is:** the commercial offer an Organization is on. Community is the only Plan today.
 **Never:** tier, package, subscription (for the offer itself).
 **Casing:** `Plan`, `plan`. Plan names are capitalised.
 
@@ -256,18 +265,15 @@ Naming calls this file does not settle. Resolve one, fold the answer in, delete 
    error ("every issue below", `IssueList.vue`).
    - Call the settings errors "problems". `Problems.vue` already exists beside `IssueList.vue`.
    - Keep both and accept the overlap.
-4. **"team" has two meanings.**
-   The Team Plan and the Better Auth team (`team_id` in the enrollment tables). The second is not
+4. **No Team Plan exists.**
+   "team" now means only the Better Auth team (`team_id` in the enrollment tables), which is not
    on a customer surface today.
 5. **The metric `awaitingApproval`.**
    The API field is published under this name. The label becomes "needs you". Decide whether the
    field keeps its name.
-6. **Marketing says "Observe, fix, and verify modes".**
-   The Modes are `observe`, `suggest`, `fix` and `autonomous`. `verify` is a step, not a Mode. The
-   marketing redesign must correct the sentence.
-7. **Two invitation tables.**
+6. **Two invitation tables.**
    `invitation` (Better Auth) and `invite` (enrollment). One customer word covers both today.
    Confirm that customers never need to tell them apart.
-8. **The cardinalities in the map are not all verified.**
-   Rows for Evidence, Lease, Sandbox, Approval and Plan were read from type names, not from an
+7. **The cardinalities in the map are not all verified.**
+   Rows for Evidence, Lease, Sandbox, Approval, Verdict and Plan were read from type names, not from an
    enforced constraint. Check each against the schema and mark the enforced ones.

@@ -7,8 +7,7 @@ const post = {
   title: 'Observe mode first, always',
   description: 'Why every run starts read-only.',
   date: '2026-08-06',
-  author: 'Amelia Ortiz',
-  authorInitials: 'AO',
+  author: 'Code Zero contributors',
   tag: 'safety',
 };
 
@@ -20,7 +19,14 @@ describe('BlogPostCard', () => {
     expect(wrapper.text()).toContain(post.description);
     expect(wrapper.text()).toContain(post.tag);
     expect(wrapper.text()).toContain(post.author);
-    expect(wrapper.text()).toContain(post.authorInitials);
+  });
+
+  it('shows the byline as text, with no initials', async () => {
+    const withInitials = { ...post, authorInitials: 'CZ' };
+    const wrapper = await mountSuspended(PostCard, { props: { post: withInitials } });
+
+    expect(wrapper.text()).toContain('Code Zero contributors');
+    expect(wrapper.text()).not.toContain('CZ');
   });
 
   it('links the title and the "read more" affordance to the post path', async () => {

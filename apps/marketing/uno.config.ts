@@ -8,7 +8,6 @@ export default defineCodeZeroUno({
   shortcuts: [
     ['shell', 'mx-auto w-full max-w-6xl px-5 sm:px-8'],
     ['section-y', 'py-16 sm:py-24'],
-    ['card', 'panel p-6 transition hover:border-muted'],
     ['eyebrow', 'text-base text-muted font-650'],
     ['lede', 'text-base text-muted leading-relaxed sm:text-lg'],
     [

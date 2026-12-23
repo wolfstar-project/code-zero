@@ -1,30 +1,26 @@
 <template>
-  <li class="card flex flex-col">
-    <p class="m-0 flex items-center gap-3 text-xs text-muted">
+  <li class="border-b border-line py-8">
+    <p class="m-0 flex flex-wrap items-center gap-x-3 text-muted">
       <time :datetime="post.date">{{ formattedDate }}</time>
-      <span class="rounded-md border border-line px-2 py-0.5 text-xs text-muted font-650">
-        {{ post.tag }}
-      </span>
+      <span>{{ post.tag }}</span>
     </p>
 
-    <h2 class="m-0 mt-3 text-base font-700">
+    <h2 class="m-0 mt-2 text-xl font-700 tracking-tight">
       <NuxtLink class="transition hover:text-link" :to="postPath">
         {{ post.title }}
       </NuxtLink>
     </h2>
 
-    <p class="m-0 mt-2 flex-1 text-sm text-muted leading-relaxed">{{ post.description }}</p>
+    <p class="m-0 mt-2 max-w-2xl text-muted leading-relaxed">{{ post.description }}</p>
 
-    <div class="mt-6 flex items-center gap-3">
-      <span
-        class="h-8 w-8 grid shrink-0 place-items-center rounded-full border border-line bg-raised mono text-muted"
-        aria-hidden="true"
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-x-4">
+      <span>{{ post.author }}</span>
+      <NuxtLink
+        class="min-h-11 inline-flex items-center gap-1 text-link font-650 underline underline-offset-2"
+        :to="postPath"
       >
-        {{ post.authorInitials }}
-      </span>
-      <span class="min-w-0 truncate text-sm font-650">{{ post.author }}</span>
-      <NuxtLink class="ms-auto shrink-0 text-xs text-link font-650" :to="postPath">
-        {{ $t('marketing.pages.blog.readMore') }} →
+        {{ $t('marketing.pages.blog.readMore') }}
+        <span aria-hidden="true">→</span>
       </NuxtLink>
     </div>
   </li>
@@ -40,7 +36,6 @@ const { post } = defineProps<{
     description: string;
     date: string;
     author: string;
-    authorInitials: string;
     tag: string;
   };
 }>();

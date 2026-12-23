@@ -13,15 +13,13 @@ const legalSchema = z.object({
 
 /**
  * Frontmatter every blog post declares. `date` is the publication date (ISO 8601) the listing
- * sorts by; `tag` is a single lowercase category the listing can filter on; `authorInitials`
- * feeds the initials-tile avatar — this site ships no portrait images.
+ * sorts by; `tag` is a single lowercase category the listing can filter on.
  */
 const blogSchema = z.object({
   title: z.string(),
   description: z.string(),
   date: z.string(),
   author: z.string(),
-  authorInitials: z.string(),
   tag: z.string(),
 });
 

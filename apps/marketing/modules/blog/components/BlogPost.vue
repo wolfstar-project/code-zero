@@ -1,30 +1,22 @@
 <template>
   <article class="section-y">
-    <div class="shell max-w-3xl">
-      <div v-if="$slots.before" class="mb-6">
-        <slot name="before" />
-      </div>
+    <div class="shell grid gap-10 lg:grid-cols-[1fr_2fr] lg:items-start lg:gap-12">
+      <header class="min-w-0 max-w-2xl">
+        <div v-if="$slots.before" class="mb-4">
+          <slot name="before" />
+        </div>
 
-      <p class="m-0 flex items-center gap-3 text-xs text-muted">
-        <time :datetime="post.date">{{ formattedDate }}</time>
-        <span class="rounded-md border border-line px-2 py-0.5 text-xs text-muted font-650">
-          {{ post.tag }}
-        </span>
-      </p>
+        <p class="m-0 flex flex-wrap items-center gap-x-3 text-muted">
+          <time :datetime="post.date">{{ formattedDate }}</time>
+          <span>{{ post.tag }}</span>
+        </p>
 
-      <h1 class="m-0 mt-3 text-headline font-700 tracking-tight">{{ post.title }}</h1>
+        <h1 class="m-0 mt-3 text-headline font-700 tracking-tight">{{ post.title }}</h1>
 
-      <div class="mt-6 flex items-center gap-3">
-        <span
-          class="h-9 w-9 grid shrink-0 place-items-center rounded-full border border-line bg-raised mono text-muted"
-          aria-hidden="true"
-        >
-          {{ post.authorInitials }}
-        </span>
-        <span class="text-sm font-650">{{ post.author }}</span>
-      </div>
+        <p class="m-0 mt-4">{{ post.author }}</p>
+      </header>
 
-      <div class="prose mt-8 max-w-none text-sm text-muted leading-relaxed">
+      <div class="prose min-w-0 max-w-2xl border-t border-line pt-6 leading-relaxed">
         <ContentRenderer :value="post" />
       </div>
     </div>
@@ -38,7 +30,6 @@ const { post } = defineProps<{
     description: string;
     date: string;
     author: string;
-    authorInitials: string;
     tag: string;
   };
 }>();

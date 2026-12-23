@@ -1,15 +1,13 @@
 <template>
-  <li class="card">
-    <div class="flex flex-wrap items-center gap-3">
-      <span class="rounded-md border border-line px-2 py-0.5 font-mono text-xs text-ink">
-        {{ entry.version }}
-      </span>
-      <time :datetime="entry.date" class="text-xs text-muted">{{ formattedDate }}</time>
-    </div>
+  <li class="border-b border-line py-8">
+    <p class="m-0 flex flex-wrap items-center gap-x-3 text-muted">
+      <span class="font-mono text-ink">{{ entry.version }}</span>
+      <time :datetime="entry.date">{{ formattedDate }}</time>
+    </p>
 
-    <h2 class="m-0 mt-3 text-lg font-700 tracking-tight">{{ entry.title }}</h2>
+    <h2 class="m-0 mt-2 text-xl font-700 tracking-tight">{{ entry.title }}</h2>
 
-    <div class="prose mt-4 max-w-none text-sm text-muted leading-relaxed">
+    <div class="prose mt-3 max-w-2xl leading-relaxed">
       <ContentRenderer :value="entry" />
     </div>
   </li>

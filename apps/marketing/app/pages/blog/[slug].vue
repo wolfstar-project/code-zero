@@ -1,7 +1,10 @@
 <template>
   <BlogPost v-if="post" :post="post">
     <template #before>
-      <NuxtLink class="text-xs text-link font-650" :to="localePath({ path: '/blog' })">
+      <NuxtLink
+        class="min-h-11 inline-flex items-center text-link font-650"
+        :to="localePath({ path: '/blog' })"
+      >
         ← {{ $t('marketing.pages.blog.backToBlog') }}
       </NuxtLink>
     </template>

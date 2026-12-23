@@ -1,25 +1,35 @@
 <template>
-  <section class="panel w-full max-w-md p-8" aria-labelledby="error-page-title">
-    <p class="m-0 mono text-muted">
-      <span class="sr-only">{{ t('common.error') }}&nbsp;</span>{{ status }}
-    </p>
-    <h1 id="error-page-title" class="m-0 mt-2 text-xl font-700 tracking-tight">{{ title }}</h1>
-    <p class="mb-8 mt-2 text-sm text-muted leading-relaxed">{{ description }}</p>
+  <section
+    class="shell grid gap-6 lg:grid-cols-[1fr_2fr] lg:items-start lg:gap-12"
+    aria-labelledby="error-page-title"
+  >
+    <div class="min-w-0 border-t border-line pt-6">
+      <p class="m-0 font-mono text-muted">
+        <span class="sr-only">{{ t('common.error') }}&nbsp;</span>{{ status }}
+      </p>
+      <h1 id="error-page-title" class="m-0 mt-2 text-headline font-700 tracking-tight">
+        {{ title }}
+      </h1>
+    </div>
 
-    <p
-      v-if="detail"
-      class="mb-8 mono break-all rounded-md border border-line bg-raised p-3 text-muted"
-    >
-      {{ detail }}
-    </p>
+    <div class="min-w-0 max-w-2xl lg:border-t lg:border-line lg:pt-6">
+      <p class="m-0 text-muted leading-relaxed">{{ description }}</p>
 
-    <div class="flex flex-wrap gap-3">
-      <button v-if="!isNotFound" class="btn btn-primary" type="button" @click="retry">
-        {{ t('common.retry') }}
-      </button>
-      <button class="btn btn-subtle" type="button" @click="goHome">
-        {{ t('errors.back_to_home') }}
-      </button>
+      <p
+        v-if="detail"
+        class="m-0 mt-4 break-all border-s-2 border-line-strong ps-3 font-mono text-muted"
+      >
+        <code>{{ detail }}</code>
+      </p>
+
+      <div class="mt-6 flex flex-wrap gap-3">
+        <button v-if="!isNotFound" class="btn btn-primary" type="button" @click="retry">
+          {{ t('common.retry') }}
+        </button>
+        <button class="btn btn-subtle" type="button" @click="goHome">
+          {{ t('errors.back_to_home') }}
+        </button>
+      </div>
     </div>
   </section>
 </template>

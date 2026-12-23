@@ -3,7 +3,6 @@ title: 'Observe mode first, always'
 description: 'Why every Code Zero run starts read-only, and why promoting to fix mode is a decision you make in policy, not in a prompt.'
 date: '2026-08-06'
 author: 'Code Zero contributors'
-authorInitials: 'CZ'
 tag: 'safety'
 ---
 
