@@ -546,6 +546,24 @@
             }
           },
           "additionalProperties": false
+        },
+        "shareImage": {
+          "type": "object",
+          "properties": {
+            "alt": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "nuxtSiteConfig": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
         }
       },
       "additionalProperties": false

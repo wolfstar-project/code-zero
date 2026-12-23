@@ -108,10 +108,9 @@ Two deliberate exclusions:
   `app/pages/legal/*.vue` at the same time; the sitemap picks the routes up automatically either way,
   since they are ordinary prerendered pages.
 - **`nuxt-og-image` is disabled.** It resolves fonts over the network at build time, which a build
-  that must succeed offline cannot depend on, so the site ships one static card at
-  `public/og-image.svg`. Most social platforms only rasterise PNG, so a deployment that cares about
-  link previews should export that SVG to `public/og-image.png`, point `ogImage` in `app/app.vue`
-  at it, or re-enable the module in `nuxt.config.ts` if its build has network access.
+  that must succeed offline cannot depend on. The site ships one committed image at
+  `public/og-image.png`. Run `aube --filter @code-zero/marketing run share-image` after a change to
+  the headline, the accepted claim, the logo or the tokens.
 
 ## Adding a landing-page section
 

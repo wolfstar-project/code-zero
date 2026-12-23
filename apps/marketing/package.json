@@ -10,6 +10,7 @@
     "lint": "oxlint --config ../../tooling/oxc/apps.oxlintrc.json --type-aware --type-check --ignore-pattern \"test/nuxt/components/**\" app config scripts test",
     "lint:fix": "oxlint --fix --config ../../tooling/oxc/apps.oxlintrc.json --type-aware --type-check --ignore-pattern \"test/nuxt/components/**\" app config scripts test",
     "preview": "nuxt preview",
+    "share-image": "node scripts/render-share-image.ts",
     "pretest": "nuxt prepare",
     "test": "vitest run",
     "test:e2e": "playwright test",

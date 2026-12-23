@@ -110,8 +110,9 @@ export default defineNuxtConfig({
     // Mirrors `app.config.ts`'s `site.name`: that file is runtime-only (`useAppConfig()`), while
     // `@nuxtjs/seo` needs a literal value here at build time, so the two cannot share one source.
     name: 'Code Zero',
+    // A fallback: each locale sets `nuxtSiteConfig.description` in `marketing.json`.
     description:
-      'The open-source autonomous engineer that finds, fixes, and verifies problems in pull requests.',
+      'Code Zero is the open-source autonomous engineer you run yourself. It tests each finding against your repository, and it starts in observe, which never writes to your files.',
     // This is a prerendered site with no incoming request to auto-detect an origin from, so
     // unlike the dashboard's NUXT_PUBLIC_SITE_URL (optional there), this has to be set for a
     // production build — see .env.example.
@@ -148,10 +149,8 @@ export default defineNuxtConfig({
     sources: [],
   },
 
-  // `nuxt-og-image` renders per-page social cards, but it resolves its fonts over the network at
-  // build time, which a build that must succeed offline and byte-for-byte cannot depend on. The
-  // site ships one static card instead (`public/og-image.svg`, referenced from `app/app.vue`);
-  // see this app's README for swapping in a rasterised PNG or turning generation back on.
+  // `nuxt-og-image` resolves its fonts over the network at build time, and this build must succeed
+  // offline. The site ships one committed image instead: `public/og-image.png`.
   ogImage: { enabled: false },
 
   pwa: {
@@ -172,7 +171,7 @@ export default defineNuxtConfig({
       name: 'Code Zero',
       short_name: 'Code Zero',
       description:
-        'The open-source autonomous engineer that finds, fixes, and verifies problems in pull requests.',
+        'Code Zero is the open-source autonomous engineer you run yourself. It tests each finding against your repository, and it starts in observe, which never writes to your files.',
       // Light `ink` and light `canvas` from packages/ui/tokens.css, as hex: a manifest takes one
       // value per field, and the icons are an ink tile.
       theme_color: '#16171a',
