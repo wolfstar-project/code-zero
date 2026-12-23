@@ -9,10 +9,16 @@
           <p class="m-0 mt-4 max-w-xl lede">{{ $t('marketing.cta.subtitle') }}</p>
         </div>
         <div class="flex flex-col gap-3 sm:flex-row lg:flex-col">
-          <a class="btn btn-accent h-11 text-base" :href="dashboardUrl">
+          <NuxtLink
+            class="btn btn-accent h-11 text-base"
+            :to="links.installation"
+            external
+            target="_blank"
+            rel="noreferrer"
+          >
             {{ $t('marketing.cta.primary') }}
             <Icon aria-hidden="true" class="h-4 w-4 rtl:scale-x-[-1]" name="lucide:arrow-right" />
-          </a>
+          </NuxtLink>
           <NuxtLink class="btn btn-subtle h-11 text-base" :to="localePath({ path: '/contact' })">
             {{ $t('marketing.cta.secondary') }}
           </NuxtLink>
@@ -24,5 +30,4 @@
 
 <script setup lang="ts">
 const localePath = useLocalePath();
-const dashboardUrl = useRuntimeConfig().public.dashboardUrl;
 </script>

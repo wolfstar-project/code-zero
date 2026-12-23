@@ -9,7 +9,13 @@
         <p class="m-0 mt-6 max-w-xl lede">{{ $t('marketing.hero.subtitle') }}</p>
 
         <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <NuxtLink class="btn btn-accent h-11 text-base" :to="localePath({ path: '/pricing' })">
+          <NuxtLink
+            class="btn btn-accent h-11 text-base"
+            :to="links.installation"
+            external
+            target="_blank"
+            rel="noreferrer"
+          >
             {{ $t('marketing.hero.primaryCta') }}
             <Icon aria-hidden="true" class="h-4 w-4 rtl:scale-x-[-1]" name="lucide:arrow-right" />
           </NuxtLink>
@@ -61,8 +67,6 @@
 </template>
 
 <script setup lang="ts">
-const localePath = useLocalePath();
-
 // Static sample output, not a live run: the marketing site holds no credentials and never calls
 // the runtime. Kept verbatim rather than translated because it is program output, not prose.
 const transcript = `| Property | Value |

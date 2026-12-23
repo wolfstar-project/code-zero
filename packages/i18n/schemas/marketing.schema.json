@@ -31,7 +31,7 @@
             "contact": {
               "type": "string"
             },
-            "signIn": {
+            "github": {
               "type": "string"
             },
             "openMenu": {
@@ -142,18 +142,6 @@
                   },
                   "additionalProperties": false
                 },
-                "sandbox": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
                 "policy": {
                   "type": "object",
                   "properties": {
@@ -181,30 +169,6 @@
             "subtitle": {
               "type": "string"
             },
-            "intervalLabel": {
-              "type": "string"
-            },
-            "monthly": {
-              "type": "string"
-            },
-            "yearly": {
-              "type": "string"
-            },
-            "yearlyHint": {
-              "type": "string"
-            },
-            "perMonth": {
-              "type": "string"
-            },
-            "perYear": {
-              "type": "string"
-            },
-            "recommended": {
-              "type": "string"
-            },
-            "custom": {
-              "type": "string"
-            },
             "plans": {
               "type": "object",
               "properties": {
@@ -217,6 +181,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "price": {
+                      "type": "string"
+                    },
                     "cta": {
                       "type": "string"
                     },
@@ -240,78 +207,24 @@
                     }
                   },
                   "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "managedCloud": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
                 },
-                "team": {
-                  "type": "object",
-                  "properties": {
-                    "name": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    },
-                    "cta": {
-                      "type": "string"
-                    },
-                    "features": {
-                      "type": "object",
-                      "properties": {
-                        "one": {
-                          "type": "string"
-                        },
-                        "two": {
-                          "type": "string"
-                        },
-                        "three": {
-                          "type": "string"
-                        },
-                        "four": {
-                          "type": "string"
-                        },
-                        "five": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
+                "status": {
+                  "type": "string"
                 },
-                "enterprise": {
-                  "type": "object",
-                  "properties": {
-                    "name": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    },
-                    "cta": {
-                      "type": "string"
-                    },
-                    "features": {
-                      "type": "object",
-                      "properties": {
-                        "one": {
-                          "type": "string"
-                        },
-                        "two": {
-                          "type": "string"
-                        },
-                        "three": {
-                          "type": "string"
-                        },
-                        "four": {
-                          "type": "string"
-                        },
-                        "five": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  },
-                  "additionalProperties": false
+                "body": {
+                  "type": "string"
+                },
+                "cta": {
+                  "type": "string"
                 }
               },
               "additionalProperties": false
@@ -368,18 +281,6 @@
                   "additionalProperties": false
                 },
                 "secrets": {
-                  "type": "object",
-                  "properties": {
-                    "question": {
-                      "type": "string"
-                    },
-                    "answer": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "cancel": {
                   "type": "object",
                   "properties": {
                     "question": {
@@ -496,52 +397,16 @@
                 "body": {
                   "type": "string"
                 },
-                "form": {
-                  "type": "object",
-                  "properties": {
-                    "nameLabel": {
-                      "type": "string"
-                    },
-                    "namePlaceholder": {
-                      "type": "string"
-                    },
-                    "emailLabel": {
-                      "type": "string"
-                    },
-                    "emailPlaceholder": {
-                      "type": "string"
-                    },
-                    "messageLabel": {
-                      "type": "string"
-                    },
-                    "messagePlaceholder": {
-                      "type": "string"
-                    },
-                    "submit": {
-                      "type": "string"
-                    },
-                    "hint": {
-                      "type": "string"
-                    },
-                    "requiredError": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
+                "discussionsTitle": {
+                  "type": "string"
                 },
-                "channelsHeading": {
+                "discussionsBody": {
                   "type": "string"
                 },
                 "issuesTitle": {
                   "type": "string"
                 },
                 "issuesBody": {
-                  "type": "string"
-                },
-                "emailTitle": {
-                  "type": "string"
-                },
-                "emailBody": {
                   "type": "string"
                 },
                 "securityTitle": {

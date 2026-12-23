@@ -32,8 +32,13 @@
           </template>
         </ClientOnly>
         <LocaleSwitcher class="hidden sm:block" />
-        <a class="btn btn-accent px-3 sm:px-5" :href="dashboardUrl">
-          {{ $t('marketing.nav.signIn') }}
+        <a
+          class="btn btn-accent px-3 sm:px-5"
+          :href="links.repository"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {{ $t('marketing.nav.github') }}
         </a>
         <button
           class="btn-icon lg:hidden"
@@ -81,7 +86,6 @@ const localePath = useLocalePath();
 // package's plain `tsc` pass and testable outside Nuxt; this adapts the real `localePath` (which
 // vue-router 5's typed routes now require as `{ path }`, not a bare string) to that shape.
 const navigation = computed(() => siteNavigation((path) => localePath({ path }), links.docs));
-const dashboardUrl = useRuntimeConfig().public.dashboardUrl;
 
 const menuOpen = ref(false);
 

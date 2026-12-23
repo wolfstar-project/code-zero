@@ -21,6 +21,14 @@ describe('SiteHeader', () => {
     }
   });
 
+  it('links to the repository instead of a sign-in page', async () => {
+    const wrapper = await mountSuspended(Header);
+    const button = wrapper.get('a.btn');
+
+    expect(button.text()).toBe('GitHub');
+    expect(button.attributes('href')).toBe('https://github.com/wolfstar-project/code-zero');
+  });
+
   it('keeps the mobile menu collapsed until it is asked for', async () => {
     const wrapper = await mountSuspended(Header);
     const toggle = wrapper.get('[aria-controls="site-mobile-menu"]');

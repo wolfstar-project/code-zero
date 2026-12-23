@@ -9,7 +9,7 @@
       "blog": "Blog",
       "docs": "Docs",
       "contact": "Contact",
-      "signIn": "Sign in",
+      "github": "GitHub",
       "openMenu": "Open menu",
       "closeMenu": "Close menu"
     },
@@ -32,7 +32,7 @@
       "items": {
         "observe": {
           "title": "Observe by default",
-          "description": "Every run starts read-only. Code Zero reports what it found and what it would change; promoting to fix mode is a deliberate, auditable step."
+          "description": "Every review starts read-only. Code Zero reports what it found, with the evidence. To let it write, you change the Mode in your repository policy."
         },
         "runner": {
           "title": "One execution boundary",
@@ -40,15 +40,11 @@
         },
         "verify": {
           "title": "Fixes that come with proof",
-          "description": "A change is only proposed once the repository's own checks pass against it. Failed verification ends the run instead of opening a hopeful pull request."
+          "description": "In fix mode, Code Zero runs the repository's own checks after a change. If a check still fails, it stops and asks a person."
         },
         "models": {
           "title": "Any model provider",
           "description": "Native OpenAI, Anthropic, and Google adapters, AI Gateway, or any OpenAI-compatible endpoint. The runtime never depends on a specific provider."
-        },
-        "sandbox": {
-          "title": "Leased sandboxes",
-          "description": "Hosted execution through a provider-neutral runner pool: every lease has a maximum lifetime, quotas are checked before provisioning, and expired sandboxes are stopped."
         },
         "policy": {
           "title": "Policy you keep in git",
@@ -57,52 +53,27 @@
       }
     },
     "pricing": {
-      "title": "Run it yourself, or let us run it",
-      "subtitle": "The runtime is Apache-2.0 and always will be. Paid tiers cover hosted execution, retention, and support.",
-      "intervalLabel": "Billing interval",
-      "monthly": "Monthly",
-      "yearly": "Yearly",
-      "yearlyHint": "2 months free",
-      "perMonth": "/ month",
-      "perYear": "/ year",
-      "recommended": "Recommended",
-      "custom": "Custom",
+      "title": "Free to run yourself",
+      "subtitle": "Code Zero is Apache-2.0. You host it and use your own model provider.",
       "plans": {
         "community": {
           "name": "Community",
           "description": "The full runtime, self-hosted, with your own model credentials.",
-          "cta": "Clone the repository",
+          "price": "Free",
+          "cta": "Install Code Zero",
           "features": {
-            "one": "Observe, fix, and verify modes",
+            "one": "All Modes: observe, suggest, fix, autonomous",
             "two": "Self-hosted runners",
             "three": "Bring your own model provider",
             "four": "Community support on GitHub"
           }
-        },
-        "team": {
-          "name": "Team",
-          "description": "Hosted sandboxes and shared policy for a whole engineering org.",
-          "cta": "Start a trial",
-          "features": {
-            "one": "Everything in Community",
-            "two": "Hosted sandbox pool with leases and quotas",
-            "three": "Organization-wide policy and audit log",
-            "four": "90-day run retention",
-            "five": "Email support"
-          }
-        },
-        "enterprise": {
-          "name": "Enterprise",
-          "description": "Private deployment, procurement paperwork, and a support agreement.",
-          "cta": "Talk to us",
-          "features": {
-            "one": "Everything in Team",
-            "two": "Single-tenant or on-premise deployment",
-            "three": "SSO and SCIM provisioning",
-            "four": "Custom retention and data residency",
-            "five": "Named support contact"
-          }
         }
+      },
+      "managedCloud": {
+        "name": "Managed cloud",
+        "status": "Coming",
+        "body": "It is not ready, so there is no trial and no date. Tell us what you would need from it.",
+        "cta": "Start a discussion"
       }
     },
     "faq": {
@@ -118,24 +89,20 @@
           "answer": "OpenAI, Anthropic, and Google Generative AI natively, plus AI Gateway and any OpenAI-compatible endpoint. The provider is selected in repository policy and its credential comes from the environment."
         },
         "selfhost": {
-          "question": "Do I have to use the hosted tiers?",
-          "answer": "No. The runtime is Apache-2.0 licensed and fully functional self-hosted. Paid tiers exist for teams that would rather not operate the sandbox pool themselves."
+          "question": "Is there a hosted version?",
+          "answer": "Not yet. A managed cloud is coming, with no date. Today you run Code Zero yourself, under Apache-2.0."
         },
         "secrets": {
           "question": "What happens to my source code and secrets?",
           "answer": "Secrets are never written to logs, prompts, fixtures, or error messages. On self-hosted runs, code never leaves your infrastructure except for the model calls you configure."
-        },
-        "cancel": {
-          "question": "Can I cancel or change plan later?",
-          "answer": "Yes, at any time and from your own dashboard. Downgrading keeps every run you have already recorded; only retention beyond the new tier's window is dropped."
         }
       }
     },
     "cta": {
-      "title": "Point it at one pull request",
+      "title": "Point it at one change",
       "subtitle": "Observe mode costs you nothing but a model call, and you will know within one run whether it earns a place in your pipeline.",
-      "primary": "Get started",
-      "secondary": "Talk to us"
+      "primary": "Install Code Zero",
+      "secondary": "Contact"
     },
     "footer": {
       "aria": "Footer",
@@ -157,29 +124,17 @@
       },
       "pricing": {
         "title": "Pricing",
-        "description": "The Code Zero runtime is Apache-2.0 and free to self-host. Hosted sandbox execution, retention, and support are available on the Team and Enterprise tiers."
+        "description": "Code Zero is Apache-2.0 and free to self-host. A managed cloud is coming."
       },
       "contact": {
         "title": "Contact",
-        "description": "Talk to the Code Zero team about hosted execution, enterprise deployment, or a security question.",
-        "heading": "Tell us what you are trying to automate",
-        "body": "Send a message below, or use one of the direct routes underneath it — a GitHub issue is fastest for anything technical, and email is better for procurement, security review, or enterprise deployment.",
-        "form": {
-          "nameLabel": "Name",
-          "namePlaceholder": "Jane Doe",
-          "emailLabel": "Email",
-          "emailPlaceholder": "you{'@'}example.com",
-          "messageLabel": "Message",
-          "messagePlaceholder": "Tell us what you're trying to automate.",
-          "submit": "Send message",
-          "hint": "Opens your email client with this pre-filled — the site itself holds no contact-form data.",
-          "requiredError": "Fill in every field before sending."
-        },
-        "channelsHeading": "Or reach us directly",
+        "description": "Ask a question, report a bug or report a vulnerability in Code Zero.",
+        "heading": "Talk to us on GitHub",
+        "body": "Questions and bugs are public. Vulnerabilities are not.",
+        "discussionsTitle": "Start a discussion",
+        "discussionsBody": "Questions, ideas, and what you would need from the managed cloud.",
         "issuesTitle": "Open an issue",
-        "issuesBody": "Bug reports, feature requests, and questions about the runtime.",
-        "emailTitle": "Email us",
-        "emailBody": "Enterprise deployment, procurement, and support agreements.",
+        "issuesBody": "Bug reports and feature requests.",
         "securityTitle": "Report a vulnerability",
         "securityBody": "Please follow the coordinated disclosure process instead of opening a public issue."
       },
@@ -197,7 +152,7 @@
         "title": "Changelog",
         "description": "What shipped in Code Zero, release by release.",
         "heading": "Changelog",
-        "subtitle": "Every release, straight from GitHub",
+        "subtitle": "What changed in Code Zero",
         "empty": "No releases yet."
       }
     },
