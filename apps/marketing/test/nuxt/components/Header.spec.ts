@@ -33,10 +33,8 @@ describe('SiteHeader', () => {
       .findAll('nav')
       .map((nav) => nav.findAll('a').map((link) => link.text()));
 
-    // The mobile menu also holds the locale switcher, after the navigation.
-    for (const names of entries) {
-      expect(names.slice(0, 5)).toEqual(['Modes', 'Pricing', 'Blog', 'Docs', 'GitHub']);
-    }
+    const expected = ['Modes', 'Pricing', 'Blog', 'Docs', 'GitHub'];
+    expect(entries).toEqual([expected, expected]);
   });
 
   it('keeps the mobile menu collapsed until it is asked for', async () => {

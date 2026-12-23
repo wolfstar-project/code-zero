@@ -1,19 +1,60 @@
 import { expect, type Page, test } from '@playwright/test';
 
-/** The gap between the sticky header and the heading of the Modes section. */
-const headingClearance = (page: Page) =>
+const MODES_HASH = /#modes$/u;
+
+/**
+ * The gap between the sticky header and the top of the Modes section. The section's own padding
+ * would hide a missing scroll margin if this measured the heading.
+ */
+const sectionClearance = (page: Page) =>
   page.evaluate(() => {
     const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-    const heading = document.querySelector('#modes h2')?.getBoundingClientRect().top ?? 0;
-    return heading - header;
+    const section = document.querySelector('#modes')?.getBoundingClientRect().top ?? 0;
+    return section - header;
   });
 
+/** Waits for a scrolled page to rest. A smooth scroll passes through every position. */
+const waitForScrollToRest = (page: Page) =>
+  page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve) => {
+        let last = window.scrollY;
+        let still = 0;
+        const frame = () => {
+          still = window.scrollY === last ? still + 1 : 0;
+          last = window.scrollY;
+          if (still < 20) requestAnimationFrame(frame);
+          else resolve(window.scrollY > 0);
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+
+const expectSectionBelowHeader = async (page: Page) => {
+  await waitForScrollToRest(page);
+  await expect(page.locator('#modes h2')).toBeInViewport({ ratio: 1 });
+  const clearance = await sectionClearance(page);
+  expect(clearance).toBeGreaterThanOrEqual(0);
+  expect(clearance).toBeLessThan(40);
+};
+
 for (const path of ['/', '/it']) {
-  test(`opens ${path}#modes with the heading below the header`, async ({ page }) => {
+  test(`opens ${path}#modes with the section below the header`, async ({ page }) => {
     await page.goto(`${path}#modes`, { waitUntil: 'networkidle' });
 
-    await expect(page.locator('#modes h2')).toBeInViewport({ ratio: 1 });
-    await expect.poll(() => headingClearance(page)).toBeGreaterThanOrEqual(0);
+    await expectSectionBelowHeader(page);
+  });
+
+  test(`goes to the section from the mobile menu on ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path, { waitUntil: 'networkidle' });
+
+    await page.locator('[aria-controls="site-mobile-menu"]').click();
+    await page.locator('#site-mobile-menu a[href$="#modes"]').click();
+
+    await expect(page).toHaveURL(MODES_HASH);
+    await expect(page.locator('#site-mobile-menu')).toBeHidden();
+    await expectSectionBelowHeader(page);
   });
 
   for (const width of [320, 390, 640, 1024, 1440]) {
