@@ -115,16 +115,16 @@ Two deliberate exclusions:
 
 ## Adding a landing-page section
 
-1. Add its id (and icon or order) to `config/content.ts`.
+1. Add its id, in order, to `config/content.ts`.
 2. Add the strings to `locales/en/marketing.json` **and** `locales/it/marketing.json` in
    `packages/i18n`, then run `aube run i18n:schema`.
 3. Add the component under `modules/home/components/` and render it from a page.
 4. Run `aube --filter @code-zero/marketing run test`; the content contract test fails loudly if a
    locale is missing a key.
 
-Icons reached through a `:name` binding cannot be found by the icon scanner. When a new icon comes
-from `config/content.ts`, add its list to `icon.clientBundle.icons` in `nuxt.config.ts` the way
-`logoCloud` already is, or it will silently render as an empty box.
+The icon scanner cannot find an icon reached through a `:name` binding. When such an icon comes
+from `config/content.ts`, add its name to `icon.clientBundle.icons` in `nuxt.config.ts`, or it
+renders as an empty box.
 
 ## Adding or editing a legal document
 

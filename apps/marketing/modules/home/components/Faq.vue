@@ -1,29 +1,34 @@
 <template>
-  <section id="faq" class="section-y scroll-mt-20">
+  <section id="faq" class="scroll-mt-20">
     <div class="shell">
-      <div class="max-w-2xl">
-        <h2 class="m-0 text-headline font-700 tracking-tight">{{ $t('marketing.faq.title') }}</h2>
-        <p class="m-0 mt-4 lede">{{ $t('marketing.faq.subtitle') }}</p>
-      </div>
+      <div class="section-y grid gap-10 border-t border-line lg:grid-cols-[1fr_2fr] lg:gap-12">
+        <h2 class="m-0 max-w-2xl text-headline font-700 tracking-tight">
+          {{ $t('marketing.faq.title') }}
+        </h2>
 
-      <!-- Native <details>: keyboard operable, findable by in-page search, and expanded correctly
-           when printed, none of which a hand-rolled accordion gets for free. -->
-      <div class="mt-10 max-w-3xl border-t border-line">
-        <details v-for="entry in faqEntries" :key="entry.id" class="faq-item border-b border-line">
-          <summary
-            class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-start text-sm font-650"
+        <!-- Native <details>: keyboard operable, findable by in-page search, and expanded correctly
+             when printed, none of which a hand-rolled accordion gets for free. -->
+        <div class="min-w-0 border-t border-line">
+          <details
+            v-for="entry in faqEntries"
+            :key="entry.id"
+            class="faq-item border-b border-line"
           >
-            {{ $t(`marketing.faq.items.${entry.id}.question`) }}
-            <Icon
-              aria-hidden="true"
-              class="faq-marker h-4 w-4 shrink-0 text-muted transition-transform"
-              name="lucide:chevron-down"
-            />
-          </summary>
-          <p class="m-0 max-w-2xl pb-5 text-sm text-muted leading-relaxed">
-            {{ $t(`marketing.faq.items.${entry.id}.answer`) }}
-          </p>
-        </details>
+            <summary
+              class="min-h-11 flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-start font-650"
+            >
+              {{ $t(`marketing.faq.items.${entry.id}.question`) }}
+              <Icon
+                aria-hidden="true"
+                class="faq-marker h-4 w-4 shrink-0 text-muted transition-transform"
+                name="lucide:chevron-down"
+              />
+            </summary>
+            <p class="m-0 max-w-2xl pb-5 text-muted leading-relaxed">
+              <InlineCode :text="$t(`marketing.faq.items.${entry.id}.answer`)" />
+            </p>
+          </details>
+        </div>
       </div>
     </div>
   </section>

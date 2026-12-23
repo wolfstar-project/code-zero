@@ -71,86 +71,58 @@
       "alt": "Una pagina Task nella Dashboard con i rilievi, il log e la diff",
       "deploy": "Leggi la guida al deployment"
     },
-    "logos": {
-      "title": "Costruito sugli strumenti che la tua pipeline già usa"
-    },
-    "features": {
-      "title": "Tutto ciò che sta tra un commento di review e una correzione verificata",
-      "subtitle": "Code Zero è un runtime, non una finestra di chat. Ogni fase è uno stato esplicito che puoi ispezionare.",
-      "items": {
-        "observe": {
-          "title": "Osservazione come default",
-          "description": "Ogni review parte in sola lettura. Code Zero riporta ciò che ha trovato, con le evidenze. Può scrivere solo se la policy del repository lo permette."
-        },
-        "runner": {
-          "title": "Un solo confine di esecuzione",
-          "description": "Comandi e scritture su file passano da un unico confine runner con validazione dei percorsi e rifiuto delle uscite dalla directory: c'è esattamente un punto da controllare."
-        },
-        "verify": {
-          "title": "Correzioni con la prova allegata",
-          "description": "In modalità fix, Code Zero esegue i controlli del repository dopo ogni modifica. Se un controllo fallisce ancora, si ferma e chiede a una persona."
-        },
-        "models": {
-          "title": "Qualsiasi provider di modelli",
-          "description": "Adapter nativi per OpenAI, Anthropic e Google, AI Gateway o qualsiasi endpoint compatibile con OpenAI. Il runtime non dipende mai da un provider specifico."
-        },
-        "policy": {
-          "title": "Policy versionate in git",
-          "description": "Modalità, selezione del modello e comandi permessi vivono nella configurazione del repository e si revisionano come qualsiasi altra modifica al codice."
-        }
-      }
-    },
     "pricing": {
       "title": "Gratis, se lo esegui tu",
-      "subtitle": "Code Zero è Apache-2.0. Lo ospiti tu e usi il tuo provider di modelli.",
+      "subtitle": "Oggi c'è un solo Plan. Pubblicheremo un prezzo per il managed cloud quando potrà eseguire i tuoi Task.",
       "plans": {
         "community": {
           "name": "Community",
-          "description": "Il runtime completo, self-hosted, con le tue credenziali per i modelli.",
+          "description": "Apache-2.0, self-hosted",
           "price": "Gratis",
-          "cta": "Installa Code Zero",
           "features": {
-            "one": "Tutti i Mode: observe, suggest, fix, autonomous",
-            "two": "Runner self-hosted",
-            "three": "Provider di modelli a tua scelta",
-            "four": "Supporto della community su GitHub"
+            "one": "Tutte e quattro le modalità",
+            "two": "La riga di comando e la Dashboard",
+            "three": "Il tuo provider di modelli e la tua chiave",
+            "four": "L'aiuto della community su GitHub"
           }
         }
       },
       "managedCloud": {
         "name": "Managed cloud",
         "status": "In arrivo",
+        "description": "Ospitiamo noi la Dashboard e i runner.",
         "body": "Non è pronto, quindi non c'è una prova e non c'è una data. Dicci che cosa ti servirebbe.",
         "cta": "Apri una discussione"
       }
     },
     "faq": {
-      "title": "Le domande che arrivano prima della prima esecuzione",
-      "subtitle": "Per tutto il resto, la risposta è quasi sempre nella documentazione.",
+      "title": "Prima della prima esecuzione",
       "items": {
         "write": {
-          "question": "Code Zero può modificare il mio repository senza chiedere?",
-          "answer": "Non in modalità observe o suggest, che non scrivono mai. Observe è il default. Gli altri Mode scrivono solo se la policy del repository lo permette, e ogni scrittura passa dal confine runner."
+          "question": "Può modificare il mio repository?",
+          "answer": "Non in `observe` o `suggest`. Le altre modalità scrivono solo se la tua policy lo permette, e ogni scrittura passa da un solo runner."
         },
-        "models": {
-          "question": "Quali provider di modelli sono supportati?",
-          "answer": "OpenAI, Anthropic e Google Generative AI in modo nativo, più AI Gateway e qualsiasi endpoint compatibile con OpenAI. Il provider si sceglie nella policy del repository e la credenziale arriva dall'ambiente."
+        "key": {
+          "question": "Mi serve una chiave per un modello?",
+          "answer": "Ti serve un provider di modelli. Usa una chiave di OpenAI, Anthropic, Google o di un endpoint compatibile con OpenAI. Senza un provider, una revisione finisce senza rilievi utili."
         },
-        "selfhost": {
-          "question": "Esiste una versione gestita?",
-          "answer": "Non ancora. Un managed cloud è in arrivo, senza una data. Oggi esegui Code Zero da te, con licenza Apache-2.0."
+        "code": {
+          "question": "Dove va il mio codice?",
+          "answer": "Al provider di modelli che configuri. Riceve la tua modifica e l'elenco dei file tracciati. Se una correzione non supera i tuoi controlli, riceve anche il loro output. La riga di comando non li invia altrove."
         },
-        "secrets": {
-          "question": "Che fine fanno il mio codice e i miei segreti?",
-          "answer": "Code Zero invia parti del tuo repository, come la diff, al provider di modelli che configuri. Se gli permetti di aprire pull request, le sue modifiche vanno al tuo provider di controllo del codice. Oscura i segreti che conosce nei prompt e nell'output dei comandi."
+        "pullRequests": {
+          "question": "Può esaminare le pull request?",
+          "answer": "Sì, con la Dashboard che ospiti tu. I comandi in questa pagina leggono le modifiche non ancora in commit in una cartella locale."
+        },
+        "npm": {
+          "question": "Esiste un pacchetto npm?",
+          "answer": "Non ancora. Il pacchetto npm chiamato `code-zero` non è nostro. Installa dal repository GitHub."
         }
       }
     },
     "cta": {
-      "title": "Puntalo su una sola modifica",
-      "subtitle": "La modalità observe non scrive niente nel tuo repository. Paghi al tuo provider di modelli le chiamate che fa.",
-      "primary": "Installa Code Zero",
-      "secondary": "Contatti"
+      "title": "Provalo sulla modifica che hai aperta",
+      "subtitle": "Legge il lavoro che non hai ancora messo in commit e non scrive niente."
     },
     "footer": {
       "aria": "Piè di pagina",

@@ -3,9 +3,7 @@
     <HomeHero />
     <HomeModes />
     <HomePullRequests />
-    <HomeLogoCloud />
-    <HomeFeatureGrid />
-    <HomePricingTable />
+    <HomePricingTable heading-level="h2" />
     <HomeFaq />
     <HomeCallToAction />
   </div>

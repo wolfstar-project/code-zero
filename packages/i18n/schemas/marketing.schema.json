@@ -217,93 +217,6 @@
           },
           "additionalProperties": false
         },
-        "logos": {
-          "type": "object",
-          "properties": {
-            "title": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "features": {
-          "type": "object",
-          "properties": {
-            "title": {
-              "type": "string"
-            },
-            "subtitle": {
-              "type": "string"
-            },
-            "items": {
-              "type": "object",
-              "properties": {
-                "observe": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "runner": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "verify": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "models": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "policy": {
-                  "type": "object",
-                  "properties": {
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              },
-              "additionalProperties": false
-            }
-          },
-          "additionalProperties": false
-        },
         "pricing": {
           "type": "object",
           "properties": {
@@ -326,9 +239,6 @@
                       "type": "string"
                     },
                     "price": {
-                      "type": "string"
-                    },
-                    "cta": {
                       "type": "string"
                     },
                     "features": {
@@ -364,6 +274,9 @@
                 "status": {
                   "type": "string"
                 },
+                "description": {
+                  "type": "string"
+                },
                 "body": {
                   "type": "string"
                 },
@@ -382,9 +295,6 @@
             "title": {
               "type": "string"
             },
-            "subtitle": {
-              "type": "string"
-            },
             "items": {
               "type": "object",
               "properties": {
@@ -400,7 +310,7 @@
                   },
                   "additionalProperties": false
                 },
-                "models": {
+                "key": {
                   "type": "object",
                   "properties": {
                     "question": {
@@ -412,7 +322,7 @@
                   },
                   "additionalProperties": false
                 },
-                "selfhost": {
+                "code": {
                   "type": "object",
                   "properties": {
                     "question": {
@@ -424,7 +334,19 @@
                   },
                   "additionalProperties": false
                 },
-                "secrets": {
+                "pullRequests": {
+                  "type": "object",
+                  "properties": {
+                    "question": {
+                      "type": "string"
+                    },
+                    "answer": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "npm": {
                   "type": "object",
                   "properties": {
                     "question": {
@@ -449,12 +371,6 @@
               "type": "string"
             },
             "subtitle": {
-              "type": "string"
-            },
-            "primary": {
-              "type": "string"
-            },
-            "secondary": {
               "type": "string"
             }
           },

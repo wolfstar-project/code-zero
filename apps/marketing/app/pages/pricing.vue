@@ -1,6 +1,6 @@
 <template>
   <div>
-    <HomePricingTable />
+    <HomePricingTable heading-level="h1" />
     <HomeFaq />
     <HomeCallToAction />
   </div>
