@@ -21,7 +21,27 @@
       "secondaryCta": "Leggi la documentazione",
       "note": "Sola lettura come default. Self-hosted con il tuo provider di modelli.",
       "terminalTitle": "Esempio illustrativo · modalità osservazione",
-      "terminalCaption": "Estratto rappresentativo, non un’esecuzione registrata. La modalità osservazione riporta i risultati senza modificare i file del repository."
+      "terminalCaption": "Estratto rappresentativo, non un’esecuzione registrata. La modalità osservazione riporta i risultati senza modificare i file del repository.",
+      "claims": {
+        "label": "Affermazioni su una modifica",
+        "hint": "Tre affermazioni su una modifica. Scegline una.",
+        "cited": "riga citata",
+        "caption": "Esempio illustrativo, non un Task reale.",
+        "items": {
+          "order": {
+            "claim": "Il refresh token è letto prima del controllo su null.",
+            "reason": "`store.get` non restituisce niente per un id sconosciuto. La riga 115 legge `refreshToken` prima che la riga 116 controlli `session`."
+          },
+          "await": {
+            "claim": "`refresh` è chiamata senza `await`.",
+            "reason": "La riga 117 usa `await` su `refresh`. L'affermazione non corrisponde al codice."
+          },
+          "retry": {
+            "claim": "`refresh` riprova all'infinito quando il server risponde 503.",
+            "reason": "`refresh` viene da un pacchetto fuori da questo checkout. Il repository non contiene prove. Deve guardare una persona."
+          }
+        }
+      }
     },
     "logos": {
       "title": "Costruito sugli strumenti che la tua pipeline già usa"

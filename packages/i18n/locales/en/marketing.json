@@ -21,7 +21,27 @@
       "secondaryCta": "Read the docs",
       "note": "Read-only by default. Self-hosted with your model provider.",
       "terminalTitle": "Illustrative evidence · observe mode",
-      "terminalCaption": "Representative excerpt, not a recorded run. Observe mode reports findings without changing repository files."
+      "terminalCaption": "Representative excerpt, not a recorded run. Observe mode reports findings without changing repository files.",
+      "claims": {
+        "label": "Claims about one change",
+        "hint": "Three claims about one change. Pick one.",
+        "cited": "cited line",
+        "caption": "Illustrative example, not a real Task.",
+        "items": {
+          "order": {
+            "claim": "The refresh token is read before the null check.",
+            "reason": "`store.get` returns nothing for an unknown id. Line 115 reads `refreshToken` before line 116 checks `session`."
+          },
+          "await": {
+            "claim": "`refresh` is called without `await`.",
+            "reason": "Line 117 awaits `refresh`. The claim does not match the code."
+          },
+          "retry": {
+            "claim": "`refresh` retries forever when the server answers 503.",
+            "reason": "`refresh` comes from a package outside this checkout. The repository holds no evidence. A person has to look."
+          }
+        }
+      }
     },
     "logos": {
       "title": "Built on the tooling your pipeline already speaks"

@@ -244,6 +244,22 @@ describe('Cz data components', () => {
     expect(diff.findAll('[data-gutter-new]').map((cell) => cell.text())).toEqual(['1', '', '2']);
   });
 
+  it('puts the scrolling code in the tab order under its name', async () => {
+    const diff = await mountSuspended(CzDiff, {
+      props: { lines: CITABLE, scrollLabel: 'src/a.ts' },
+    });
+
+    const box = diff.get('[role="region"]');
+    expect(box.attributes('aria-label')).toBe('src/a.ts');
+    expect(box.attributes('tabindex')).toBe('0');
+  });
+
+  it('adds no tab stop without a name for the code', async () => {
+    const diff = await mountSuspended(CzDiff, { props: { lines: CITABLE } });
+
+    expect(diff.find('[tabindex]').exists()).toBe(false);
+  });
+
   it('shows the initials of a name without an image', async () => {
     const two = await mountSuspended(CzAvatar, { props: { name: 'Ren Ito' } });
     expect(two.text()).toBe('RI');

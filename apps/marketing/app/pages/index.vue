@@ -1,6 +1,7 @@
 <template>
   <div>
     <HomeHero />
+    <div class="shell"><HomeClaims /></div>
     <HomeLogoCloud />
     <HomeFeatureGrid />
     <HomePricingTable />
