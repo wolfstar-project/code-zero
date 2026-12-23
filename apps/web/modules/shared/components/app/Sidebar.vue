@@ -264,4 +264,11 @@ onBeforeUnmount(() => {
 .brand-mark {
   mask: url('/logo-mark.svg') center / contain no-repeat;
 }
+
+/* Forced colours repaint a background as the canvas, which hides a masked mark. */
+@media (forced-colors: active) {
+  .brand-mark {
+    background-color: CanvasText;
+  }
+}
 </style>
