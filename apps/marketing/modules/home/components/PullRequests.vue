@@ -22,17 +22,24 @@
 
         <!-- Of the two schemes, the lazy image that is not displayed makes no request. -->
         <div class="mt-10 overflow-hidden border border-line rounded-[10px] shadow-xl">
-          <img
-            v-for="scheme in schemes"
-            :key="scheme"
-            :class="`shot shot-${scheme}`"
-            :src="`/images/task-page-${scheme}.png`"
-            :alt="$t('marketing.pullRequests.alt')"
-            width="1200"
-            height="750"
-            loading="lazy"
-            decoding="async"
-          />
+          <picture v-for="scheme in schemes" :key="scheme">
+            <!-- A phone gets its own capture, so the text of the Task page stays readable. -->
+            <source
+              media="(max-width: 639px)"
+              :srcset="`/images/task-page-phone-${scheme}.png`"
+              width="390"
+              height="540"
+            />
+            <img
+              :class="`shot shot-${scheme}`"
+              :src="`/images/task-page-${scheme}.png`"
+              :alt="$t('marketing.pullRequests.alt')"
+              width="1200"
+              height="750"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
         </div>
       </div>
     </div>
@@ -60,13 +67,14 @@ const schemes = ['light', 'dark'] as const;
   display: block;
 }
 
-/* A phone crops to the start of the page, so its text is not scaled down as far. The image is
-   English in every locale, so the start is its left edge. */
-@media (width < 640px) {
-  .shot {
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    object-position: 0 0;
+/* Without scripts nothing sets the attribute, and the page follows the device. So does the image. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .shot-light {
+    display: none;
+  }
+
+  :root:not([data-theme]) .shot-dark {
+    display: block;
   }
 }
 </style>
