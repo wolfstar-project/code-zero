@@ -33,7 +33,17 @@ const NAMED: Record<string, string> = {
   apos: "'",
   nbsp: ' ',
 };
-const READ_ATTRIBUTES = new Set(['title', 'content', 'alt', 'aria-label', 'href']);
+const READ_ATTRIBUTES = new Set([
+  'title',
+  'content',
+  'alt',
+  'aria-label',
+  'aria-description',
+  'aria-valuetext',
+  'placeholder',
+  'value',
+  'href',
+]);
 
 const decode = (text: string): string =>
   text.replace(ENTITY, (entity, name: string) => {
@@ -45,6 +55,7 @@ const decode = (text: string): string =>
 const SPACES = /\s+/gu;
 const HTML_FILE = /(?:\/index)?\.html$/u;
 const TRAILING_SLASHES = /\/+$/u;
+const SCHEME = /^[a-z][a-z\d+.-]*:/iu;
 
 const squash = (text: string): string => text.replace(SPACES, ' ');
 
@@ -106,11 +117,16 @@ function checkHref(
   pages: ReadonlyMap<string, ParsedPage>,
   assets: ReadonlySet<string>,
 ): OutputProblem[] {
-  const isLocal = href.startsWith('#') || (href.startsWith('/') && !href.startsWith('//'));
-  if (!isLocal) return [];
+  if (SCHEME.test(href) || href.startsWith('//')) return [];
 
   const [beforeHash = '', ...hash] = href.split('#');
-  const path = percentDecode(beforeHash.split('?')[0] ?? '');
+  const written = beforeHash.split('?')[0] ?? '';
+  // A relative path starts from the address of the page. The host of the base is not used.
+  const resolved =
+    written === '' || written.startsWith('/')
+      ? written
+      : new URL(written, `http://site${from.path}`).pathname;
+  const path = percentDecode(resolved);
   const fragment = percentDecode(hash.join('#'));
   const broken: OutputProblem[] = [{ _tag: 'link', page: from.path, href }];
   if (path === undefined || fragment === undefined) return broken;

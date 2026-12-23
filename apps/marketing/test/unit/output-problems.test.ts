@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import { outputProblems, type OutputPage } from '../../scripts/output-problems.ts';
@@ -103,5 +107,48 @@ describe('links', () => {
       { _tag: 'anchor', page: '/', href: '#no' },
       { _tag: 'link', page: '/', href: '/%' },
     ]);
+  });
+});
+
+describe('other text', () => {
+  it.each(['placeholder', 'value', 'aria-description', 'aria-valuetext'])(
+    'refuses a claim in %s',
+    (name) => {
+      expect(claims(`<input ${name}="Sign in">`)).toEqual(['Sign in']);
+    },
+  );
+});
+
+describe('relative links', () => {
+  it('reports one that leads to no file, and accepts one that does', () => {
+    const problems = outputProblems(
+      [
+        page('<a href="pricing"></a><a href="gone"></a><a href="?page=2"></a>'),
+        page(
+          '<a href="../pricing#no"></a><a href="pricing"></a><a href="mailto:a@b.c"></a>',
+          '/it/changelog',
+        ),
+        page('', '/pricing'),
+        page('', '/it/pricing'),
+      ],
+      new Set(),
+      [],
+    );
+
+    expect(problems).toEqual([
+      { _tag: 'link', page: '/', href: 'gone' },
+      { _tag: 'anchor', page: '/it/changelog', href: '../pricing#no' },
+    ]);
+  });
+});
+
+describe('check-output', () => {
+  it('says that the output directory is missing', () => {
+    const script = fileURLToPath(new URL('../../scripts/check-output.ts', import.meta.url));
+    const run = spawnSync(process.execPath, [script, 'no-such-directory'], { encoding: 'utf8' });
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('No output directory at no-such-directory');
+    expect(run.stderr).not.toContain('ENOENT');
   });
 });

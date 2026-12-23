@@ -1,5 +1,5 @@
 /** Fails the build when a prerendered page makes a banned claim or holds a broken internal link. */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +43,11 @@ function trialDenial(locale: string): string {
 function describe(problem: OutputProblem): string {
   const detail = problem._tag === 'claim' ? problem.text : problem.href;
   return `${problem.page}: ${problem._tag} ${JSON.stringify(detail)}`;
+}
+
+if (!existsSync(directory)) {
+  console.error(`No output directory at ${directory}. Build the site first.`);
+  process.exit(1);
 }
 
 const files = readdirSync(directory, { recursive: true, withFileTypes: true })
