@@ -57,6 +57,21 @@ export default defineNuxtConfig({
     fallback: 'dark',
   },
 
+  // The icon scan does not read `.navigation.yml`, so without this the section icons are fetched
+  // from the Iconify API while prerendering and fail.
+  icon: {
+    clientBundle: {
+      icons: [
+        'lucide:book-marked',
+        'lucide:book-open',
+        'lucide:folder-tree',
+        'lucide:layers',
+        'lucide:lock',
+        'lucide:plug',
+      ],
+    },
+  },
+
   content: {
     experimental: {
       // Node's built-in `node:sqlite` (Node 22.5+; this repo requires 24.2+) rather than the
