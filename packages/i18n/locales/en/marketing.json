@@ -28,11 +28,11 @@
     },
     "features": {
       "title": "Everything between a review comment and a verified fix",
-      "subtitle": "Code Zero is a runtime, not a chat window. Each stage is an explicit state transition you can inspect, replay, and gate.",
+      "subtitle": "Code Zero is a runtime, not a chat window. Each stage is an explicit state that you can inspect.",
       "items": {
         "observe": {
           "title": "Observe by default",
-          "description": "Every review starts read-only. Code Zero reports what it found, with the evidence. To let it write, you change the Mode in your repository policy."
+          "description": "Every review starts read-only. Code Zero reports what it found, with the evidence. It can write only if your repository policy allows it."
         },
         "runner": {
           "title": "One execution boundary",
@@ -82,7 +82,7 @@
       "items": {
         "write": {
           "question": "Can Code Zero change my repository without asking?",
-          "answer": "No. Observe mode is the default and never writes to a target repository. Fix mode has to be selected explicitly in repository policy, and every write still goes through the runner boundary."
+          "answer": "Not in observe or suggest mode, which never write. Observe is the default. The other Modes write only if your repository policy allows it, and every write goes through the runner boundary."
         },
         "models": {
           "question": "Which model providers are supported?",
@@ -94,13 +94,13 @@
         },
         "secrets": {
           "question": "What happens to my source code and secrets?",
-          "answer": "Secrets are never written to logs, prompts, fixtures, or error messages. On self-hosted runs, code never leaves your infrastructure except for the model calls you configure."
+          "answer": "Code Zero sends parts of your repository, such as the diff, to the model provider you configure. If you let it open pull requests, its changes go to your source-control provider. It redacts the secrets it knows from prompts and command output."
         }
       }
     },
     "cta": {
       "title": "Point it at one change",
-      "subtitle": "Observe mode costs you nothing but a model call, and you will know within one run whether it earns a place in your pipeline.",
+      "subtitle": "Observe mode writes nothing to your repository. You pay your model provider for the calls it makes.",
       "primary": "Install Code Zero",
       "secondary": "Contact"
     },
@@ -150,7 +150,7 @@
       },
       "changelog": {
         "title": "Changelog",
-        "description": "What shipped in Code Zero, release by release.",
+        "description": "What changed in Code Zero.",
         "heading": "Changelog",
         "subtitle": "What changed in Code Zero",
         "empty": "No releases yet."

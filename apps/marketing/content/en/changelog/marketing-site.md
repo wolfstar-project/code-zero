@@ -6,8 +6,7 @@ date: '2026-08-15'
 ---
 
 Code Zero now has a public site that is not the dashboard. It exists to explain the runtime,
-publish pricing, and take questions from people who have not signed in yet — so it carries no
-session, no database connection, and no runtime-package imports of its own.
+say what it costs, and point questions to the right place — so it carries no session, no database connection, and no runtime-package imports of its own.
 
 ## What shipped
 

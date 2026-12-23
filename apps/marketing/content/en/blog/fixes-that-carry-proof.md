@@ -12,8 +12,8 @@ wearing a confident commit message.
 
 Code Zero takes the opposite bet. A change is only proposed once the repository's own checks pass
 against it, and the pull request body _is_ the rendered evidence bundle — the acceptance criteria,
-the commands that ran, their output, and the diff review that preceded publication. A failed check
-does not open a pull request; the Task stops and asks a person.
+the commands that ran, and their output. A failed check does not open a pull request; the Task
+stops and asks a person.
 
 ## Why this changes review behavior
 

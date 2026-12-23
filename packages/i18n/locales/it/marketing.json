@@ -28,11 +28,11 @@
     },
     "features": {
       "title": "Tutto ciò che sta tra un commento di review e una correzione verificata",
-      "subtitle": "Code Zero è un runtime, non una finestra di chat. Ogni fase è una transizione di stato esplicita che puoi ispezionare, rieseguire e sottoporre ad approvazione.",
+      "subtitle": "Code Zero è un runtime, non una finestra di chat. Ogni fase è uno stato esplicito che puoi ispezionare.",
       "items": {
         "observe": {
           "title": "Osservazione come default",
-          "description": "Ogni review parte in sola lettura. Code Zero riporta ciò che ha trovato, con le evidenze. Per farlo scrivere, cambi il Mode nella policy del repository."
+          "description": "Ogni review parte in sola lettura. Code Zero riporta ciò che ha trovato, con le evidenze. Può scrivere solo se la policy del repository lo permette."
         },
         "runner": {
           "title": "Un solo confine di esecuzione",
@@ -82,7 +82,7 @@
       "items": {
         "write": {
           "question": "Code Zero può modificare il mio repository senza chiedere?",
-          "answer": "No. La modalità osservazione è il default e non scrive mai su un repository di destinazione. La modalità correzione va selezionata esplicitamente nella policy del repository e ogni scrittura passa comunque dal confine runner."
+          "answer": "Non in modalità observe o suggest, che non scrivono mai. Observe è il default. Gli altri Mode scrivono solo se la policy del repository lo permette, e ogni scrittura passa dal confine runner."
         },
         "models": {
           "question": "Quali provider di modelli sono supportati?",
@@ -94,13 +94,13 @@
         },
         "secrets": {
           "question": "Che fine fanno il mio codice e i miei segreti?",
-          "answer": "I segreti non vengono mai scritti in log, prompt, fixture o messaggi di errore. Nelle esecuzioni self-hosted il codice non lascia la tua infrastruttura, se non per le chiamate ai modelli che configuri."
+          "answer": "Code Zero invia parti del tuo repository, come la diff, al provider di modelli che configuri. Se gli permetti di aprire pull request, le sue modifiche vanno al tuo provider di controllo del codice. Oscura i segreti che conosce nei prompt e nell'output dei comandi."
         }
       }
     },
     "cta": {
       "title": "Puntalo su una sola modifica",
-      "subtitle": "La modalità osservazione ti costa solo una chiamata al modello, e dopo una singola esecuzione saprai se merita un posto nella tua pipeline.",
+      "subtitle": "La modalità observe non scrive niente nel tuo repository. Paghi al tuo provider di modelli le chiamate che fa.",
       "primary": "Installa Code Zero",
       "secondary": "Contatti"
     },
@@ -150,7 +150,7 @@
       },
       "changelog": {
         "title": "Changelog",
-        "description": "Cosa è stato rilasciato in Code Zero, versione dopo versione.",
+        "description": "Che cosa è cambiato in Code Zero.",
         "heading": "Changelog",
         "subtitle": "Che cosa è cambiato in Code Zero",
         "empty": "Ancora nessuna release."

@@ -11,15 +11,14 @@ The best question about autonomous fixing is this one: _what stops it from break
 repository?_ The honest answer is that nothing should have to stop it, because it should never have
 started with write access.
 
-Every Code Zero run begins in observe mode. It reads the checkout and its diff, and tests each
+Observe mode is the default. It reads the checkout and its diff, and tests each
 finding against the evidence. It does not reproduce the problem and it does not run the
-repository's checks. It reports what it found and what it would change. Nothing touches a file
-until fix mode is enabled in repository policy, reviewed and merged like any other change to your
-codebase.
+repository's checks. It reports what it found, with the evidence. Nothing touches a file until
+your repository policy allows it, and that policy is reviewed and merged like any other change to
+your codebase.
 
 That ordering matters more than any individual safeguard. A reviewer who has seen a week of
-observe-mode reports knows exactly what the agent would have done with write access, before it ever
-has it. Trust is earned from evidence, not asserted by a changelog.
+observe-mode findings knows how well the agent reads the codebase, before it ever has write access. Trust is earned from evidence, not asserted by a changelog.
 
 ## What a first week looks like
 
