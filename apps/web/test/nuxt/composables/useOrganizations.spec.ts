@@ -10,8 +10,10 @@ import { useOrganizations } from '../../../modules/organizations/composables/use
 const ACME = { id: 'org_a', name: 'Acme', slug: 'acme' };
 const NORTHWIND = { id: 'org_b', name: 'Northwind', slug: 'northwind' };
 
-const list = vi.fn<() => Promise<{ data: unknown[] }>>();
-const setActive = vi.fn<(input: { organizationId: string }) => Promise<{ data: unknown }>>();
+const list = vi.fn<() => Promise<{ data: unknown[] | null; error?: unknown }>>();
+const setActive =
+  vi.fn<(input: { organizationId: string }) => Promise<{ data: unknown; error?: unknown }>>();
+const REFUSED = { data: null, error: { message: 'secret detail' } };
 const listMembers = vi.fn<() => Promise<{ data: { members: unknown[] } }>>();
 const getActiveMember = vi.fn<() => Promise<{ data: { role: string } }>>();
 const update = vi.fn<() => Promise<{ data: unknown; error: null }>>();
@@ -178,6 +180,64 @@ describe('useOrganizations', () => {
     await saving;
 
     expect(organizations.activeOrganization.value?.id).toBe(NORTHWIND.id);
+  });
+
+  it('says that the read failed when the list fails', async () => {
+    list.mockResolvedValue(REFUSED);
+    const { organizations } = await mountHost();
+
+    await organizations.refresh();
+
+    expect(organizations.organizationsRead.value).toBe('failed');
+    expect(organizations.activeOrganization.value).toBeNull();
+  });
+
+  it('says that the read failed when the first activation fails', async () => {
+    setActive.mockResolvedValue(REFUSED);
+    const { organizations } = await mountHost();
+
+    await organizations.refresh();
+
+    expect(organizations.organizationsRead.value).toBe('failed');
+    expect(organizations.activeOrganization.value).toBeNull();
+  });
+
+  it.each([
+    ['list', list],
+    ['set-active', setActive],
+  ])('reads again after a failed %s', async (_, call) => {
+    call.mockResolvedValueOnce(REFUSED);
+    const { organizations } = await mountHost();
+    await organizations.refresh();
+
+    await organizations.refresh();
+
+    expect(organizations.organizationsRead.value).toBe('loaded');
+    expect(organizations.activeOrganization.value?.id).toBe(ACME.id);
+    expect(organizations.error.value).toBeNull();
+  });
+
+  it('keeps the current Organization when a later switch fails', async () => {
+    const { organizations } = await mountHost();
+    await organizations.refresh();
+    setActive.mockResolvedValue(REFUSED);
+
+    await organizations.setActive(NORTHWIND.id);
+
+    expect(organizations.activeOrganization.value?.id).toBe(ACME.id);
+    expect(organizations.organizationsRead.value).toBe('loaded');
+    expect(organizations.error.value).toBe('organizations.errors.generic');
+  });
+
+  it('keeps the current Organization when a later list read fails', async () => {
+    const { organizations } = await mountHost();
+    await organizations.refresh();
+    list.mockResolvedValue(REFUSED);
+
+    await organizations.refresh();
+
+    expect(organizations.activeOrganization.value?.id).toBe(ACME.id);
+    expect(organizations.organizationsRead.value).toBe('loaded');
   });
 
   it('drops a role that answers after a switch', async () => {

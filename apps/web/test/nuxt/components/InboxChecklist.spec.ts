@@ -75,7 +75,9 @@ const start = vi.fn<(input: unknown) => Promise<{ url: string }>>();
 const navigate = vi.hoisted(() =>
   vi.fn<(to: unknown, options?: unknown) => Promise<void>>(() => Promise.resolve()),
 );
-const organizations = vi.fn<() => Promise<{ data: unknown[]; error: null }>>();
+const organizations = vi.fn<() => Promise<{ data: unknown[] | null; error: unknown }>>();
+const setActive = vi.fn<() => Promise<{ data: unknown; error: unknown }>>();
+const REFUSED = { data: null, error: { message: 'secret detail' } };
 const getActiveMember = vi.fn<() => Promise<{ data: { role: string } | null; error: unknown }>>();
 
 const fakes = {
@@ -103,7 +105,7 @@ mockNuxtImport('navigateTo', () => navigate);
 mockNuxtImport('useAuthClient', () => () => ({
   organization: {
     list: organizations,
-    setActive: () => Promise.resolve({ data: ORGANIZATION, error: null }),
+    setActive,
     listMembers: () => Promise.resolve({ data: { members: [] }, error: null }),
     getActiveMember,
   },
@@ -158,6 +160,7 @@ describe('Inbox onboarding checklist', () => {
     start.mockReset().mockResolvedValue({ url: INSTALL_URL });
     getActiveMember.mockReset().mockResolvedValue({ data: { role: 'owner' }, error: null });
     organizations.mockReset().mockResolvedValue({ data: [ORGANIZATION], error: null });
+    setActive.mockReset().mockResolvedValue({ data: ORGANIZATION, error: null });
     navigate.mockClear();
     queryClient().clear();
   });
@@ -330,6 +333,50 @@ describe('Inbox onboarding checklist', () => {
 
     expect(wrapper.text()).toContain('No tasks recorded');
     expect(checklist(wrapper).exists()).toBe(false);
+  });
+
+  it.each([
+    ['list', organizations],
+    ['set-active', setActive],
+  ])('says that the Organizations did not load after a failed %s, and retries', async (_, call) => {
+    call.mockResolvedValueOnce(REFUSED);
+    const wrapper = await mountInbox({ organization: false });
+    await useNuxtApp().vueApp.runWithContext(() => useOrganizations().refresh());
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('The Organizations did not load. Try again.');
+    expect(wrapper.text()).not.toContain('No tasks recorded');
+    expect(wrapper.text()).not.toContain('secret detail');
+
+    await wrapper.get('[data-retry]').trigger('click');
+    await flushPromises();
+
+    expect(checklist(wrapper).text()).toContain('0 of 3 done');
+  });
+
+  it('says so beside a Task with no Organization too', async () => {
+    overview.mockResolvedValue(withoutOrganization('completed'));
+    organizations.mockResolvedValueOnce(REFUSED);
+    const wrapper = await mountInbox({ organization: false });
+    await useNuxtApp().vueApp.runWithContext(() => useOrganizations().refresh());
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('task-old');
+    expect(wrapper.text()).toContain('The Organizations did not load. Try again.');
+  });
+
+  it('shows the setup error and Retry beside a Task with no Organization', async () => {
+    overview.mockResolvedValue(withoutOrganization('completed'));
+    list.mockRejectedValueOnce(new ORPCError('INTERNAL_SERVER_ERROR'));
+    const wrapper = await mountInbox();
+
+    expect(wrapper.text()).toContain('task-old');
+    expect(wrapper.text()).toContain('The setup steps did not load. Try again.');
+
+    await wrapper.get('[data-retry]').trigger('click');
+    await flushPromises();
+
+    expect(checklist(wrapper).text()).toContain('0 of 3 done');
   });
 
   it('shows no empty state while the Tasks are still read', async () => {

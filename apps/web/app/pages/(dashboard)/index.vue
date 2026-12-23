@@ -24,6 +24,9 @@
         :tasks="overview.tasks"
         @review="select"
       />
+      <!-- A failed read is said beside the Tasks too. A pending one is not: it would flash on
+           every load. -->
+      <AppListStatus v-if="setup._tag === 'Failed'" v-bind="setupStatus" @retry="retrySetup" />
       <InboxChecklist
         v-if="setup._tag === 'Shown'"
         ref="checklist"
@@ -74,18 +77,7 @@
         :empty-label="$t('dashboard.queue.none')"
       />
     </template>
-    <AppListStatus
-      v-else
-      :pending="setup._tag === 'Pending'"
-      :failed="setup._tag === 'Failed'"
-      :pending-label="
-        setup._tag === 'Pending' && setup.of === 'tasks'
-          ? $t('dashboard.tasks.loading')
-          : $t('dashboard.onboarding.loading')
-      "
-      :failed-label="$t('dashboard.onboarding.loadFailed')"
-      @retry="setup._tag === 'Failed' && setup.retry()"
-    />
+    <AppListStatus v-else v-bind="setupStatus" @retry="retrySetup" />
   </div>
 
   <div v-else class="p-4 sm:p-6">
@@ -139,7 +131,7 @@ const { t } = useI18n();
 // Before the other reads: the template needs the capabilities to choose what an empty Inbox shows.
 const capabilities = await useAuthCapabilities();
 const { overview, loaded, failed, live, refresh } = useDashboardOverview();
-const { activeOrganization, organizationsRead } = useOrganizations();
+const { activeOrganization, organizationsRead, refresh: refreshOrganizations } = useOrganizations();
 const member = useActiveMember();
 
 /** Installations need an Organization to belong to, so both capabilities must be on. */
@@ -158,9 +150,26 @@ const setup = useInboxOnboarding({
   tasks: () => (loaded.value ? ownTasks.value.length : undefined),
   tasksFailed: failed,
   organizationsRead,
+  retryOrganizations: () => void refreshOrganizations(),
   serviceOn,
   organizationId,
 });
+/** What stands for the checklist while a read is in flight, or after one failed. */
+const setupStatus = computed(() => ({
+  pending: setup.value._tag === 'Pending',
+  failed: setup.value._tag === 'Failed',
+  pendingLabel:
+    setup.value._tag === 'Pending' && setup.value.of === 'tasks'
+      ? t('dashboard.tasks.loading')
+      : t('dashboard.onboarding.loading'),
+  failedLabel:
+    setup.value._tag === 'Failed' && setup.value.of === 'organizations'
+      ? t('organizations.readStatus.failed')
+      : t('dashboard.onboarding.loadFailed'),
+}));
+function retrySetup(): void {
+  if (setup.value._tag === 'Failed') setup.value.retry();
+}
 /** The checklist holds the page's one primary action while it offers one. */
 const setupAction = computed(
   () =>

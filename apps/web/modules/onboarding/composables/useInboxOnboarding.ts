@@ -1,6 +1,7 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 
 import { useActiveMember } from '../../organizations/composables/useActiveMember.js';
+import type { OrganizationsRead } from '../../organizations/composables/useOrganizations.js';
 import {
   useChosenRepositories,
   useInstallations,
@@ -12,7 +13,12 @@ export type InboxOnboarding =
   | { readonly _tag: 'None' }
   /** What is still read: the Tasks, or what the steps derive from. */
   | { readonly _tag: 'Pending'; readonly of: 'tasks' | 'setup' }
-  | { readonly _tag: 'Failed'; readonly retry: () => void }
+  | {
+      readonly _tag: 'Failed';
+      /** What did not answer: the Organizations, or what the steps derive from. */
+      readonly of: 'organizations' | 'setup';
+      readonly retry: () => void;
+    }
   | {
       readonly _tag: 'Shown';
       readonly state: Exclude<Onboarding, { _tag: 'Hidden' }>;
@@ -30,8 +36,9 @@ export function useInboxOnboarding(input: {
   tasks: MaybeRefOrGetter<number | undefined>;
   /** The Tasks did not answer. */
   tasksFailed: MaybeRefOrGetter<boolean>;
-  /** The list of Organizations was read. */
-  organizationsRead: MaybeRefOrGetter<boolean>;
+  /** How the read of the Organizations went. */
+  organizationsRead: MaybeRefOrGetter<OrganizationsRead>;
+  retryOrganizations: () => void;
   /** The deployment has Organizations and the installation service. */
   serviceOn: MaybeRefOrGetter<boolean>;
   organizationId: MaybeRefOrGetter<string | undefined>;
@@ -51,10 +58,15 @@ export function useInboxOnboarding(input: {
     const serviceOn = toValue(input.serviceOn);
     const manages = member.value.manages;
     const organizationId = toValue(input.organizationId);
-    if (tasks !== undefined && tasks > 0) return { _tag: 'None' };
+    // First: with no active Organization, no count of Tasks is the Organization's.
     if (serviceOn && organizationId === undefined) {
-      return toValue(input.organizationsRead) ? { _tag: 'None' } : { _tag: 'Pending', of: 'setup' };
+      const read = toValue(input.organizationsRead);
+      if (read === 'loaded') return { _tag: 'None' };
+      return read === 'failed'
+        ? { _tag: 'Failed', of: 'organizations', retry: input.retryOrganizations }
+        : { _tag: 'Pending', of: 'setup' };
     }
+    if (tasks !== undefined && tasks > 0) return { _tag: 'None' };
     if (tasks === undefined) {
       return serviceOn && !toValue(input.tasksFailed)
         ? { _tag: 'Pending', of: 'tasks' }
@@ -76,7 +88,7 @@ export function useInboxOnboarding(input: {
     const repositories = chosen.data.value;
     if (all === undefined || repositories === undefined) {
       return installations.isError.value || chosen.isError.value
-        ? { _tag: 'Failed', retry }
+        ? { _tag: 'Failed', of: 'setup', retry }
         : { _tag: 'Pending', of: 'setup' };
     }
     // A suspended Installation runs nothing, so neither it nor its repositories count.

@@ -50,7 +50,25 @@ const OVERVIEW: DashboardOverview = {
   costUsd: 0,
 };
 
-const state = vi.hoisted(() => ({ installations: true, organizations: true }));
+const state = vi.hoisted(() => ({
+  installations: true,
+  organizations: true,
+  overview: undefined as unknown,
+}));
+const WITH_A_TASK: DashboardOverview = {
+  ...OVERVIEW,
+  tasks: [
+    {
+      id: 'task-old',
+      organizationId: 'org-acme',
+      repository: 'acme/api',
+      status: 'completed',
+      createdAt: '2020-01-01T00:00:00.000Z',
+      updatedAt: '2020-01-01T00:00:00.000Z',
+      events: [],
+    },
+  ],
+};
 const installationsList = vi.fn<(input: unknown) => Promise<InstallationView[]>>();
 const installationsRepositories = vi.fn<(input: unknown) => Promise<VisibleRepository[]>>();
 const chosenList = vi.fn<(input: unknown) => Promise<SelectedRepositoryView[]>>();
@@ -67,7 +85,7 @@ const fakes = {
       overview: {
         queryOptions: () => ({
           queryKey: ['repositories-page-spec', 'overview'],
-          queryFn: () => Promise.resolve(OVERVIEW),
+          queryFn: () => Promise.resolve(state.overview ?? OVERVIEW),
         }),
       },
     },
@@ -108,6 +126,7 @@ describe('Repositories page', () => {
   beforeEach(() => {
     state.installations = true;
     state.organizations = true;
+    state.overview = undefined;
     installationsList.mockReset().mockResolvedValue([INSTALLATION]);
     installationsRepositories.mockReset().mockResolvedValue([]);
     chosenList.mockReset().mockResolvedValue(CHOSEN);
@@ -203,6 +222,31 @@ describe('Repositories page', () => {
 
     expect(wrapper.text()).toContain('No repository chosen yet');
     expect(wrapper.get('a[href="/"]').text()).toBe('Open the checklist');
+  });
+
+  it('opens the chooser from the empty state once a Task exists', async () => {
+    state.overview = WITH_A_TASK;
+    chosenList.mockResolvedValue([]);
+    const wrapper = await mountPage('owner');
+
+    expect(wrapper.find('a[href="/"]').exists()).toBe(false);
+    await wrapper.get('[data-empty-choose]').trigger('click');
+    await flushPromises();
+
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it.each([
+    ['a Member', 'member', [INSTALLATION]],
+    ['a suspended Installation', 'owner', [{ ...INSTALLATION, suspended: true }]],
+  ])('links to the Installations once a Task exists, for %s', async (_, role, installations) => {
+    state.overview = WITH_A_TASK;
+    chosenList.mockResolvedValue([]);
+    installationsList.mockResolvedValue(installations);
+    const wrapper = await mountPage(role);
+
+    expect(wrapper.find('a[href="/"]').exists()).toBe(false);
+    expect(wrapper.get('a[href="/organization/installations"]').text()).toBe('Open Installations');
   });
 
   it('saves a Mode change through organizationRepositories.setMode', async () => {

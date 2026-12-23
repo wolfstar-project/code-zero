@@ -2,7 +2,11 @@
   <div class="max-w-4xl w-full p-4 sm:p-6">
     <p class="m-0 text-xs text-muted">{{ $t('organizations.subtitle') }}</p>
 
-    <p v-if="error" class="m-0 mt-4 border border-line bg-raised p-3 text-xs text-ink" role="alert">
+    <p
+      v-if="error && organizationsRead !== 'failed'"
+      class="m-0 mt-4 border border-line bg-raised p-3 text-xs text-ink"
+      role="alert"
+    >
       {{ $t(error) }}
     </p>
 
@@ -22,14 +26,16 @@
       </div>
     </template>
 
-    <p v-else class="m-0 mt-8 text-xs text-muted">
-      {{ $t('organizations.noneSelected') }}
-    </p>
+    <div v-else class="mt-8">
+      <OrganizationsReadStatus>
+        <p class="m-0 text-xs text-muted">{{ $t('organizations.noneSelected') }}</p>
+      </OrganizationsReadStatus>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-const { activeOrganization, error, refresh } = useOrganizations();
+const { activeOrganization, error, organizationsRead, refresh } = useOrganizations();
 const capabilities = await useAuthCapabilities();
 
 onMounted(() => {
