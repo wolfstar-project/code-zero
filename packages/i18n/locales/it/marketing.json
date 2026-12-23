@@ -41,6 +41,14 @@
         }
       }
     },
+    "install": {
+      "copy": {
+        "idle": "Copia",
+        "done": "Copiato",
+        "refused": "Seleziona e copia",
+        "step": "i comandi del passo {step}"
+      }
+    },
     "modes": {
       "title": "Decidi tu fin dove arriva",
       "subtitle": "Inizia con una revisione che non può scrivere. Permetti di più quando ti fidi di ciò che vedi.",

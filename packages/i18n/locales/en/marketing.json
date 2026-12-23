@@ -41,6 +41,14 @@
         }
       }
     },
+    "install": {
+      "copy": {
+        "idle": "Copy",
+        "done": "Copied",
+        "refused": "Select and copy",
+        "step": "the commands of step {step}"
+      }
+    },
     "modes": {
       "title": "You choose how far it goes",
       "subtitle": "Start with a review that cannot write. Allow more when you trust what you see.",

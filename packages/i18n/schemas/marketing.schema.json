@@ -127,6 +127,30 @@
           },
           "additionalProperties": false
         },
+        "install": {
+          "type": "object",
+          "properties": {
+            "copy": {
+              "type": "object",
+              "properties": {
+                "idle": {
+                  "type": "string"
+                },
+                "done": {
+                  "type": "string"
+                },
+                "refused": {
+                  "type": "string"
+                },
+                "step": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "modes": {
           "type": "object",
           "properties": {
