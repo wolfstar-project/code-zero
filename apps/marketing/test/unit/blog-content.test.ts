@@ -27,8 +27,9 @@ describe('blog content', () => {
     expect(fields.title).toBeTruthy();
     expect(fields.description).toBeTruthy();
     expect(fields.date).toMatch(ISO_DATE_PATTERN);
-    expect(fields.author).toBeTruthy();
-    expect(fields.authorInitials).toBeTruthy();
+    // No post is signed by a person, so none needs an avatar.
+    expect(fields.author).toBe('Code Zero contributors');
+    expect(fields).not.toHaveProperty('authorInitials');
     const tag = fields.tag;
     expect(tag).toBeTruthy();
     // The listing renders this verbatim as a filter chip label; catches an accidental

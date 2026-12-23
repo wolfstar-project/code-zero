@@ -38,6 +38,11 @@ a {
   margin-block: 0.75em;
 }
 
+.prose > div > :first-child,
+.prose > :first-child {
+  margin-block-start: 0;
+}
+
 .prose blockquote {
   margin-block: 1em;
   border-inline-start: 2px solid var(--cz-line-strong);
@@ -55,4 +60,18 @@ a {
 .prose ul {
   margin-block: 0.75em;
   padding-inline-start: 1.25em;
+  list-style: disc;
+}
+
+/* `@nuxt/content` wraps each heading in an anchor. It is a heading, not an inline link. */
+.prose :is(h2, h3) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A long path in inline code must break, or it scrolls the page sideways at 320 px. */
+.prose code {
+  font-family: var(--cz-font-mono);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
 }

@@ -180,6 +180,12 @@
     },
     "legal": {
       "lastUpdated": "Last updated"
+    },
+    "shareImage": {
+      "alt": "Code Zero: \"Find the problem. Prove the fix.\" Below it, an example claim about a change, with the verdict accepted."
     }
+  },
+  "nuxtSiteConfig": {
+    "description": "@:marketing.pages.home.description"
   }
 }

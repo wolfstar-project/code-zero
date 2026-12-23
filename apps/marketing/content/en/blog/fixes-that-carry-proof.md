@@ -3,7 +3,6 @@ title: 'Fixes that carry their own proof'
 description: 'A pull request from Code Zero is rendered evidence: the commands that verified the change, not a claim that it works.'
 date: '2026-07-15'
 author: 'Code Zero contributors'
-authorInitials: 'CZ'
 tag: 'evidence'
 ---
 

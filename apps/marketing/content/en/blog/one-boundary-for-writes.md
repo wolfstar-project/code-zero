@@ -3,7 +3,6 @@ title: 'One boundary for every write'
 description: 'Commands and file mutations go through a single runner boundary. That is one package to audit, not a codebase to trust.'
 date: '2026-07-28'
 author: 'Code Zero contributors'
-authorInitials: 'CZ'
 tag: 'architecture'
 ---
 

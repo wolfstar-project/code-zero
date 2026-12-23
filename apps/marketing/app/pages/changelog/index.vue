@@ -1,17 +1,17 @@
 <template>
   <div class="section-y">
-    <div class="shell">
-      <div class="max-w-2xl">
+    <div class="shell grid gap-10 lg:grid-cols-[1fr_2fr] lg:items-start lg:gap-12">
+      <div class="min-w-0 max-w-2xl">
         <h1 class="m-0 text-headline font-700 tracking-tight">
           {{ $t('marketing.pages.changelog.heading') }}
         </h1>
         <p class="m-0 mt-4 lede">{{ $t('marketing.pages.changelog.subtitle') }}</p>
       </div>
 
-      <p v-if="entries && entries.length === 0" class="m-0 mt-10 text-sm text-muted">
+      <p v-if="entries && entries.length === 0" class="m-0 text-muted">
         {{ $t('marketing.pages.changelog.empty') }}
       </p>
-      <ul v-else class="m-0 mt-10 grid list-none gap-4 ps-0">
+      <ul v-else class="m-0 min-w-0 list-none border-t border-line ps-0">
         <ChangelogEntry v-for="entry in entries" :key="entry.path" :entry="entry" />
       </ul>
     </div>

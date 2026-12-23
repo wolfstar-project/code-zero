@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center px-5 text-ink">
+  <div class="min-h-screen flex items-center text-ink">
     <NuxtRouteAnnouncer />
     <ErrorPage :error />
   </div>

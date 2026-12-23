@@ -1,10 +1,12 @@
 <template>
   <div class="section-y">
-    <div class="shell max-w-3xl">
-      <h1 class="m-0 text-headline font-700 tracking-tight">
-        {{ $t('marketing.pages.contact.heading') }}
-      </h1>
-      <p class="m-0 mt-4 lede">{{ $t('marketing.pages.contact.body') }}</p>
+    <div class="shell grid gap-10 lg:grid-cols-[1fr_2fr] lg:items-start lg:gap-12">
+      <div class="min-w-0 max-w-2xl">
+        <h1 class="m-0 text-headline font-700 tracking-tight">
+          {{ $t('marketing.pages.contact.heading') }}
+        </h1>
+        <p class="m-0 mt-4 lede">{{ $t('marketing.pages.contact.body') }}</p>
+      </div>
 
       <ContactChannels />
     </div>

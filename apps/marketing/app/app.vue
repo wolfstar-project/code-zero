@@ -37,7 +37,11 @@ useHead(() => ({
 useSeoMeta({
   ogSiteName: site.name,
   ogType: 'website',
-  ogImage: '/og-image.svg',
+  // Social sites do not draw SVG. `scripts/render-share-image.ts` writes this file.
+  ogImage: '/og-image.png',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogImageAlt: () => t('marketing.shareImage.alt'),
   twitterCard: 'summary_large_image',
   description: () => t('marketing.pages.home.description'),
 });

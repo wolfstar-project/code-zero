@@ -20,7 +20,7 @@ borders and solid ink actions.
 ## Colour roles
 
 - `canvas` is the page background.
-- `panel` is a quiet surface: a sidebar, a code block, a card.
+- `panel` is a quiet surface: a sidebar, a code block, a footer.
 - `raised` is a hover or selected row and a menu surface.
 - `line` is a hairline divider between regions and rows.
 - `line-strong` is the border of an input or a bordered button.
@@ -116,14 +116,13 @@ borders and solid ink actions.
 - A 900 px high viewport shows 12 or more queue rows.
 - The marketing site and the docs are comfortable: 44 px controls (`h-11`).
 - Marketing and docs body text is 16 px or larger.
-- Exception: marketing card, FAQ, pricing, contact and footer copy ships at 14 px (`text-sm`). The
-  marketing spec (spec 3) owns this change.
+- On the marketing site only code (`pre`, `code`, a diff) may be smaller, and never under 14 px.
 - Each app defines its own `btn` and `btn-primary` shortcuts at its density.
 - An app may refine a shared shortcut for its density. It keeps the shared colours and radius.
 - Shared shortcuts: `panel`, `mono`, `btn-subtle`, `btn-icon`, `input-field`.
 - Dashboard shortcuts: `section-title`, `label-upper`, `btn`, `btn-primary`.
-- Marketing shortcuts: `shell`, `section-y`, `card`, `eyebrow`, `lede`, `btn`, `btn-primary`,
-  `btn-icon`, `input-field`, `btn-link`.
+- Marketing shortcuts: `shell`, `section-y`, `eyebrow`, `lede`, `btn`, `btn-primary`, `btn-icon`,
+  `input-field`, `btn-link`.
 - `label-upper` keeps its old name. It renders text as written, never in uppercase.
 - Form controls render at 16 px on narrow screens, so iOS does not zoom.
 
