@@ -13,7 +13,7 @@ for (const path of ['/', '/it']) {
 }
 
 // The full navigation and the two hero columns first appear at 1024 px, and Italian is the longest.
-for (const width of [1440, 1280, 1024, 390, 320]) {
+for (const width of [1440, 1280, 1024, 640, 390, 320]) {
   test(`keeps the Italian headline whole at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/it', { waitUntil: 'networkidle' });

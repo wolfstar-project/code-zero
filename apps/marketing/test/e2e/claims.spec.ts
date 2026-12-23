@@ -195,14 +195,14 @@ test('runs the rows of the diff to both edges, on the light surface', async ({ p
       const outer = figure.getBoundingClientRect();
       const region = figure.querySelector('[role="region"]');
       if (!region) throw new Error('The diff has no code box.');
+      const tab = document.querySelector('[role="tab"][aria-selected="true"]');
+      if (!tab) throw new Error('No tab is selected.');
       const row = figure.querySelector('[data-line]')?.getBoundingClientRect();
       const code = getComputedStyle(region);
       return {
         gaps: [(row?.left ?? 0) - outer.left, outer.right - (row?.right ?? 0)],
         surface: getComputedStyle(figure).backgroundColor,
-        selected: getComputedStyle(
-          document.querySelector('[role="tab"][aria-selected="true"]') ?? figure,
-        ).backgroundColor,
+        selected: getComputedStyle(tab).backgroundColor,
         line: Number.parseFloat(code.lineHeight) / Number.parseFloat(code.fontSize),
       };
     });

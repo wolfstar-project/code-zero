@@ -2,6 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import Hero from '~~/modules/home/components/Hero.vue';
 import StartLink from '~~/modules/home/components/StartLink.vue';
+import { links } from '~~/modules/shared/utils/site';
 
 const START = 'Run your first review';
 
@@ -16,7 +17,8 @@ describe('MarketingHero', () => {
     const hero = await mountSuspended(Hero);
 
     expect(hero.findAll('.btn-primary').map((button) => button.text())).toEqual([START]);
-    expect(hero.findAll('a').filter((link) => link.text() === START)).toHaveLength(1);
+    const start = hero.findAll('a').filter((link) => link.text() === START);
+    expect(start.map((link) => link.attributes('href'))).toEqual([links.installation]);
     expect(hero.get('a[href="https://docs.code-zero.dev"]').text()).toBe('Read the docs');
   });
 
@@ -39,6 +41,7 @@ describe('MarketingStartLink', () => {
     const link = await mountSuspended(StartLink, { props: { variant: 'secondary' } });
 
     expect(link.findAll('a').map((anchor) => anchor.text())).toEqual([START]);
+    expect(link.get('a').attributes('href')).toBe(links.installation);
     expect(link.find('.btn-primary').exists()).toBe(false);
   });
 });

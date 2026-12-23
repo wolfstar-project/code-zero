@@ -99,7 +99,7 @@ borders and solid ink actions.
 - The Dashboard has no shadows. Depth comes from `canvas`, `panel`, `raised` and `line`.
 - The only allowed shadow is on a framed product image on the marketing site.
 - No decorative gradients and no background textures.
-- Motion is functional only: a state change, a menu, the task log.
+- Motion is functional only: a state change or a menu.
 - A transition lasts 120 to 200 ms and does not bounce.
 - Animate only `transform` and `opacity`.
 
