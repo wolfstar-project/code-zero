@@ -83,8 +83,10 @@ borders and solid ink actions.
 - Fonts are self-hosted from the `@fontsource-variable` npm packages, imported by `tokens.css`.
 - No build step and no page fetches a font from a third-party host.
 - Fonts use `font-display: swap`.
-- The `Schibsted Grotesk Fallback` face is metric-matched to Arial, so the swap does not shift layout.
-- If you change the sans font, compute new fallback metrics and update that face.
+- The `Schibsted Grotesk Fallback` face is metric-matched to Arial, Liberation Sans and Arimo.
+- The `Schibsted Grotesk Fallback Roboto` face is metric-matched to Roboto, for Android.
+- The two faces keep the font swap from shifting layout.
+- If you change the sans font, compute new fallback metrics and update both faces.
 - Two font families ship. Preload at most four font files.
 - The Dashboard and the marketing site preload the latin sans file in `app.vue`.
 - The marketing home page also preloads the latin mono file, for the hero diff.

@@ -13,14 +13,29 @@
 
 /*
  * Metric-matched fallback, so the swap to Schibsted Grotesk does not shift layout. The numbers come
- * from fontaine, computed from the latin file against Arial.
+ * from fontaine, computed from the latin file against Arial. Liberation Sans and Arimo have the
+ * metrics of Arial, so Linux uses the same numbers.
  */
 @font-face {
   font-family: 'Schibsted Grotesk Fallback';
-  src: local('Arial'), local('Arial Regular'), local('Arial-Regular'), local('ArialMT');
+  src:
+    local('Arial'), local('Arial Regular'), local('Arial-Regular'), local('ArialMT'),
+    local('Liberation Sans'), local('LiberationSans'), local('Arimo'), local('Arimo Regular'),
+    local('Arimo-Regular');
   size-adjust: 104.4907%;
   ascent-override: 93.4593%;
   descent-override: 24.6733%;
+  line-gap-override: 0%;
+}
+
+/* Android has no Arial metrics. The same fontaine computation against Roboto. It comes second in the
+   stack, so a device that matches the Arial face never uses it. */
+@font-face {
+  font-family: 'Schibsted Grotesk Fallback Roboto';
+  src: local('Roboto'), local('Roboto Regular'), local('Roboto-Regular');
+  size-adjust: 104.7201%;
+  ascent-override: 93.2546%;
+  descent-override: 24.6192%;
   line-gap-override: 0%;
 }
 
@@ -86,7 +101,8 @@
 
 :root {
   --cz-font-sans:
-    'Schibsted Grotesk Variable', 'Schibsted Grotesk Fallback', ui-sans-serif, system-ui, sans-serif;
+    'Schibsted Grotesk Variable', 'Schibsted Grotesk Fallback', 'Schibsted Grotesk Fallback Roboto',
+    ui-sans-serif, system-ui, sans-serif;
   --cz-font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Consolas, monospace;
   /* Dims the page behind a modal dialog. One value for both schemes: it must darken a light page
      and a dark page alike, so it cannot follow ink or canvas. */

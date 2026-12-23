@@ -7,7 +7,7 @@ import type { Theme } from '@unocss/preset-wind4/theme';
 export const theme = {
   font: {
     mono: "'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Consolas, monospace",
-    sans: "'Schibsted Grotesk Variable', 'Schibsted Grotesk Fallback', ui-sans-serif, system-ui, sans-serif",
+    sans: "'Schibsted Grotesk Variable', 'Schibsted Grotesk Fallback', 'Schibsted Grotesk Fallback Roboto', ui-sans-serif, system-ui, sans-serif",
   },
   text: {
     '3xs': { fontSize: '0.625rem' },
