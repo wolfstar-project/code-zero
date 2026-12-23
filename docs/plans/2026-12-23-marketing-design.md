@@ -6,9 +6,10 @@ Product nouns follow `GLOSSARY.md`.
 
 ## Intent
 
-The marketing site describes a product that does not exist. It sells Team and Enterprise Plans, a
-trial, SSO and SCIM. Its main button opens a pricing page. A maintainer who wants to try Code Zero
-finds no command to run.
+When this work started, the marketing site described a product that does not exist. It sold Team and
+Enterprise Plans, a trial, SSO and SCIM. Pull request #110 removed those claims from the live site.
+The old layout stays: its main button leaves the site, and a maintainer who wants to try Code Zero
+finds no command to run on the page.
 
 The new site has one job: a maintainer runs a first read-only review on their own repository. Every
 sentence on it is true on the day it ships.
@@ -56,7 +57,7 @@ Checked on 2026-12-23. The builder checks each one again in the pull request tha
 | A self-hosted Dashboard runs webhook reviews against one checkout.                                                            | The pull request section says "a repository", singular.                 |
 | The managed cloud cannot run a Task after a pull request.                                                                     | "Coming", with no trial and no date.                                    |
 | `app.code-zero.dev` does not resolve.                                                                                         | The site has no "Sign in" link.                                         |
-| `code-zero.dev` has no MX record, so `hello@code-zero.dev` receives nothing.                                                  | No email address and no contact form until a mailbox works.             |
+| `hello@code-zero.dev` receives mail since 2026-12-23. Sending from it is not tested.                                          | Contact lists the address. No contact form.                             |
 | The repository has Issues and Discussions. Private vulnerability reporting is off.                                            | Contact uses both. Security links to `SECURITY.md`.                     |
 
 ## Approaches
@@ -165,18 +166,16 @@ section and the questions.
 ## Other pages
 
 - **Header.** Modes, Pricing, Blog, Docs, GitHub, then the locale and colour controls. No "Sign in".
-- **Footer.** Same columns, with GitHub, without email. Copy at 16 px.
-- **Pricing.** The pricing block, the questions and the closing. The interval switch, the prices and
-  their composables and tests are deleted.
-- **Contact.** Three routes: GitHub Discussions for questions and the managed cloud, GitHub Issues for
-  bugs, `SECURITY.md` for vulnerabilities. The form and the email address are removed.
-- **Blog.** The three posts are signed by invented people. The byline becomes "Code Zero
-  contributors", and the initials go. Each post is checked against the facts above: `observe` does
-  not run checks, no team has told us anything, and there are no hosted leases to buy.
-- **Changelog.** The subtitle stops claiming that entries come from GitHub releases. The entry about
-  the site launch drops the Plans, the billing intervals and the form.
-- **Legal.** Text about Team, Enterprise and a hosted service is removed. No new promise is added.
-  The owner reads both documents in the pull request before it merges.
+- **Footer.** Same columns, with GitHub. Copy at 16 px.
+- **Pricing.** The pricing block, the questions and the closing.
+- **Contact.** Four routes: GitHub Discussions for questions and the managed cloud, GitHub Issues for
+  bugs, `hello@code-zero.dev` for a question that should not be public, `SECURITY.md` for
+  vulnerabilities. No form.
+- **Blog.** The byline is "Code Zero contributors". The initials go, from the cards and from the
+  frontmatter.
+- **Changelog.** Restyled to the contract. The copy on `main` is already correct.
+- **Legal.** The text changes in pull request #111, which the owner reads before it merges. This work
+  only restyles the two pages.
 - **Error pages.** Same copy, restyled to the contract.
 - **Share image.** `og-image.svg` becomes a committed PNG, because social sites do not draw SVG. The
   text follows the new headline.
@@ -215,7 +214,8 @@ section and the questions.
 ## Verification
 
 - A script-free check of the prerendered HTML: no page contains a banned claim (Team, Enterprise,
-  trial, SSO, SCIM, an email address, a sign-in link), in both locales.
+  a trial on offer, SSO, SCIM, a sign-in link, an email address other than `hello@code-zero.dev`), in
+  both locales.
 - Component tests for the claims (keyboard and pointer) and the copy button, including a refused
   clipboard.
 - Playwright at 1440, 390 and 320 px, light and dark: no overflow, one screenshot per page.
@@ -234,6 +234,6 @@ section and the questions.
 The owner can overrule each of these.
 
 - `observe` and `suggest` share one row, because they behave the same today.
-- Contact moves to GitHub until a mailbox works.
+- Contact keeps the email address, below the two GitHub routes, because mail now arrives.
 - Blog posts keep their subject and lose their invented authors.
 - The share image becomes a PNG.
