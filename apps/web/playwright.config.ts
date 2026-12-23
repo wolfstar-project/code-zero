@@ -74,7 +74,12 @@ export default defineConfig<ConfigOptions>({
     {
       name: 'chromium-headless-shell',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: ['repositories.spec.ts', 'organization.spec.ts', 'onboarding.spec.ts'],
+      testIgnore: [
+        'repositories.spec.ts',
+        'organization.spec.ts',
+        'onboarding.spec.ts',
+        'marketing-shot.spec.ts',
+      ],
     },
     {
       // The specs that need Organizations and the installation service on, and the capture spec,
@@ -90,6 +95,7 @@ export default defineConfig<ConfigOptions>({
         'organization.spec.ts',
         'onboarding.spec.ts',
         'evidence.spec.ts',
+        'marketing-shot.spec.ts',
       ],
     },
   ],

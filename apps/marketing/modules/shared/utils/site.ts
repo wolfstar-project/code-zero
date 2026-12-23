@@ -25,4 +25,5 @@ export const links = {
   docs: 'https://docs.code-zero.dev',
   installation: 'https://docs.code-zero.dev/guide/installation',
   safety: 'https://docs.code-zero.dev/guide/safety',
+  deployment: 'https://docs.code-zero.dev/guide/deployment',
 } as const;

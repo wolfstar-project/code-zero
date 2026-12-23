@@ -2,6 +2,7 @@
   <div>
     <HomeHero />
     <HomeModes />
+    <HomePullRequests />
     <HomeLogoCloud />
     <HomeFeatureGrid />
     <HomePricingTable />

@@ -199,6 +199,24 @@
           },
           "additionalProperties": false
         },
+        "pullRequests": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "alt": {
+              "type": "string"
+            },
+            "deploy": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "logos": {
           "type": "object",
           "properties": {

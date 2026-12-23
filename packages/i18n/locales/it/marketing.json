@@ -65,6 +65,12 @@
       },
       "safety": "Leggi tutte le condizioni nella guida alla sicurezza"
     },
+    "pullRequests": {
+      "title": "Per le pull request, usa la Dashboard",
+      "body": "Ospitala tu con Postgres e collega un repository. Ogni Task mostra i rilievi, la diff, il log e i tuoi controlli in una pagina. Quando tocca a te, approva o rifiuta da lì.",
+      "alt": "Una pagina Task nella Dashboard con i rilievi, il log e la diff",
+      "deploy": "Leggi la guida al deployment"
+    },
     "logos": {
       "title": "Costruito sugli strumenti che la tua pipeline già usa"
     },
