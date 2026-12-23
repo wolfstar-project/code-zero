@@ -43,31 +43,28 @@
           },
           "additionalProperties": false
         },
+        "start": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "hero": {
           "type": "object",
           "properties": {
-            "eyebrow": {
+            "titleFirst": {
               "type": "string"
             },
-            "title": {
+            "titleSecond": {
               "type": "string"
             },
             "subtitle": {
               "type": "string"
             },
-            "primaryCta": {
-              "type": "string"
-            },
-            "secondaryCta": {
-              "type": "string"
-            },
-            "note": {
-              "type": "string"
-            },
-            "terminalTitle": {
-              "type": "string"
-            },
-            "terminalCaption": {
+            "docs": {
               "type": "string"
             },
             "claims": {

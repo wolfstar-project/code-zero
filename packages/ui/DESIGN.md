@@ -87,7 +87,7 @@ borders and solid ink actions.
 - If you change the sans font, compute new fallback metrics and update that face.
 - Two font families ship. Preload at most four font files.
 - The Dashboard and the marketing site preload the latin sans file in `app.vue`.
-- The marketing home page also preloads the latin mono file, for the hero task log.
+- The marketing home page also preloads the latin mono file, for the hero diff.
 - A page preloads only the fonts it shows above the fold.
 - The docs do not preload fonts.
 

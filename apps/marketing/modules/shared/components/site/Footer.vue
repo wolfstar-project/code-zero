@@ -13,7 +13,7 @@
 
       <nav v-for="column in columns" :key="column.id" :aria-label="$t(column.labelKey)">
         <p class="m-0 eyebrow">{{ $t(column.labelKey) }}</p>
-        <ul class="m-0 mt-4 list-none flex flex-col gap-2.5 ps-0">
+        <ul class="m-0 mt-4 list-none flex flex-col gap-1 ps-0">
           <li v-for="link in column.links" :key="link.id">
             <NuxtLink
               class="min-h-11 inline-flex items-center text-base text-muted transition hover:text-ink"
