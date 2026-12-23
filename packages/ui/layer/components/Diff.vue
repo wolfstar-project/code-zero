@@ -6,17 +6,20 @@
     >
       {{ file }}
     </figcaption>
-    <div class="overflow-x-auto py-1 font-mono text-xs text-ink">
+    <div class="overflow-x-auto py-1 font-mono" :class="[SIZES[size], 'text-ink']">
       <div
         v-for="(line, index) in lines"
         :key="index"
         data-line
         :data-old-line="line.oldLine"
-        class="flex whitespace-pre px-3"
-        :class="LINES[line._tag].row"
+        :data-cited="isCited(line) || undefined"
+        class="flex whitespace-pre"
+        :class="[insetClass(line), LINES[line._tag].row]"
       >
+        <span v-if="cited && isCited(line)" class="sr-only select-none">{{ cited.label }} </span>
         <template v-if="numbered">
           <span
+            v-if="numbers === 'both'"
             data-gutter-old
             aria-hidden="true"
             class="w-[4ch] shrink-0 select-none pr-2 text-right text-muted"
@@ -43,16 +46,45 @@ import { computed } from 'vue';
 
 import type { DiffLine } from '../types';
 
-const { lines, file } = defineProps<{
+const {
+  lines,
+  file,
+  cited,
+  numbers = 'both',
+  size = 'sm',
+} = defineProps<{
   lines: readonly DiffLine[];
   /** The changed file's path, shown as the caption. */
   file?: string;
+  /** New line numbers to mark. `label` is read before the line, so the mark is not only visual. */
+  cited?: { readonly lines: readonly number[]; readonly label: string };
+  /** `new` shows one number column, for a text that says "line 115". Default `both`. */
+  numbers?: 'both' | 'new';
+  /** `md` is 14 px, for marketing. Default `sm`. */
+  size?: 'sm' | 'md';
 }>();
 
 // A gutter shows only when a caller numbered at least one line, so a plain list of lines looks as before.
 const numbered = computed(() =>
   lines.some((line) => line.oldLine !== undefined || line.newLine !== undefined),
 );
+
+const citedLines = computed(() => new Set(cited?.lines));
+
+// A removed line has no new number, so it is never cited. The label is `select-none`, so a copy of
+// the code leaves it out.
+function isCited(line: DiffLine): boolean {
+  return line.newLine !== undefined && citedLines.value.has(line.newLine);
+}
+
+// The mark is a border, because forced colours drop a shadow. They also paint a transparent border,
+// so the other rows of a citing diff take the same width as padding and no text moves.
+function insetClass(line: DiffLine): string {
+  if (!cited) return 'px-3';
+  return isCited(line) ? 'px-3 border-s-3 border-ink' : 'pe-3 ps-[calc(0.75rem+3px)]';
+}
+
+const SIZES = { sm: 'text-xs', md: 'text-sm' };
 
 // The marker is text, so the meaning does not depend on colour. Each marker ends with a space that
 // separates it from the line; the tint only repeats what the marker says.

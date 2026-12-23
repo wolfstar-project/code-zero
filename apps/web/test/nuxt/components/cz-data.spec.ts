@@ -9,6 +9,12 @@ import { CzAvatar, CzCountBadge, CzDataTable, CzDiff, CzSkeleton, CzStateLabel }
 
 import unoConfig from '../../../uno.config';
 
+const CITABLE = [
+  { _tag: 'context', text: 'a', oldLine: 1, newLine: 1 },
+  { _tag: 'removed', text: 'b', oldLine: 2 },
+  { _tag: 'added', text: 'c', newLine: 2 },
+] as const;
+
 interface TaskRow {
   id: string;
   repository: string;
@@ -209,6 +215,33 @@ describe('Cz data components', () => {
 
     expect(diff.find('[data-gutter-old]').exists()).toBe(false);
     expect(diff.find('[data-line]').attributes('data-old-line')).toBeUndefined();
+  });
+
+  it('marks only the cited new lines and names the mark', async () => {
+    const diff = await mountSuspended(CzDiff, {
+      props: { lines: CITABLE, cited: { lines: [2], label: 'cited line' } },
+    });
+
+    const cited = diff.findAll('[data-cited]');
+    expect(cited).toHaveLength(1);
+    expect(cited[0]?.text()).toContain('cited line');
+    expect(cited[0]?.text()).toContain('c');
+  });
+
+  it('marks nothing for a cited line the diff does not contain', async () => {
+    const diff = await mountSuspended(CzDiff, {
+      props: { lines: CITABLE, cited: { lines: [99], label: 'cited line' } },
+    });
+
+    expect(diff.find('[data-cited]').exists()).toBe(false);
+    expect(diff.text()).not.toContain('cited line');
+  });
+
+  it('shows one number column when asked', async () => {
+    const diff = await mountSuspended(CzDiff, { props: { lines: CITABLE, numbers: 'new' } });
+
+    expect(diff.findAll('[data-gutter-old]')).toHaveLength(0);
+    expect(diff.findAll('[data-gutter-new]').map((cell) => cell.text())).toEqual(['1', '', '2']);
   });
 
   it('shows the initials of a name without an image', async () => {
