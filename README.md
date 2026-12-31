@@ -412,7 +412,7 @@ Issue-to-PR work is opt-in twice: `issues.enabled` must be true and the issue mu
 ### Container image
 
 The root `Dockerfile` builds the dashboard with the self-hosted `node` preset and ships only the
-`.output/` bundle on `node:24-bookworm-slim`, with `git` for the runner and `tini` as PID 1. The
+`.output/` bundle on `node:24-alpine`, with `git` and `bash` for the runner and `tini` as PID 1. The
 `cd` workflow publishes it as a multi-arch (`linux/amd64`, `linux/arm64`) image to
 `ghcr.io/wolfstar-project/code-zero`: `latest` and `main` follow the default branch, every build is
 also tagged with its full commit SHA, and `vX.Y.Z` tags matching the dashboard version add `X.Y.Z` and `X.Y`.
