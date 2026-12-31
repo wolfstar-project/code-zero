@@ -13,6 +13,7 @@ import {
   emptyTaskUsage,
   isRepositoryRelativePath,
   now,
+  REDACTED,
   taskId,
   truncateHead,
   truncateTail,
@@ -382,6 +383,11 @@ export function scopeChanges(
     if (!scope.has(path))
       return {
         reason: `Change to ${change.path} is outside the validated scope (${[...scope].join(', ')}).`,
+      };
+    // The model writes whole files from redacted text, so this would replace the real value.
+    if (change.content.includes(REDACTED))
+      return {
+        reason: `Change to ${change.path} contains ${REDACTED}, which hides a value from the model. Writing it would overwrite that value.`,
       };
     accepted.push({ ...change, path });
   }
