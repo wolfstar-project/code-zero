@@ -119,6 +119,11 @@ describe('renderPrompt', () => {
     );
   });
 
+  it('sends an expression that reads a credential as the repository wrote it', () => {
+    const code = 'const token = session.refreshToken;';
+    expect(renderPrompt(context({ repositoryContext: code }))).toContain(code);
+  });
+
   it('never sends a credential to the provider', () => {
     const prompt = renderPrompt(
       context({ repositoryContext: 'export const token = "ghp_0123456789abcdefghijklmnop";' }),
