@@ -17,6 +17,8 @@ const rootDir = fileURLToPath(new URL('.', import.meta.url));
  */
 export default defineConfig({
   test: {
+    // Logs from tests that pass are expected noise; a failing test still prints its own.
+    silent: 'passed-only',
     projects: [
       {
         resolve: {

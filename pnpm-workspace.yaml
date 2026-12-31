@@ -28,6 +28,15 @@ overrides:
 onlyBuiltDependencies:
   - esbuild
 
+# Denied on purpose: these build scripts stay skipped, and the install no longer warns about them.
+allowBuilds:
+  '@google/genai': false
+  '@mongodb-js/zstd': false
+  '@swc/core': false
+  node-liblzma: false
+  onnxruntime-node: false
+  protobufjs: false
+
 # workbox-build (transitive via @vite-pwa/nuxt -> vite-plugin-pwa, apps/marketing) depends on
 # @trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1, the maintained successor to the
 # unmaintained @surma/rollup-plugin-off-main-thread. The new maintainer hasn't set up npm
