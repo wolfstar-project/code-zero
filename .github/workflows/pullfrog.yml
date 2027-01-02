@@ -12,14 +12,19 @@ on:
         description: Run name
 
 permissions:
-  contents: read
+  contents: read # read the repository
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.name || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   pullfrog:
+    name: Pullfrog
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
-      contents: read
+      id-token: write # Pullfrog authenticates with OIDC
+      contents: read # check out the code
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
